@@ -22,6 +22,7 @@ while true; do
     echo "  [9] Amiberry 8.6.1 (64-bit SDL3 + ImGui, test + log)"
     echo "  [a] DEV/CLI 64-bit (btop, micro, nvim, tmux, git, ssh, python3, rg, fzf)"
     echo "  [b] Desktop+Media 64-bit (JWM, pcmanfm, geany, netsurf, mpv, openmpt123, vnc)"
+    echo "  [s] Safe System Dump (read-only: device-tree, config.gz, partycje, dmesg)"
     echo "  [q] Wyjscie"
     printf '\033[0m\n'
     printf "Wybieram > "
@@ -120,6 +121,7 @@ while true; do
             done
             losetup -d "$LOOP" 2>/dev/null || true
             ;;
+        s|S) sh "$USB/HybridOS/dump_system.sh"; printf "\nEnter..."; read -r _ || true ;;
         q|Q) exit 0 ;;
     esac
 done
