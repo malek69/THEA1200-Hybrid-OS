@@ -25,6 +25,7 @@ while true; do
     echo "  [s] Safe System Dump (read-only: device-tree, config.gz, partycje, dmesg)"
     echo "  [h] Pelny benchmark sprzetu (CPU 1488/1800, RAM, USB, GPU/ALSA)"
     echo "  [z] Wlacz zram0 (256 MB swap w RAM, zero zapisow eMMC/USB)"
+    echo "  [o] Optymalizuj jadro (sysctl VM/zram/I/O USB/scheduler, RAM-only)"
     echo "  [q] Wyjscie"
     printf '\033[0m\n'
     printf "Wybieram > "
@@ -126,6 +127,7 @@ while true; do
         s|S) sh "$USB/HybridOS/dump_system.sh"; printf "\nEnter..."; read -r _ || true ;;
         h|H) sh "$USB/HybridOS/full_hw_bench.sh"; printf "\nEnter..."; read -r _ || true ;;
         z|Z) sh "$USB/HybridOS/enable_zram.sh"; printf "\nEnter..."; read -r _ || true ;;
+        o|O) sh "$USB/HybridOS/tune_kernel.sh" apply; printf "\nEnter..."; read -r _ || true ;;
         q|Q) exit 0 ;;
     esac
 done
