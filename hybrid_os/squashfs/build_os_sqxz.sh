@@ -23,6 +23,7 @@ cp -f "$REPO_ROOT/hybrid_os/scripts/cpu_bench_turbo.sh" "$STAGE_DIR/usr/bin/cpu_
 cp -f "$REPO_ROOT/hybrid_os/tools/linux_tools.sh" "$STAGE_DIR/usr/bin/linux_tools.sh"
 cp -f "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.sh" "$STAGE_DIR/usr/bin/hybrid_launcher.sh"
 cp -f "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.py" "$STAGE_DIR/usr/bin/hybrid_launcher.py"
+cp -f "$REPO_ROOT/hybrid_os/launcher/run_fb_launcher.sh" "$STAGE_DIR/usr/bin/run_fb_launcher.sh"
 cp -f "$REPO_ROOT/hybrid_os/launcher/autostart.sh" "$STAGE_DIR/usr/bin/autostart.sh"
 
 # Jeśli zbudowano natywny graficzny launcher pod aarch64, dołącz go do obrazu

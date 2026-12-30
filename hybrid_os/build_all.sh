@@ -15,6 +15,7 @@ REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 echo "=== [1/4] Walidacja skryptów POSIX sh ==="
 sh -n \
     "$REPO_ROOT/hybrid_os/launcher/autostart.sh" \
+    "$REPO_ROOT/hybrid_os/launcher/run_fb_launcher.sh" \
     "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.sh" \
     "$REPO_ROOT/hybrid_os/launcher/build_launcher_hdf.sh" \
     "$REPO_ROOT/hybrid_os/tools/linux_tools.sh" \
@@ -45,6 +46,7 @@ USB_DST="/run/media/malek69/AGS/HybridOS"
 if [ -d "$USB_DST" ]; then
     cp -f \
         "$REPO_ROOT/hybrid_os/launcher/autostart.sh" \
+        "$REPO_ROOT/hybrid_os/launcher/run_fb_launcher.sh" \
         "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.sh" \
         "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.py" \
         "$REPO_ROOT/hybrid_os/tools/linux_tools.sh" \
@@ -55,6 +57,9 @@ if [ -d "$USB_DST" ]; then
         "$REPO_ROOT/hybrid_os/squashfs/init_hybrid.sh" \
         "$REPO_ROOT/hybrid_os/squashfs/runtime.conf" \
         "$USB_DST/"
+    if [ -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_fb_launcher_aarch64" ]; then
+        cp -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_fb_launcher_aarch64" "$USB_DST/"
+    fi
     if [ -f "$REPO_ROOT/releases/thea1200_os.sqxz" ]; then
         cp -f "$REPO_ROOT/releases/thea1200_os.sqxz" "$USB_DST/"
     fi
