@@ -85,7 +85,7 @@ HYBRID_SESSION="/tmp/thea1200-hybrid-session.sh"
 DEBUG_LOG="$slot/HybridOS/loader_debug.log"
 if "$bb" awk '
     index($0, "/bin/pandash-inner &") > 0 {
-        print "    \"$bb\" chroot \"$root\" /usr/libexec/pandory-clean-exec /bin/open /bin/yaft /bin/sh /run/media/usb/HybridOS/autostart.sh &"
+        print "    \"$bb\" chroot \"$root\" /usr/libexec/pandory-clean-exec /bin/sh /run/media/usb/HybridOS/autostart.sh &"
         patched = 1
         next
     }
