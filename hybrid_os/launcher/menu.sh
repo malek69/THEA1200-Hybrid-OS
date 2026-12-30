@@ -20,6 +20,8 @@ while true; do
     echo "  [7] Safe CPU 1488 MHz (domyslny)"
     echo "  [8] Wi-Fi MT7601U (insmod, 148f:7601)"
     echo "  [9] Amiberry 8.6.1 (64-bit SDL3 + ImGui, test + log)"
+    echo "  [a] DEV/CLI 64-bit (btop, micro, nvim, tmux, git, ssh, python3, rg, fzf)"
+    echo "  [b] Desktop+Media 64-bit (JWM, pcmanfm, geany, netsurf, mpv, openmpt123, vnc)"
     echo "  [q] Wyjscie"
     printf '\033[0m\n'
     printf "Wybieram > "
@@ -73,6 +75,50 @@ while true; do
             losetup -d "$LOOP" 2>/dev/null || true
             echo "Log zapisany w: $LOG"
             printf "\nEnter..."; read -r _ || true
+            ;;
+        a|A)
+            IMG="$USB/HybridOS/thea_dev_a53.sqxz"
+            MNT="/tmp/thea_dev"
+            if [ ! -f "$IMG" ]; then
+                echo "Brak $IMG"; printf "\nEnter..."; read -r _ || true; continue
+            fi
+            mkdir -p "$MNT"
+            LOOP="$(losetup -f)"
+            losetup -r "$LOOP" "$IMG"
+            mount -t squashfs -o ro "$LOOP" "$MNT"
+            mkdir -p "$MNT/dev/pts" "$MNT/proc" "$MNT/sys" "$MNT/run/media/usb"
+            mount -o bind /dev "$MNT/dev"
+            mount -t devpts devpts "$MNT/dev/pts" 2>/dev/null || true
+            mount -o bind /proc "$MNT/proc"
+            mount -o bind /sys "$MNT/sys"
+            mount -o bind "$USB" "$MNT/run/media/usb"
+            chroot "$MNT" /bin/sh -l
+            for p in "$MNT/dev/pts" "$MNT/dev" "$MNT/proc" "$MNT/sys" "$MNT/run/media/usb" "$MNT"; do
+                umount "$p" 2>/dev/null || true
+            done
+            losetup -d "$LOOP" 2>/dev/null || true
+            ;;
+        b|B)
+            IMG="$USB/HybridOS/thea_media_a53.sqxz"
+            MNT="/tmp/thea_media"
+            if [ ! -f "$IMG" ]; then
+                echo "Brak $IMG"; printf "\nEnter..."; read -r _ || true; continue
+            fi
+            mkdir -p "$MNT"
+            LOOP="$(losetup -f)"
+            losetup -r "$LOOP" "$IMG"
+            mount -t squashfs -o ro "$LOOP" "$MNT"
+            mkdir -p "$MNT/dev/pts" "$MNT/proc" "$MNT/sys" "$MNT/run/media/usb"
+            mount -o bind /dev "$MNT/dev"
+            mount -t devpts devpts "$MNT/dev/pts" 2>/dev/null || true
+            mount -o bind /proc "$MNT/proc"
+            mount -o bind /sys "$MNT/sys"
+            mount -o bind "$USB" "$MNT/run/media/usb"
+            chroot "$MNT" /bin/sh -c 'export HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; startx /root/.xinitrc -- /usr/bin/Xorg :0 -keeptty'
+            for p in "$MNT/dev/pts" "$MNT/dev" "$MNT/proc" "$MNT/sys" "$MNT/run/media/usb" "$MNT"; do
+                umount "$p" 2>/dev/null || true
+            done
+            losetup -d "$LOOP" 2>/dev/null || true
             ;;
         q|Q) exit 0 ;;
     esac
