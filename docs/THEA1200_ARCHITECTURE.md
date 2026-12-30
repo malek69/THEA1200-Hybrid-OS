@@ -15,5 +15,19 @@
   - `DarkPlaces.app` (`1,3 MB`, `18` inode'ów)
   - `Amiberry.app` (`9,7 MB`, `336` inode'ów) — `Amiberry-Lite 5.9.6`, **SDL2 `2.0.9`**, rezerwacja `16 MB` (`0xf5873000`)
   - `AmiberryFull.app` (`14,2 MB`, `61` inode'ów) — `Amiberry 8.5.0`, **SDL3 `3.4.20`**, `Pandory Mali framebuffer` (`1280×720 @ 50 Hz`), rezerwacja `472 MB` (`0x80000000`)
-- **Architektura userlandu:** **32-bit `armhf` / `armv7l`** (do potwierdzenia przez `THEA1200_SysProbe.hdf`).
+## Potwierdzone dane sprzętowe z `thea1200_sysinfo.txt` (THEA1200 `redquarksix`)
+
+- **Architektura i SoC:** **64-bit `aarch64`** (`ARM Cortex-A53 rev 4`, `0x41/0xd03`, Allwinner H6 `sun50iw6`, `fp asimd aes pmull sha1 sha2 crc32 neon vfpv4`).
+- **Kernel:** `Linux redquarksix 3.10.65 #1 SMP PREEMPT aarch64 GNU/Linux`.
+- **Biblioteka C:** `glibc 2.31` (Buildroot 2020) — `/lib/libc.so.6 -> libc-2.31.so`.
+- **CPU (`cpufreq`):**
+  - `scaling_governor`: domyślnie **`performance`**.
+  - `scaling_available_frequencies`: `480 648 816 888 1080 1320 1488 1800 MHz`.
+  - `scaling_max_freq`: domyślnie **`1488 MHz`** (dostępny zapas do **`1800 MHz`** — +21%, do ostrożnego testu z kontrolą temperatury i przywracaniem `trap EXIT`).
+- **Pamięć RAM:** `MemTotal: 482 768 kB` (`~471 MB`).
+- **Grafika i GPU:** `/dev/fb0`, `/dev/mali`, `/dev/mali0` (`mali_kbase`, brak DRM/DRI).
+- **Audio (ALSA):** `0 [sndhdmi]: sndhdmi` (wyjście przez HDMI).
+- **Pamięć wewnętrzna:** `/dev/nandb` montowane jako **`ext4 ro`**.
+- **Sieć i BT:** moduły jądra są już załadowane (`8821cu`, `8188eu`, `rtl8192cu`, `rt73usb`, `acx_mac80211`, `rtl8187`, `r8152`, `asix`, `ax88179_178a`, `cdc_ether`, `ipheth`, `btusb`, `rtk_btusb`). Bez wpiętego dongla widoczny tylko `lo`.
+- **Obserwacja dot. Pandory1200:** w trakcie sesji desktopowej Pandory montuje aż ~24 obrazy `SquashFS` (`/dev/loop2`..`/dev/loop26`), co zjada cenny cache RAM przy `471 MB` — lekki runtime **THEA1200 Hybrid OS** powinien montować wyłącznie aktualnie uruchamianą aplikację.
 - **Sterowniki ładowane przez Pandory (Wi-Fi/BT):** m.in. Realtek `RTL8188EU`, `RTL8187`, `RTL8188CU/8192CU`, `RTL8811CU/8821CU`, `RTL8821CU` BT (`0bda:c820`), Ralink `RT73/RT2571W/RT2671`, Ethernet USB (`RTL8150/8152/8153`, `AX88179` itd.), USB-serial (`CH340`, `CP210x`, `PL2303`), MIDI, CD/DVD.
