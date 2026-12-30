@@ -53,6 +53,7 @@ run_case() {
     UAE="/tmp/thea_${NAME}.uae"
     cat > "$UAE" <<EOF
 use_gui=no
+write_logfile=yes
 cpu_model=68020
 cpu_speed=max
 cachesize=$CACHE
@@ -66,20 +67,24 @@ sound_output=none
 kickstart_rom_file=$KICK
 hardfile2=rw,DH0:$DEMO,32,1,2,512,0,,uae0
 EOF
+    mkdir -p /tmp/amiberry/conf /tmp/amiberry/logs
+    cat > /tmp/amiberry/conf/amiberry.conf <<EOF
+write_logfile=yes
+EOF
     T0="$(read_temp 0)"
     M0="$(read_mem_used_mb)"
 
     if [ "$USE_PRELOAD" = "1" ]; then
-        HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
+        HOME=/tmp XDG_CONFIG_HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
         "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
             --library-path "$A53_MNT/lib64" \
             --preload "$A53_MNT/lib64/libthea_fb_present.so" \
-            "$A53_MNT/amiberry-lite-a53" -f "$UAE" -G -s use_gui=no >/tmp/ami_"$NAME".log 2>&1 &
+            "$A53_MNT/amiberry-lite-a53" -f "$UAE" -G >/tmp/ami_"$NAME".log 2>&1 &
     else
-        HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
+        HOME=/tmp XDG_CONFIG_HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
         "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
             --library-path "$A53_MNT/lib64" \
-            "$A53_MNT/amiberry-lite-a53" -f "$UAE" -G -s use_gui=no >/tmp/ami_"$NAME".log 2>&1 &
+            "$A53_MNT/amiberry-lite-a53" -f "$UAE" -G >/tmp/ami_"$NAME".log 2>&1 &
     fi
     PID=$!
 
@@ -129,6 +134,11 @@ HOME=/tmp SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
     --library-path "$A53_MNT/lib64" \
     "$A53_MNT/amiberry-lite-a53" --version >> "$LOG" 2>&1 || true
+echo "--- find amiberry internal log ---" >> "$LOG"
+for lf in $(find /tmp -maxdepth 4 -iname '*amiberry*.log' -o -iname '*amiberry*.txt' 2>/dev/null); do
+    echo "=== $lf ===" >> "$LOG"
+    tail -n 30 "$lf" >> "$LOG" 2>/dev/null || true
+done
 echo "--- dmesg (ostatnie 25 linii) ---" >> "$LOG"
 dmesg 2>&1 | tail -n 25 >> "$LOG" || true
 
