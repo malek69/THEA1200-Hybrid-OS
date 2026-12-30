@@ -169,38 +169,41 @@ run_a53_597() {
 } > "$LOG"
 echo "test,alive_s,max_s,exit_code,ram_start_mb,ram_peak_mb,swap_start_mb,swap_end_mb,temp_start_c,temp_end_c" > "$CSV"
 
-# 1-4. Amiberry-Lite 5.9.7 (64-bit Cortex-A53)
-if [ -f "$A53_SQXZ" ]; then
-    mkdir -p "$A53_MNT"
-    A53_LOOP="$(losetup -f)"
-    losetup -r "$A53_LOOP" "$A53_SQXZ"
-    mount -t squashfs -o ro "$A53_LOOP" "$A53_MNT"
+# 1-5: pomijamy w szybkim trybie AGM (domyslnie tylko 6 i 7 -> ~40s!)
+if [ "${FULL_MATRIX:-0}" = "1" ]; then
+    # 1-4. Amiberry-Lite 5.9.7 (64-bit Cortex-A53)
+    if [ -f "$A53_SQXZ" ]; then
+        mkdir -p "$A53_MNT"
+        A53_LOOP="$(losetup -f)"
+        losetup -r "$A53_LOOP" "$A53_SQXZ"
+        mount -t squashfs -o ro "$A53_LOOP" "$A53_MNT"
 
-    run_a53_597 "1_597_NOJIT_NOPRELOAD" 0 0 ""
-    run_a53_597 "2_597_NOJIT_FB_SHIM"   0 1 "$LOGDIR/cmp_597_nojit.bmp"
-    run_a53_597 "3_597_JIT_NOPRELOAD"   8192 0 ""
-    run_a53_597 "4_597_JIT_FB_SHIM"     8192 1 "$LOGDIR/cmp_597_jit.bmp"
-fi
+        run_a53_597 "1_597_NOJIT_NOPRELOAD" 0 0 ""
+        run_a53_597 "2_597_NOJIT_FB_SHIM"   0 1 "$LOGDIR/cmp_597_nojit.bmp"
+        run_a53_597 "3_597_JIT_NOPRELOAD"   8192 0 ""
+        run_a53_597 "4_597_JIT_FB_SHIM"     8192 1 "$LOGDIR/cmp_597_jit.bmp"
+    fi
 
-# 5. Amiberry-Lite 5.9.6 z Pandory (32-bit armhf)
-PAPP="$USB/Pandory/.Apps/Amiberry/Amiberry.app"
-if [ -f "$PAPP" ]; then
-    echo "=== TEST: 5_PANDORY_ARMHF_5.9.6 ===" | tee -a "$LOG"
-    PMNT="/tmp/p_ami"
-    mkdir -p "$PMNT"
-    PLOOP="$(losetup -f)"
-    losetup -r "$PLOOP" "$PAPP"
-    mount -t squashfs -o ro "$PLOOP" "$PMNT"
-    UAE="/tmp/thea_pandory.uae"
-    OUTLOG="/tmp/ami_5_pandory.log"
-    INTLOG="/tmp/ami_5_pandory_internal.log"
-    rm -f "$OUTLOG" "$INTLOG"
-    make_uae "$UAE" 8192 "$INTLOG"
-    LD_LIBRARY_PATH="$PMNT/lib:$PMNT/usr/lib:/usr/lib:/lib" \
-        "$PMNT/bin/amiberry-lite" -f "$UAE" -G >"$OUTLOG" 2>&1 &
-    monitor_run "5_PANDORY_ARMHF_5.9.6" 12 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_pandory_596.bmp" "$!"
-    umount "$PMNT" 2>/dev/null || true
-    losetup -d "$PLOOP" 2>/dev/null || true
+    # 5. Amiberry-Lite 5.9.6 z Pandory (32-bit armhf)
+    PAPP="$USB/Pandory/.Apps/Amiberry/Amiberry.app"
+    if [ -f "$PAPP" ]; then
+        echo "=== TEST: 5_PANDORY_ARMHF_5.9.6 ===" | tee -a "$LOG"
+        PMNT="/tmp/p_ami"
+        mkdir -p "$PMNT"
+        PLOOP="$(losetup -f)"
+        losetup -r "$PLOOP" "$PAPP"
+        mount -t squashfs -o ro "$PLOOP" "$PMNT"
+        UAE="/tmp/thea_pandory.uae"
+        OUTLOG="/tmp/ami_5_pandory.log"
+        INTLOG="/tmp/ami_5_pandory_internal.log"
+        rm -f "$OUTLOG" "$INTLOG"
+        make_uae "$UAE" 8192 "$INTLOG"
+        LD_LIBRARY_PATH="$PMNT/lib:$PMNT/usr/lib:/usr/lib:/lib" \
+            "$PMNT/bin/amiberry-lite" -f "$UAE" -G >"$OUTLOG" 2>&1 &
+        monitor_run "5_PANDORY_ARMHF_5.9.6" 12 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_pandory_596.bmp" "$!"
+        umount "$PMNT" 2>/dev/null || true
+        losetup -d "$PLOOP" 2>/dev/null || true
+    fi
 fi
 
 # 6. Duzy Amiberry 8.6.1 (64-bit Cortex-A53, SDL3 + ImGui)
