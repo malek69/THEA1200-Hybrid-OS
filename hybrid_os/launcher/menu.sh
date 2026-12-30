@@ -18,6 +18,7 @@ while true; do
     echo "  [5] Amiberry-Lite GUI (64-bit, bez -G)"
     echo "  [6] Turbo CPU 1800 MHz (limit 85 C)"
     echo "  [7] Safe CPU 1488 MHz (domyslny)"
+    echo "  [8] Wi-Fi MT7601U (insmod, 148f:7601)"
     echo "  [q] Wyjscie"
     printf '\033[0m\n'
     printf "Wybieram > "
@@ -42,6 +43,7 @@ while true; do
             ;;
         6) sh "$USB/HybridOS/cpu_profile.sh" turbo; printf "\nEnter..."; read -r _ || true ;;
         7) sh "$USB/HybridOS/cpu_profile.sh" safe;  printf "\nEnter..."; read -r _ || true ;;
+        8) sh "$USB/HybridOS/load_mt7601u.sh";      printf "\nEnter..."; read -r _ || true ;;
         q|Q) exit 0 ;;
     esac
 done
