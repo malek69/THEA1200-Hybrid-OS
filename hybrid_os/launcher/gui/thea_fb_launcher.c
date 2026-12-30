@@ -334,7 +334,7 @@ static void draw_color_test(const FB *fb) {
     fb_rect(fb, 80 + bw * 3, 260, bw, 180, rgb(255, 255, 255));
 
     char res[80];
-    snprintf(res, sizeof(res), "TEST OBRAZU %DX%D 32BPP - AMIGA COPPER", fb->w, fb->h);
+    snprintf(res, sizeof(res), "TEST OBRAZU %dx%d 32BPP - AMIGA COPPER", fb->w, fb->h);
     fb_bevel(fb, 80, 140, fb->w - 160, 74, rgb(0, 0, 0));
     fb_text(fb, 110, 166, 3, res, rgb(255, 255, 255));
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
@@ -364,7 +364,7 @@ static void draw_diag(const FB *fb, int nfds) {
     int ram_pct = (tot > 0) ? (int)((used * 100) / tot) : 0;
     fb_bar(fb, 96, 318, fb->w - 192, 34, ram_pct, rgb(80, 220, 120));
 
-    snprintf(buf, sizeof(buf), "EKRAN FB0:   %DX%D 32BPP", fb->w, fb->h);
+    snprintf(buf, sizeof(buf), "EKRAN FB0:   %dx%d 32BPP", fb->w, fb->h);
     fb_text(fb, 96, 390, 3, buf, rgb(255, 255, 255));
     snprintf(buf, sizeof(buf), "KONTROLERY:  %d URZADZEN /DEV/INPUT/EVENT", nfds);
     fb_text(fb, 96, 442, 3, buf, rgb(200, 225, 255));
