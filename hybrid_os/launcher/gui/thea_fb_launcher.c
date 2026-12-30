@@ -66,6 +66,11 @@ static const unsigned char *glyph5x7(char c) {
     static const unsigned char eq[7]    = {0,0,31,0,31,0,0};
     static const unsigned char plus[7]  = {0,4,4,31,4,4,0};
     static const unsigned char pct[7]   = {25,25,2,4,8,19,19};
+    static const unsigned char under[7] = {0,0,0,0,0,0,31};
+    static const unsigned char lbr[7]   = {14,8,8,8,8,8,14};
+    static const unsigned char rbr[7]   = {14,2,2,2,2,2,14};
+    static const unsigned char comma[7] = {0,0,0,0,0,4,8};
+    static const unsigned char gt[7]    = {8,4,2,1,2,4,8};
     static const unsigned char digits[10][7] = {
         {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,6,8,16,31},
         {30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,30,1,1,17,14},
@@ -95,6 +100,11 @@ static const unsigned char *glyph5x7(char c) {
     if (u == '=') return eq;
     if (u == '+') return plus;
     if (u == '%') return pct;
+    if (u == '_') return under;
+    if (u == '[') return lbr;
+    if (u == ']') return rbr;
+    if (u == ',') return comma;
+    if (u == '>') return gt;
     return space;
 }
 
@@ -306,6 +316,7 @@ static void *bench_worker(void *p) {
     for (uint32_t i = 0; i < a->iters; ++i) {
         x = x * 1664525u + 1013904223u;
         x ^= (x >> 13);
+        __asm__ volatile("" : "+r"(x));
     }
     a->out = x;
     return NULL;
