@@ -1,11 +1,18 @@
 #!/bin/sh
 # ============================================================================
-# compare_amiberry.sh - 3 testy izolujące 64-bit Amiberry-Lite 5.9.7 (A53)
+# compare_amiberry.sh - Automatyczny test 4 wersji Amiberry z pelnym loggerem
 # ============================================================================
-# Rozstrzyga dokładnie, czy exit=139 pochodzi z:
-#   1) samego Amiberry (no-JIT, no-preload, no-audio)
-#   2) shimu obrazu libthea_fb_present.so (no-JIT, z preload)
-#   3) JIT aarch64 (cachesize=8192, z preload)
+# Testuje po kolei:
+#   1-4) Amiberry-Lite 5.9.7 (64-bit Cortex-A53: NOJIT/JIT x NO_SHIM/FB_SHIM)
+#   5)   Amiberry-Lite 5.9.6 z Pandory (32-bit armhf)
+#   6)   Duzy Amiberry 8.6.1 (64-bit Cortex-A53, SDL3 + ImGui)
+#   7)   Oryginalny Redquark-Amiberry-Lite 5.8.10 (32-bit armhf z backupu THEA1200)
+#
+# Kazdy test zapisuje:
+#   - Pelny log stdout/stderr -> HYBRIDOS/HybridOS/logs/ami_<NAZWA>.log
+#   - Wewnetrzny log Amiberry -> HYBRIDOS/HybridOS/logs/ami_<NAZWA>_internal.log
+#   - Zrzut ekranu (8s)       -> HYBRIDOS/HybridOS/logs/cmp_<NAZWA>.bmp
+#   - Tabele wynikow (CSV+TXT)-> HYBRIDOS/HybridOS/compare_amiberry.log
 
 set -u
 
@@ -14,10 +21,14 @@ USB="/run/media/usb"
 DEMO="$USB/Demos/Aura3D_Battle_AGA_THEA1200.hdf"
 KICK="$USB/THEA1200/Kickstarts/kick40068.A1200"
 LOG="$USB/HybridOS/compare_amiberry.log"
+CSV="$USB/HybridOS/compare_amiberry.csv"
+LOGDIR="$USB/HybridOS/logs"
 FBSHOT="/tmp/fbshot"
 A53_SQXZ="$USB/HybridOS/thea_amiberry_a53.sqxz"
 A53_MNT="/tmp/a53root"
 A53_LOOP=""
+
+mkdir -p "$LOGDIR"
 
 cleanup() {
     umount "$A53_MNT" 2>/dev/null || true
@@ -26,13 +37,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-[ -f "$A53_SQXZ" ] || { echo "BLAD: brak $A53_SQXZ" >&2; exit 1; }
-cp -f "$USB/HybridOS/fbshot_aarch64" "$FBSHOT" && chmod 755 "$FBSHOT"
-
-mkdir -p "$A53_MNT"
-A53_LOOP="$(losetup -f)"
-losetup -r "$A53_LOOP" "$A53_SQXZ"
-mount -t squashfs -o ro "$A53_LOOP" "$A53_MNT"
+[ -f "$USB/HybridOS/fbshot_aarch64" ] && cp -f "$USB/HybridOS/fbshot_aarch64" "$FBSHOT" && chmod 755 "$FBSHOT"
 
 read_temp() {
     v="$(cat "/sys/class/thermal/thermal_zone${1:-0}/temp" 2>/dev/null || echo 0)"
@@ -44,19 +49,21 @@ read_mem_used_mb() {
     awk '/^MemTotal:/ {t=$2} /^MemFree:/ {f=$2} /^Buffers:/ {b=$2} /^Cached:/ {c=$2} END {print int((t-f-b-c)/1024)}' /proc/meminfo 2>/dev/null || echo 0
 }
 
-run_case() {
-    NAME="$1"
-    CACHE="$2"
-    USE_PRELOAD="$3"
-    SHOT="$4"
-    echo "=== TEST: $NAME (cachesize=$CACHE preload=$USE_PRELOAD) ===" | tee -a "$LOG"
-    UAE="/tmp/thea_${NAME}.uae"
-    cat > "$UAE" <<EOF
+read_swap_used_mb() {
+    awk '/^SwapTotal:/ {t=$2} /^SwapFree:/ {f=$2} END {print int((t-f)/1024)}' /proc/meminfo 2>/dev/null || echo 0
+}
+
+make_uae() {
+    path="$1"
+    cache="$2"
+    intlog="$3"
+    cat > "$path" <<EOF
 use_gui=no
 write_logfile=yes
+logfile=$intlog
 cpu_model=68020
 cpu_speed=max
-cachesize=$CACHE
+cachesize=$cache
 chipset=aga
 chipmem_size=4
 fastmem_size=8
@@ -67,38 +74,30 @@ sound_output=none
 kickstart_rom_file=$KICK
 hardfile2=rw,DH0:$DEMO,32,1,2,512,0,,uae0
 EOF
-    mkdir -p /tmp/amiberry/conf /tmp/amiberry/logs
-    cat > /tmp/amiberry/conf/amiberry.conf <<EOF
-write_logfile=yes
-EOF
+}
+
+monitor_run() {
+    NAME="$1"
+    DUR="$2"
+    OUTLOG="$3"
+    INTLOG="$4"
+    SHOT="$5"
+    PID="$6"
+
     T0="$(read_temp 0)"
     M0="$(read_mem_used_mb)"
-
-    if [ "$USE_PRELOAD" = "1" ]; then
-        HOME=/tmp XDG_CONFIG_HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
-        "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
-            --library-path "$A53_MNT/lib64" \
-            --preload "$A53_MNT/lib64/libthea_fb_present.so" \
-            "$A53_MNT/amiberry-lite-a53" -f "$UAE" -G >/tmp/ami_"$NAME".log 2>&1 &
-    else
-        HOME=/tmp XDG_CONFIG_HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
-        "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
-            --library-path "$A53_MNT/lib64" \
-            "$A53_MNT/amiberry-lite-a53" -f "$UAE" -G >/tmp/ami_"$NAME".log 2>&1 &
-    fi
-    PID=$!
-
-    ALIVE=0
+    SW0="$(read_swap_used_mb)"
     MAX_M="$M0"
+    ALIVE=0
     i=1
-    while [ "$i" -le 10 ]; do
+    while [ "$i" -le "$DUR" ]; do
         sleep 1
         if kill -0 "$PID" 2>/dev/null; then
             ALIVE=$((ALIVE + 1))
             MC="$(read_mem_used_mb)"
             [ "$MC" -gt "$MAX_M" ] && MAX_M="$MC"
-            if [ "$i" -eq 7 ] && [ -n "$SHOT" ]; then
-                "$FBSHOT" "$SHOT" 2>/dev/null && echo "  [OK] Zrzut w 7s: $SHOT" | tee -a "$LOG" || true
+            if [ "$i" -eq 8 ] && [ -n "$SHOT" ] && [ -x "$FBSHOT" ]; then
+                "$FBSHOT" "$SHOT" 2>/dev/null && echo "  [OK] Zrzut w 8s: $SHOT" | tee -a "$LOG" || true
             fi
         else
             break
@@ -112,24 +111,78 @@ EOF
     RC=0
     wait "$PID" || RC=$?
     T1="$(read_temp 0)"
-    echo "  Czas: ${ALIVE}/10s | exit=$RC | RAM ${M0}->${MAX_M} MB | Temp ${T0}->${T1} C" | tee -a "$LOG"
-    tail -n 15 /tmp/ami_"$NAME".log >> "$LOG" 2>/dev/null || true
+    SW1="$(read_swap_used_mb)"
+
+    # Kopiuj logi do USB/HybridOS/logs/
+    [ -f "$OUTLOG" ] && cp -f "$OUTLOG" "$LOGDIR/ami_${NAME}.log" 2>/dev/null || true
+    [ -f "$INTLOG" ] && cp -f "$INTLOG" "$LOGDIR/ami_${NAME}_internal.log" 2>/dev/null || true
+
+    echo "  Czas: ${ALIVE}/${DUR}s | exit=$RC | RAM ${M0}->${MAX_M} MB | Swap ${SW0}->${SW1} MB | Temp ${T0}->${T1} C" | tee -a "$LOG"
+    echo "$NAME,$ALIVE,$DUR,$RC,$M0,$MAX_M,$SW0,$SW1,$T0,$T1" >> "$CSV"
+    if [ -f "$OUTLOG" ] && [ -s "$OUTLOG" ]; then
+        echo "  --- tail stdout/stderr ---" >> "$LOG"
+        tail -n 12 "$OUTLOG" >> "$LOG" 2>/dev/null || true
+    fi
+    if [ -f "$INTLOG" ] && [ -s "$INTLOG" ]; then
+        echo "  --- tail internal log ---" >> "$LOG"
+        tail -n 12 "$INTLOG" >> "$LOG" 2>/dev/null || true
+    fi
     echo "" | tee -a "$LOG"
+}
+
+run_a53_597() {
+    NAME="$1"
+    CACHE="$2"
+    USE_PRELOAD="$3"
+    SHOT="$4"
+    echo "=== TEST: $NAME (5.9.7 64-bit, cache=$CACHE, preload=$USE_PRELOAD) ===" | tee -a "$LOG"
+    UAE="/tmp/thea_${NAME}.uae"
+    OUTLOG="/tmp/ami_${NAME}.log"
+    INTLOG="/tmp/ami_${NAME}_internal.log"
+    rm -f "$OUTLOG" "$INTLOG"
+    make_uae "$UAE" "$CACHE" "$INTLOG"
+    mkdir -p /tmp/amiberry/conf /tmp/amiberry/logs
+    echo "write_logfile=yes" > /tmp/amiberry/conf/amiberry.conf
+
+    if [ "$USE_PRELOAD" = "1" ]; then
+        HOME=/tmp XDG_CONFIG_HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
+        "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
+            --library-path "$A53_MNT/lib64" \
+            --preload "$A53_MNT/lib64/libthea_fb_present.so" \
+            "$A53_MNT/amiberry-lite-a53" -f "$UAE" -G >"$OUTLOG" 2>&1 &
+    else
+        HOME=/tmp XDG_CONFIG_HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
+        "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
+            --library-path "$A53_MNT/lib64" \
+            "$A53_MNT/amiberry-lite-a53" -f "$UAE" -G >"$OUTLOG" 2>&1 &
+    fi
+    monitor_run "$NAME" 10 "$OUTLOG" "$INTLOG" "$SHOT" "$!"
 }
 
 {
     echo "================================================================"
-    echo "THEA1200 Hybrid OS - 3 testy izolujące Amiberry-Lite 5.9.7 A53"
-    echo "Data: $(date 2>/dev/null || echo 'brak')"
+    echo "THEA1200 Hybrid OS - Automatyczny benchmark 4 wersji Amiberry"
+    echo "Data: $(date 2>/dev/null || echo brak)"
+    echo "CPU freq: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null || echo 0) kHz"
+    echo "RAM/Swap: $(grep -E '^(MemTotal|MemFree|SwapTotal|SwapFree):' /proc/meminfo 2>/dev/null | tr '\n' ' ')"
     echo "================================================================"
 } > "$LOG"
+echo "test,alive_s,max_s,exit_code,ram_start_mb,ram_peak_mb,swap_start_mb,swap_end_mb,temp_start_c,temp_end_c" > "$CSV"
 
-run_case "1_NOJIT_NOPRELOAD" 0 0 ""
-run_case "2_NOJIT_FB_SHIM"   0 1 "$USB/HybridOS/cmp_a53_nojit.bmp"
-run_case "3_JIT_NOPRELOAD"   8192 0 ""
-run_case "4_JIT_FB_SHIM"     8192 1 "$USB/HybridOS/cmp_a53_jit.bmp"
+# 1-4. Amiberry-Lite 5.9.7 (64-bit Cortex-A53)
+if [ -f "$A53_SQXZ" ]; then
+    mkdir -p "$A53_MNT"
+    A53_LOOP="$(losetup -f)"
+    losetup -r "$A53_LOOP" "$A53_SQXZ"
+    mount -t squashfs -o ro "$A53_LOOP" "$A53_MNT"
 
-# Test 5: Amiberry-Lite 5.9.6 z Pandory (32-bit armhf, natywne libmali.so)
+    run_a53_597 "1_597_NOJIT_NOPRELOAD" 0 0 ""
+    run_a53_597 "2_597_NOJIT_FB_SHIM"   0 1 "$LOGDIR/cmp_597_nojit.bmp"
+    run_a53_597 "3_597_JIT_NOPRELOAD"   8192 0 ""
+    run_a53_597 "4_597_JIT_FB_SHIM"     8192 1 "$LOGDIR/cmp_597_jit.bmp"
+fi
+
+# 5. Amiberry-Lite 5.9.6 z Pandory (32-bit armhf)
 PAPP="$USB/Pandory/.Apps/Amiberry/Amiberry.app"
 if [ -f "$PAPP" ]; then
     echo "=== TEST: 5_PANDORY_ARMHF_5.9.6 ===" | tee -a "$LOG"
@@ -138,57 +191,18 @@ if [ -f "$PAPP" ]; then
     PLOOP="$(losetup -f)"
     losetup -r "$PLOOP" "$PAPP"
     mount -t squashfs -o ro "$PLOOP" "$PMNT"
-    UAE_P="/tmp/thea_pandory.uae"
-    cat > "$UAE_P" <<EOF
-use_gui=no
-cpu_model=68020
-cpu_speed=max
-cachesize=8192
-chipset=aga
-chipmem_size=4
-fastmem_size=8
-ntsc=false
-gfx_width=1280
-gfx_height=720
-sound_output=none
-kickstart_rom_file=$KICK
-hardfile2=rw,DH0:$DEMO,32,1,2,512,0,,uae0
-EOF
-    T0="$(read_temp 0)"
-    M0="$(read_mem_used_mb)"
-    "$PMNT/bin/amiberry-lite" -f "$UAE_P" -G >/tmp/ami_pandory.log 2>&1 &
-    PID=$!
-    ALIVE=0
-    MAX_M="$M0"
-    i=1
-    while [ "$i" -le 12 ]; do
-        sleep 1
-        if kill -0 "$PID" 2>/dev/null; then
-            ALIVE=$((ALIVE + 1))
-            MC="$(read_mem_used_mb)"
-            [ "$MC" -gt "$MAX_M" ] && MAX_M="$MC"
-            if [ "$i" -eq 8 ]; then
-                "$FBSHOT" "$USB/HybridOS/cmp_pandory_armhf.bmp" 2>/dev/null && echo "  [OK] Zrzut w 8s: cmp_pandory_armhf.bmp" | tee -a "$LOG" || true
-            fi
-        else
-            break
-        fi
-        i=$((i + 1))
-    done
-    kill -TERM "$PID" 2>/dev/null || true
-    sleep 1
-    kill -KILL "$PID" 2>/dev/null || true
-    RC=0
-    wait "$PID" || RC=$?
-    T1="$(read_temp 0)"
-    echo "  Czas: ${ALIVE}/12s | exit=$RC | RAM ${M0}->${MAX_M} MB | Temp ${T0}->${T1} C" | tee -a "$LOG"
-    tail -n 15 /tmp/ami_pandory.log >> "$LOG" 2>/dev/null || true
+    UAE="/tmp/thea_pandory.uae"
+    OUTLOG="/tmp/ami_5_pandory.log"
+    INTLOG="/tmp/ami_5_pandory_internal.log"
+    rm -f "$OUTLOG" "$INTLOG"
+    make_uae "$UAE" 8192 "$INTLOG"
+    "$PMNT/bin/amiberry-lite" -f "$UAE" -G >"$OUTLOG" 2>&1 &
+    monitor_run "5_PANDORY_ARMHF_5.9.6" 12 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_pandory_596.bmp" "$!"
     umount "$PMNT" 2>/dev/null || true
     losetup -d "$PLOOP" 2>/dev/null || true
-    echo "" | tee -a "$LOG"
 fi
 
-# Test 6: Duży Amiberry 8.6.1 (64-bit Cortex-A53, SDL3 + ImGui)
+# 6. Duzy Amiberry 8.6.1 (64-bit Cortex-A53, SDL3 + ImGui)
 A8_SQXZ="$USB/HybridOS/thea_amiberry8_a53.sqxz"
 if [ -f "$A8_SQXZ" ]; then
     echo "=== TEST: 6_AMIBERRY_8.6.1_A53_SDL3 ===" | tee -a "$LOG"
@@ -197,125 +211,40 @@ if [ -f "$A8_SQXZ" ]; then
     A8_LOOP="$(losetup -f)"
     losetup -r "$A8_LOOP" "$A8_SQXZ"
     mount -t squashfs -o ro "$A8_LOOP" "$A8_MNT"
-    UAE_8="/tmp/thea_a8.uae"
-    cat > "$UAE_8" <<EOF
-use_gui=no
-write_logfile=yes
-cpu_model=68020
-cpu_speed=max
-cachesize=8192
-chipset=aga
-chipmem_size=4
-fastmem_size=8
-ntsc=false
-gfx_width=1280
-gfx_height=720
-sound_output=none
-kickstart_rom_file=$KICK
-hardfile2=rw,DH0:$DEMO,32,1,2,512,0,,uae0
-EOF
-    T0="$(read_temp 0)"
-    M0="$(read_mem_used_mb)"
+    UAE="/tmp/thea_a8.uae"
+    OUTLOG="/tmp/ami_6_a8.log"
+    INTLOG="/tmp/ami_6_a8_internal.log"
+    rm -f "$OUTLOG" "$INTLOG"
+    make_uae "$UAE" 8192 "$INTLOG"
     HOME=/tmp XDG_RUNTIME_DIR=/tmp XDG_CONFIG_HOME=/tmp \
         SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
         "$A8_MNT/lib64/ld-linux-aarch64.so.1" \
         --library-path "$A8_MNT/lib64" \
-        "$A8_MNT/bin/amiberry" -f "$UAE_8" -G >/tmp/ami_a8.log 2>&1 &
-    PID=$!
-    ALIVE=0
-    MAX_M="$M0"
-    i=1
-    while [ "$i" -le 12 ]; do
-        sleep 1
-        if kill -0 "$PID" 2>/dev/null; then
-            ALIVE=$((ALIVE + 1))
-            MC="$(read_mem_used_mb)"
-            [ "$MC" -gt "$MAX_M" ] && MAX_M="$MC"
-        else
-            break
-        fi
-        i=$((i + 1))
-    done
-    kill -TERM "$PID" 2>/dev/null || true
-    sleep 1
-    kill -KILL "$PID" 2>/dev/null || true
-    RC=0
-    wait "$PID" || RC=$?
-    T1="$(read_temp 0)"
-    echo "  Czas: ${ALIVE}/12s | exit=$RC | RAM ${M0}->${MAX_M} MB | Temp ${T0}->${T1} C" | tee -a "$LOG"
-    tail -n 15 /tmp/ami_a8.log >> "$LOG" 2>/dev/null || true
+        "$A8_MNT/bin/amiberry" -f "$UAE" -G >"$OUTLOG" 2>&1 &
+    monitor_run "6_AMIBERRY_8.6.1_A53_SDL3" 12 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_amiberry_861.bmp" "$!"
     umount "$A8_MNT" 2>/dev/null || true
     losetup -d "$A8_LOOP" 2>/dev/null || true
-    echo "" | tee -a "$LOG"
 fi
 
-# Test 7: Oryginalny Redquark-Amiberry-Lite 5.8.10 z THEA1200 (z backupu USB, read-only)
+# 7. Oryginalny Redquark-Amiberry-Lite 5.8.10 z backupu THEA1200 (read-only)
 ORIG_AMI="$(ls "$USB"/HybridOS/dump_*/carousel/usr__bin__amiberry 2>/dev/null | head -n 1 || true)"
 if [ -n "$ORIG_AMI" ] && [ -f "$ORIG_AMI" ]; then
     echo "=== TEST: 7_STOCK_THEA1200_5.8.10 ===" | tee -a "$LOG"
     cp -f "$ORIG_AMI" /tmp/amiberry_stock && chmod 755 /tmp/amiberry_stock
-    UAE_S="/tmp/thea_stock.uae"
-    cat > "$UAE_S" <<EOF
-use_gui=no
-write_logfile=yes
-cpu_model=68020
-cpu_speed=max
-cachesize=8192
-chipset=aga
-chipmem_size=4
-fastmem_size=8
-ntsc=false
-gfx_width=1280
-gfx_height=720
-sound_output=none
-kickstart_rom_file=$KICK
-hardfile2=rw,DH0:$DEMO,32,1,2,512,0,,uae0
-EOF
-    T0="$(read_temp 0)"
-    M0="$(read_mem_used_mb)"
-    /tmp/amiberry_stock -f "$UAE_S" -G >/tmp/ami_stock.log 2>&1 &
-    PID=$!
-    ALIVE=0
-    MAX_M="$M0"
-    i=1
-    while [ "$i" -le 12 ]; do
-        sleep 1
-        if kill -0 "$PID" 2>/dev/null; then
-            ALIVE=$((ALIVE + 1))
-            MC="$(read_mem_used_mb)"
-            [ "$MC" -gt "$MAX_M" ] && MAX_M="$MC"
-            if [ "$i" -eq 8 ]; then
-                "$FBSHOT" "$USB/HybridOS/cmp_stock_5810.bmp" 2>/dev/null && echo "  [OK] Zrzut w 8s: cmp_stock_5810.bmp" | tee -a "$LOG" || true
-            fi
-        else
-            break
-        fi
-        i=$((i + 1))
-    done
-    kill -TERM "$PID" 2>/dev/null || true
-    sleep 1
-    kill -KILL "$PID" 2>/dev/null || true
-    RC=0
-    wait "$PID" || RC=$?
-    T1="$(read_temp 0)"
-    echo "  Czas: ${ALIVE}/12s | exit=$RC | RAM ${M0}->${MAX_M} MB | Temp ${T0}->${T1} C" | tee -a "$LOG"
-    tail -n 15 /tmp/ami_stock.log >> "$LOG" 2>/dev/null || true
+    UAE="/tmp/thea_stock.uae"
+    OUTLOG="/tmp/ami_7_stock.log"
+    INTLOG="/tmp/ami_7_stock_internal.log"
+    rm -f "$OUTLOG" "$INTLOG"
+    make_uae "$UAE" 8192 "$INTLOG"
+    /tmp/amiberry_stock -f "$UAE" -G >"$OUTLOG" 2>&1 &
+    monitor_run "7_STOCK_THEA1200_5.8.10" 12 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_stock_5810.bmp" "$!"
     rm -f /tmp/amiberry_stock
-    echo "" | tee -a "$LOG"
 fi
 
-echo "=== [8] Wersja i dmesg (tail) ===" >> "$LOG"
-HOME=/tmp SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-    "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
-    --library-path "$A53_MNT/lib64" \
-    "$A53_MNT/amiberry-lite-a53" --version >> "$LOG" 2>&1 || true
-echo "--- find amiberry internal log ---" >> "$LOG"
-for lf in $(find /tmp -maxdepth 4 -iname '*amiberry*.log' -o -iname '*amiberry*.txt' 2>/dev/null); do
-    echo "=== $lf ===" >> "$LOG"
-    tail -n 30 "$lf" >> "$LOG" 2>/dev/null || true
-done
-echo "--- dmesg (ostatnie 25 linii) ---" >> "$LOG"
-dmesg 2>&1 | tail -n 25 >> "$LOG" || true
+echo "=== PODSUMOWANIE CSV ($CSV) ===" | tee -a "$LOG"
+cat "$CSV" | tee -a "$LOG"
+echo "--- dmesg (ostatnie 20 linii) ---" >> "$LOG"
+dmesg 2>&1 | tail -n 20 >> "$LOG" || true
 
 sync
-echo "GOTOWE! Log: $LOG"
+echo "GOTOWE! Log: $LOG | CSV: $CSV | Pelne logi i zrzuty: $LOGDIR"
