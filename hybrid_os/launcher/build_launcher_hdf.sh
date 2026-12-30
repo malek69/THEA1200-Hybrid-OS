@@ -82,18 +82,23 @@ export THEA1200_HYBRID_OS=1
 # 100% BEZDOTYKOWY 1-KLIKOWY START (wyłącznie w RAM /tmp, bez modyfikacji pandory.sqxz!)
 # Podmieniamy linię startu /bin/pandash-inner tak, aby yaft od razu uruchomił autostart.sh.
 HYBRID_SESSION="/tmp/thea1200-hybrid-session.sh"
+DEBUG_LOG="$slot/HybridOS/loader_debug.log"
 if "$bb" awk '
-    $0 ~ /\/bin\/pandash-inner &$/ {
+    index($0, "/bin/pandash-inner &") > 0 {
         print "    \"$bb\" chroot \"$root\" /usr/libexec/pandory-clean-exec /bin/open /bin/yaft /bin/sh /run/media/usb/HybridOS/autostart.sh &"
         patched = 1
         next
     }
     { print }
     END { if (patched != 1) exit 1 }
-' "$root/usr/libexec/pandory-hdf-session" > "$HYBRID_SESSION" && "$bb" sh -n "$HYBRID_SESSION"; then
+' "$root/usr/libexec/pandory-hdf-session" > "$HYBRID_SESSION"; then
+    echo "PATCH_OK slot=$slot" > "$DEBUG_LOG" 2>/dev/null || true
+    "$bb" sync 2>/dev/null || true
     exec "$bb" sh "$HYBRID_SESSION"
 fi
 
+echo "PATCH_FAIL slot=$slot" > "$DEBUG_LOG" 2>/dev/null || true
+"$bb" sync 2>/dev/null || true
 # Bezpieczny fallback do oryginalnej sesji Pandory
 exec "$bb" sh "$root/usr/libexec/pandory-hdf-session"
 EOF
