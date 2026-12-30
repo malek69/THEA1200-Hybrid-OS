@@ -27,12 +27,14 @@
  * - 100% TimeMachine: zero zapisów na eMMC
  */
 
-#define MENU_COUNT 7
+#define MENU_COUNT 8
 #define MAX_INPUT_FDS 16
 #define MAX_CORES 16
+#define MAX_ITEMS 64
 
 typedef enum {
     VIEW_MENU = 0,
+    VIEW_LAUNCHER,
     VIEW_CPU_BENCH,
     VIEW_RAM_BENCH,
     VIEW_USB_BENCH,
@@ -48,6 +50,7 @@ typedef struct {
 } MenuItem;
 
 static const MenuItem MENU_ITEMS[MENU_COUNT] = {
+    { "GRY, DEMA I SYSTEMY",      "Przegladaj .hdf/.lha/.adf/.app/.sqxz na USB", VIEW_LAUNCHER },
     { "TEST CPU (1 + MULTICORE)", "Benchmark 1 rdzen vs 4 rdzenie + temp",       VIEW_CPU_BENCH },
     { "TEST PAMIECI RAM",         "Zapis i odczyt 32 MB w RAM (MB/s)",           VIEW_RAM_BENCH },
     { "TEST PREDKOSCI USB",       "Zapis i odczyt 16 MB na pendrive (MB/s)",     VIEW_USB_BENCH },
@@ -56,6 +59,17 @@ static const MenuItem MENU_ITEMS[MENU_COUNT] = {
     { "ZASOBY USB I THEA1200",    "Pliki USB, wolne miejsce, partycje (ro)",     VIEW_USB },
     { "WYJSCIE (TIMEMACHINE)",    "Czysty powrot bez zapisu na pamiec eMMC",     VIEW_MENU },
 };
+
+typedef struct {
+    char name[96];
+    char path[320];
+    char tag[12];
+    long size_kb;
+} LaunchEntry;
+
+static LaunchEntry g_entries[MAX_ITEMS];
+static int g_entry_count = 0;
+static int g_entry_sel = 0;
 
 static const unsigned char *glyph5x7(char c) {
     static const unsigned char space[7] = {0,0,0,0,0,0,0};
@@ -286,23 +300,107 @@ static void draw_footer(const FB *fb, const char *hint) {
 }
 
 static void draw_menu(const FB *fb, int selected) {
-    draw_header(fb, "THEA1200 HYBRID OS WORKBENCH 2.0");
-    fb_text(fb, 60, 62, 3, "INTERAKTYWNY SYSTEM (AARCH64)", rgb(255, 255, 255));
-    fb_text(fb, 60, 92, 2, "ZERO ZALEZNOSCI - TIMEMACHINE - DOMYSLNIE 1488 MHZ", rgb(180, 220, 255));
+    draw_header(fb, "THEA1200 HYBRID OS WORKBENCH 3.0");
+    fb_text(fb, 60, 58, 2, "INTERAKTYWNY LAUNCHER AMIGA + LINUX (AARCH64, TIMEMACHINE)", rgb(180, 220, 255));
 
-    int row_h = (fb->h >= 900) ? 78 : 64;
-    int row_gap = (fb->h >= 900) ? 14 : 9;
-    int start_y = (fb->h >= 900) ? 140 : 122;
+    int row_h = (fb->h >= 900) ? 72 : 58;
+    int row_gap = (fb->h >= 900) ? 12 : 8;
+    int start_y = (fb->h >= 900) ? 120 : 96;
     for (int i = 0; i < MENU_COUNT; ++i) {
         bool active = (i == selected);
         int bx = 60, by = start_y + i * (row_h + row_gap), bw = fb->w - 120, bh = row_h;
         fb_bevel(fb, bx, by, bw, bh, active ? rgb(255, 136, 0) : rgb(0, 68, 136));
-        fb_text(fb, bx + 26, by + 10, 3, MENU_ITEMS[i].label,
+        fb_text(fb, bx + 24, by + 8, 3, MENU_ITEMS[i].label,
                 active ? rgb(0, 0, 0) : rgb(255, 255, 255));
-        fb_text(fb, bx + 26, by + 39, 2, MENU_ITEMS[i].desc,
+        fb_text(fb, bx + 24, by + 35, 2, MENU_ITEMS[i].desc,
                 active ? rgb(30, 30, 30) : rgb(200, 225, 255));
     }
     draw_footer(fb, "GORA/DOL: WYBOR  ENTER/A: URUCHOM  P/L1/R1: ZRZUT  ESC/B: WYJSCIE");
+    fb_present(fb);
+}
+
+static bool has_ext_ci(const char *name, const char *ext) {
+    size_t nl = strlen(name), el = strlen(ext);
+    if (nl < el) return false;
+    const char *p = name + (nl - el);
+    for (size_t i = 0; i < el; ++i) {
+        if (tolower((unsigned char)p[i]) != tolower((unsigned char)ext[i])) return false;
+    }
+    return true;
+}
+
+static void scan_dir_for_launch(const char *dir, const char *tag) {
+    DIR *d = opendir(dir);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL && g_entry_count < MAX_ITEMS) {
+        if (e->d_name[0] == '.') continue;
+        bool ok = has_ext_ci(e->d_name, ".hdf") || has_ext_ci(e->d_name, ".lha") ||
+                  has_ext_ci(e->d_name, ".adf") || has_ext_ci(e->d_name, ".app") ||
+                  has_ext_ci(e->d_name, ".sqxz");
+        if (!ok) continue;
+        char full[384];
+        struct stat st;
+        snprintf(full, sizeof(full), "%s/%s", dir, e->d_name);
+        if (stat(full, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        LaunchEntry *en = &g_entries[g_entry_count++];
+        snprintf(en->name, sizeof(en->name), "%.95s", e->d_name);
+        snprintf(en->path, sizeof(en->path), "%.319s", full);
+        snprintf(en->tag, sizeof(en->tag), "%.11s", tag);
+        en->size_kb = (long)(st.st_size / 1024);
+    }
+    closedir(d);
+}
+
+static const char *find_usb_slot(void);
+
+static void scan_all_launchables(void) {
+    g_entry_count = 0;
+    g_entry_sel = 0;
+    const char *slot = find_usb_slot();
+    if (!slot) return;
+    char dpath[320];
+    snprintf(dpath, sizeof(dpath), "%s/Demos", slot);         scan_dir_for_launch(dpath, "DEMO");
+    snprintf(dpath, sizeof(dpath), "%s/Games", slot);         scan_dir_for_launch(dpath, "GRA");
+    snprintf(dpath, sizeof(dpath), "%s/Programs", slot);      scan_dir_for_launch(dpath, "PROG");
+    snprintf(dpath, sizeof(dpath), "%s/HybridOS", slot);      scan_dir_for_launch(dpath, "SYS");
+    snprintf(dpath, sizeof(dpath), "%s/HybridOS/apps", slot); scan_dir_for_launch(dpath, "APP");
+    snprintf(dpath, sizeof(dpath), "%s/Pandory", slot);       scan_dir_for_launch(dpath, "EMU");
+}
+
+static void draw_launcher_view(const FB *fb) {
+    char buf[180];
+    draw_header(fb, "GRY, DEMA I SYSTEMY (USB)");
+    fb_bevel(fb, 48, 68, fb->w - 96, fb->h - 130, rgb(0, 51, 102));
+
+    if (g_entry_count == 0) {
+        fb_text(fb, 80, 140, 3, "BRAK PLIKOW .HDF / .LHA / .ADF / .SQXZ", rgb(255, 220, 80));
+        fb_text(fb, 80, 196, 2, "WRZUC DEM/GRY DO: DEMOS/, GAMES/, PROGRAMS/ LUB HYBRIDOS/APPS/", rgb(180, 220, 255));
+        draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+        fb_present(fb);
+        return;
+    }
+
+    int visible = 10;
+    int start = g_entry_sel - visible / 2;
+    if (start < 0) start = 0;
+    if (start + visible > g_entry_count) start = g_entry_count - visible;
+    if (start < 0) start = 0;
+
+    int y = 92;
+    for (int i = start; i < g_entry_count && i < start + visible; ++i) {
+        bool act = (i == g_entry_sel);
+        fb_bevel(fb, 68, y, fb->w - 136, 44, act ? rgb(255, 136, 0) : rgb(0, 68, 136));
+        if (g_entries[i].size_kb >= 1024)
+            snprintf(buf, sizeof(buf), "[%-4s] %4ldM  %.48s", g_entries[i].tag, g_entries[i].size_kb / 1024, g_entries[i].name);
+        else
+            snprintf(buf, sizeof(buf), "[%-4s] %4ldK  %.48s", g_entries[i].tag, g_entries[i].size_kb, g_entries[i].name);
+        fb_text(fb, 86, y + 13, 2, buf, act ? rgb(0, 0, 0) : rgb(255, 255, 255));
+        y += 50;
+    }
+    snprintf(buf, sizeof(buf), "ZNALEZIONO: %d   WYBRANO: %d/%d", g_entry_count, g_entry_sel + 1, g_entry_count);
+    fb_text(fb, 68, fb->h - 92, 2, buf, rgb(120, 255, 140));
+    draw_footer(fb, "GORA/DOL: WYBOR  ENTER/A: WYBIERZ  P/L1/R1: ZRZUT  ESC/B: POWROT");
     fb_present(fb);
 }
 
@@ -323,8 +421,6 @@ static void *bench_worker(void *p) {
     a->out = x;
     return NULL;
 }
-
-static const char *find_usb_slot(void);
 
 static void log_result(const char *msg) {
     const char *slot = find_usb_slot();
@@ -859,13 +955,40 @@ int main(void) {
                             running = false;
                         } else {
                             mode = MENU_ITEMS[selected].target;
-                            if (mode == VIEW_CPU_BENCH) draw_cpu_bench(&fb);
+                            if (mode == VIEW_LAUNCHER) {
+                                scan_all_launchables();
+                                draw_launcher_view(&fb);
+                            } else if (mode == VIEW_CPU_BENCH) draw_cpu_bench(&fb);
                             else if (mode == VIEW_RAM_BENCH) draw_ram_bench(&fb);
                             else if (mode == VIEW_USB_BENCH) draw_usb_bench(&fb);
                             else if (mode == VIEW_COLOR_TEST) draw_color_test(&fb);
                             else if (mode == VIEW_DIAG) draw_diag(&fb, nfds);
                             else if (mode == VIEW_USB) draw_usb_view(&fb);
                             dirty = false;
+                        }
+                    }
+                } else if (mode == VIEW_LAUNCHER) {
+                    if (ev.code == KEY_UP || ev.code == BTN_DPAD_UP || ev.code == KEY_W) {
+                        if (g_entry_count > 0) g_entry_sel = (g_entry_sel + g_entry_count - 1) % g_entry_count;
+                        draw_launcher_view(&fb);
+                    } else if (ev.code == KEY_DOWN || ev.code == BTN_DPAD_DOWN || ev.code == KEY_S) {
+                        if (g_entry_count > 0) g_entry_sel = (g_entry_sel + 1) % g_entry_count;
+                        draw_launcher_view(&fb);
+                    } else if (ev.code == KEY_ESC || ev.code == KEY_Q || ev.code == BTN_EAST) {
+                        mode = VIEW_MENU;
+                        dirty = true;
+                    } else if (ev.code == KEY_ENTER || ev.code == KEY_SPACE ||
+                               ev.code == BTN_SOUTH || ev.code == BTN_START) {
+                        if (g_entry_count > 0) {
+                            char msg[360];
+                            snprintf(msg, sizeof(msg), "SELECTED_LAUNCH=%s", g_entries[g_entry_sel].path);
+                            log_result(msg);
+                            printf("THEA1200_LAUNCH=%s\n", g_entries[g_entry_sel].path);
+                            fflush(stdout);
+                            running = false;
+                        } else {
+                            mode = VIEW_MENU;
+                            dirty = true;
                         }
                     }
                 } else {
