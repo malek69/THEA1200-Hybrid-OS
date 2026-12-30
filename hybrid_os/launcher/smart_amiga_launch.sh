@@ -130,12 +130,15 @@ fi
 
 if [ -n "$ORIG_BIN" ] && [ -f "$ORIG_BIN" ] && [ "$RB_MNT" = "1" ] && [ -x "$RB/lib/ld-linux-armhf.so.3" ]; then
     cp -f "$ORIG_BIN" "$STOCK_BIN" && chmod 755 "$STOCK_BIN"
-    echo "[OK] Start: Redquark-Amiberry-Lite 5.8.10 (Mali-T720 GPU) -> $TARGET"
+    # Zwolnij nieuzywany page cache przed gra (brak swapa w 3.10.65)
+    sync 2>/dev/null || true
+    echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    echo "[OK] Start: Redquark-Amiberry-Lite 5.8.10 (Mali-T720 GPU, nice -10) -> $TARGET"
     if [ "$EXT" = "lha" ]; then
-        exec "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
+        exec nice -n -10 "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
             "$STOCK_BIN" -autoload "$TARGET" -G
     else
-        exec "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
+        exec nice -n -10 "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
             "$STOCK_BIN" -f "$UAE" -G
     fi
 else

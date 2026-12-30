@@ -37,10 +37,21 @@ T0="$(date +%s 2>/dev/null || echo 0)"
     done
     echo "[OK] USB I/O (deadline/noop + read_ahead_kb=1024)"
 
-    # 3. Bufory sieciowe
+    # 3. Bufory sieciowe (pod przyszle Wi-Fi / Bluetooth / SSH)
     echo 1048576 > /proc/sys/net/core/rmem_max 2>/dev/null || true
     echo 1048576 > /proc/sys/net/core/wmem_max 2>/dev/null || true
     echo "[OK] Bufory sieciowe (1 MB)"
+
+    # 4. Zwolnij nieuzywane moduly CD/DVD (zostawiamy wszystkie moduly sieciowe, USB i BT!)
+    for mod in udf isofs sr_mod cdrom; do
+        rmmod "$mod" 2>/dev/null || true
+    done
+    echo "[OK] Zwolnione nieuzywane moduly CD/DVD (Wi-Fi/BT/USB nietkniete)"
+
+    # 5. Oczysc nieuzywany cache w RAM (brak swapa w kernelu 3.10.65)
+    sync 2>/dev/null || true
+    echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    echo "[OK] drop_caches=3 wykonany"
 
     T1="$(date +%s 2>/dev/null || echo 0)"
     echo "=== GOTOWE w $((T1 - T0))s ==="
