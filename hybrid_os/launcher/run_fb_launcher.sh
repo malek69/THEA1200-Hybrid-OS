@@ -22,6 +22,17 @@ chmod 755 "$RUN_BIN"
 
 while true; do
     OUT="$("$RUN_BIN" 2>/tmp/thea_fb_launcher.log || true)"
+    LAUNCH="$(printf '%s\n' "$OUT" | awk -F= '/^THEA1200_LAUNCH=/ {print $2; exit}')"
+    if [ -n "$LAUNCH" ]; then
+        if [ -f "$SCRIPT_DIR/smart_amiga_launch.sh" ]; then
+            sh "$SCRIPT_DIR/smart_amiga_launch.sh" "$LAUNCH"
+        else
+            echo "Wybrano: $LAUNCH (brak smart_amiga_launch.sh)"
+        fi
+        printf "\nNacisnij Enter..."
+        read -r _dummy || true
+        continue
+    fi
     ACTION="$(printf '%s\n' "$OUT" | awk -F= '/^THEA1200_ACTION=/ {print $2; exit}')"
     case "$ACTION" in
         tools)
