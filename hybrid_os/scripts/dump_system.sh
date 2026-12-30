@@ -2,7 +2,7 @@
 # ============================================================================
 # dump_system.sh - Bezpieczny dump diagnostyczny i sprzetowy THEA1200
 # ============================================================================
-# TYLKO ODCZYT z /proc, /sys i (opcjonalnie) /dev/nand*.
+# TYLKO ODCZYT z /proc, /sys, /dev/nandb (ro) i opcjonalnie dd z /dev/nand*.
 # Zapis wylacznie na pendrive USB (zero zmian na eMMC!).
 
 set -u
@@ -33,82 +33,68 @@ df -h > "$OUT/df.txt" 2>/dev/null || true
     cat /proc/partitions 2>/dev/null || true
     echo "--- /dev/nand* ---"
     ls -l /dev/nand* 2>/dev/null || true
-    echo "--- /dev/mmcblk* ---"
-    ls -l /dev/mmcblk* 2>/dev/null || true
     echo "--- /dev/block/* ---"
     ls -l /dev/block/* 2>/dev/null || true
 } > "$OUT/partitions.txt"
 
-if [ -r /proc/config.gz ]; then
-    cp /proc/config.gz "$OUT/kernel_config.gz" 2>/dev/null && echo "[OK] kernel_config.gz"
-fi
+[ -r /proc/config.gz ] && cp /proc/config.gz "$OUT/kernel_config.gz" 2>/dev/null && echo "[OK] kernel_config.gz"
 
 if [ -d /proc/device-tree ]; then
-    if tar czf "$OUT/device-tree.tar.gz" -C /proc device-tree 2>/dev/null; then
-        echo "[OK] device-tree.tar.gz"
-    else
-        echo "[INFO] tar czf nie wyszedl, probuje tar cf..."
-        tar cf "$OUT/device-tree.tar" -C /proc device-tree 2>/dev/null && echo "[OK] device-tree.tar"
-    fi
+    tar czf "$OUT/device-tree.tar.gz" -C /proc device-tree 2>/dev/null && echo "[OK] device-tree.tar.gz" || true
 fi
 
-# Zrzut oryginalnego Amiberry, konfiguracji i karuzeli (TYLKO ODCZYT!)
+# Zrzut prawdziwego systemu/karuzeli z /dev/nandb (TYLKO ODCZYT!)
 CDIR="$OUT/carousel"
 mkdir -p "$CDIR"
-for src in \
-    /mnt/usr/bin/amiberry \
-    /usr/bin/amiberry \
-    /mnt/usr/bin/manhattan \
-    /usr/bin/manhattan \
-    /usr/bin/skyline \
-    /mnt/usr/bin/skyline \
-    /mnt/usr/share/amiberry/conf/amiberry.conf \
-    /usr/share/amiberry/conf/amiberry.conf \
-    /var/lib/manhattan/profile/0/default.cfg \
-    /etc/inittab \
-    /etc/fstab \
-    /etc/init.d/rcS \
-    /etc/init.d/S99skyline \
-    /tmp/amiberry/default.uae \
-    /tmp/amiberry/restore.uae
-do
-    if [ -r "$src" ] && [ -f "$src" ]; then
-        dst="$CDIR/$(echo "$src" | sed 's|^/||; s|/|__|g')"
-        cp -p "$src" "$dst" 2>/dev/null && echo "[OK] $src"
+RB="/tmp/real_rootfs"
+MOUNTED_RB=0
+if [ -b /dev/nandb ]; then
+    mkdir -p "$RB"
+    if mount -t ext4 -o ro /dev/nandb "$RB" 2>/dev/null; then
+        MOUNTED_RB=1
+        echo "[OK] Zamontowano /dev/nandb (ro) -> $RB"
+    else
+        echo "[INFO] Nie udalo sie zamontowac /dev/nandb w chroocie"
     fi
-done
-
-# Lista zawartosci /mnt/usr/share/manhattan i /mnt/usr/share/amiberry (bez kopiowania ogromnych plikow)
-{
-    echo "=== /mnt/usr/bin ==="
-    ls -la /mnt/usr/bin 2>/dev/null || true
-    echo "=== /mnt/usr/share/manhattan ==="
-    ls -la /mnt/usr/share/manhattan 2>/dev/null || true
-    echo "=== /mnt/usr/share/amiberry ==="
-    ls -la /mnt/usr/share/amiberry 2>/dev/null || true
-    echo "=== /tmp/amiberry ==="
-    ls -la /tmp/amiberry 2>/dev/null || true
-    echo "=== /var/lib/manhattan/profile/0 ==="
-    ls -la /var/lib/manhattan/profile/0 2>/dev/null || true
-    echo "=== /emulator ==="
-    ls -la /emulator 2>/dev/null || true
-    echo "=== ps ==="
-    ps w 2>/dev/null || ps 2>/dev/null || true
-} > "$CDIR/listing.txt"
-
-# Zrzut dynamicznego srodowiska procesu manhattan/amiberry (jesli dziala)
-if [ -d /proc ]; then
-    for p in /proc/[0-9]*; do
-        cmd="$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null || true)"
-        case "$cmd" in
-            *manhattan*|*skyline*|*amiberry*)
-                echo "PID $(basename "$p"): $cmd" >> "$CDIR/cmdline_procs.txt"
-                ;;
-        esac
-    done
 fi
 
-# Zbior informacji o dysku NAND (tylko rozmiar, zero zapisu)
+if [ "$MOUNTED_RB" = "1" ]; then
+    for rel in \
+        usr/bin/amiberry \
+        usr/bin/manhattan \
+        usr/bin/skyline \
+        usr/share/amiberry/conf/amiberry.conf \
+        var/lib/manhattan/profile/0/default.cfg \
+        etc/inittab \
+        etc/fstab \
+        etc/init.d/rcS \
+        etc/init.d/S99skyline
+    do
+        src="$RB/$rel"
+        if [ -r "$src" ] && [ -f "$src" ]; then
+            dst="$CDIR/$(echo "$rel" | sed 's|/|__|g')"
+            cp -p "$src" "$dst" 2>/dev/null && echo "[OK] /dev/nandb:/$rel"
+        fi
+    done
+
+    {
+        echo "=== usr/bin ==="
+        ls -la "$RB/usr/bin" 2>/dev/null || true
+        echo "=== usr/share/manhattan ==="
+        ls -la "$RB/usr/share/manhattan" 2>/dev/null || true
+        echo "=== usr/share/amiberry ==="
+        ls -la "$RB/usr/share/amiberry" 2>/dev/null || true
+        echo "=== usr/share/amiberry/conf ==="
+        ls -la "$RB/usr/share/amiberry/conf" 2>/dev/null || true
+        echo "=== var/lib/manhattan/profile/0 ==="
+        ls -la "$RB/var/lib/manhattan/profile/0" 2>/dev/null || true
+        echo "=== etc/init.d ==="
+        ls -la "$RB/etc/init.d" 2>/dev/null || true
+    } > "$CDIR/listing.txt"
+
+    umount "$RB" 2>/dev/null || true
+fi
+
 if [ -d /sys/block ]; then
     for b in /sys/block/nand* /sys/block/mmcblk*; do
         [ -e "$b" ] || continue
@@ -121,13 +107,12 @@ fi
 echo ""
 echo "=== Gotowe pliki dumpu ==="
 ls -lh "$OUT"
+ls -lh "$CDIR" 2>/dev/null || true
 sync
 echo ""
 echo "Opcjonalny pelny zrzut partycji (TYLKO ODCZYT z eMMC -> USB):"
-if [ -f "$OUT/block_sizes.txt" ]; then
-    cat "$OUT/block_sizes.txt"
-fi
-printf "Chcesz zrzucic konkretna partycje (np. nandb) czy ENTER aby pominac? > "
+[ -f "$OUT/block_sizes.txt" ] && cat "$OUT/block_sizes.txt"
+printf "Wpisz nazwe (np. nandb) aby zrzucic cala partycje, lub ENTER aby pominac > "
 read -r PART || PART=""
 if [ -n "$PART" ]; then
     case "$PART" in
@@ -142,7 +127,7 @@ if [ -n "$PART" ]; then
             fi
             ;;
         *)
-            echo "Pominieto (podaj sama nazwe np. nanda, nandb, nandc)."
+            echo "Pominieto."
             ;;
     esac
 fi
