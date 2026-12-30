@@ -448,26 +448,29 @@ static void draw_diag(const FB *fb, int nfds) {
     fb_bevel(fb, 50, 74, fb->w - 100, 574, rgb(0, 51, 102));
 
     snprintf(buf, sizeof(buf), "KERNEL:  LINUX %s (AARCH64, %ld RDZENI)", kern, cores);
-    fb_text(fb, 84, 102, 2, buf, rgb(255, 255, 255));
-    snprintf(buf, sizeof(buf), "GLIBC:   %s   MODULY: %d", glibc, count_modules());
-    fb_text(fb, 84, 134, 2, buf, rgb(200, 225, 255));
-    snprintf(buf, sizeof(buf), "GPU/FB0: %dx%d 32BPP   MALI: %s", fb->w, fb->h, mali_v);
-    fb_text(fb, 84, 166, 2, buf, rgb(180, 220, 255));
+    fb_text(fb, 84, 98, 2, buf, rgb(255, 255, 255));
+    snprintf(buf, sizeof(buf), "SOC/CPU: SUN50IW6 CORTEX-A53   GLIBC: %s   MODULY: %d", glibc, count_modules());
+    fb_text(fb, 84, 128, 2, buf, rgb(200, 225, 255));
+    snprintf(buf, sizeof(buf), "GPU:     MALI-T720 (%s)   FB0: %dx%d 32BPP", mali_v, fb->w, fb->h);
+    fb_text(fb, 84, 158, 2, buf, rgb(180, 220, 255));
+    snprintf(buf, sizeof(buf), "API GFX: EGL/GLES2=%s   VULKAN=BRAK   DRM=BRAK",
+             access("/usr/lib/libGLESv2.so", F_OK) == 0 ? "TAK" : "BRAK");
+    fb_text(fb, 84, 188, 2, buf, rgb(180, 220, 255));
     snprintf(buf, sizeof(buf), "CPU:     %ld / %ld MHZ (%s)   TEMP CPU %ld C / GPU %ld C",
              atol(freq_c) / 1000, atol(freq_m) / 1000, gov, read_temp_c(0), read_temp_c(1));
-    fb_text(fb, 84, 204, 2, buf, rgb(255, 220, 80));
+    fb_text(fb, 84, 222, 2, buf, rgb(255, 220, 80));
 
     snprintf(buf, sizeof(buf), "ZUZYCIE CPU: %d%%", cpu_pct);
-    fb_text(fb, 84, 258, 3, buf, rgb(255, 255, 255));
-    fb_bar(fb, 84, 294, fb->w - 168, 34, cpu_pct, rgb(255, 136, 0));
+    fb_text(fb, 84, 270, 3, buf, rgb(255, 255, 255));
+    fb_bar(fb, 84, 306, fb->w - 168, 34, cpu_pct, rgb(255, 136, 0));
 
     int ram_pct = (tot > 0) ? (int)((used * 100) / tot) : 0;
     snprintf(buf, sizeof(buf), "ZUZYCIE RAM: %ld / %ld MB (%d%%)  BUFORY: %ld MB", used, tot, ram_pct, cache);
-    fb_text(fb, 84, 360, 3, buf, rgb(255, 255, 255));
-    fb_bar(fb, 84, 396, fb->w - 168, 34, ram_pct, rgb(80, 220, 120));
+    fb_text(fb, 84, 368, 3, buf, rgb(255, 255, 255));
+    fb_bar(fb, 84, 404, fb->w - 168, 34, ram_pct, rgb(80, 220, 120));
 
-    snprintf(buf, sizeof(buf), "KONTROLERY: %d URZADZEN /DEV/INPUT/EVENT", nfds);
-    fb_text(fb, 84, 466, 2, buf, rgb(200, 225, 255));
+    snprintf(buf, sizeof(buf), "AUDIO: SNDHDMI (ALSA)   KONTROLERY: %d (/DEV/INPUT/EVENT)", nfds);
+    fb_text(fb, 84, 470, 2, buf, rgb(200, 225, 255));
     fb_text(fb, 84, 514, 2, "TRYB TIMEMACHINE: ZERO ZAPISU NA EMMC - ODSWIEZANIE CO 1 S", rgb(120, 255, 140));
 
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
