@@ -280,7 +280,7 @@ static void draw_menu(const FB *fb, int selected) {
         fb_text(fb, bx + 28, by + 44, 2, MENU_ITEMS[i].desc,
                 active ? rgb(30, 30, 30) : rgb(200, 225, 255));
     }
-    draw_footer(fb, "GORA/DOL: WYBOR   ENTER/A: URUCHOM   ESC/B: WYJSCIE");
+    draw_footer(fb, "GORA/DOL: WYBOR  ENTER/A: URUCHOM  P/F12/PRTSCR/R1: ZRZUT  ESC/B: WYJSCIE");
 }
 
 typedef struct {
@@ -317,6 +317,63 @@ static void log_result(const char *msg) {
     fflush(f);
     fsync(fileno(f));
     fclose(f);
+}
+
+static void save_screenshot_bmp(const FB *fb) {
+    const char *slot = find_usb_slot();
+    if (!slot) return;
+    char path[320];
+    time_t now = time(NULL);
+    struct tm *tm_info = localtime(&now);
+    char ts[32] = "shot";
+    if (tm_info) strftime(ts, sizeof(ts), "%Y%m%d_%H%M%S", tm_info);
+    snprintf(path, sizeof(path), "%s/HybridOS/screenshot_%s.bmp", slot, ts);
+
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+
+    uint32_t row_bytes = (uint32_t)fb->w * 3u;
+    uint32_t pad = (4u - (row_bytes % 4u)) % 4u;
+    uint32_t stride = row_bytes + pad;
+    uint32_t img_size = stride * (uint32_t)fb->h;
+    uint32_t file_size = 54u + img_size;
+
+    uint8_t hdr[54] = {0};
+    hdr[0] = 'B'; hdr[1] = 'M';
+    hdr[2] = file_size & 0xFF; hdr[3] = (file_size >> 8) & 0xFF;
+    hdr[4] = (file_size >> 16) & 0xFF; hdr[5] = (file_size >> 24) & 0xFF;
+    hdr[10] = 54;
+    hdr[14] = 40;
+    uint32_t w = (uint32_t)fb->w, h = (uint32_t)fb->h;
+    hdr[18] = w & 0xFF; hdr[19] = (w >> 8) & 0xFF; hdr[20] = (w >> 16) & 0xFF; hdr[21] = (w >> 24) & 0xFF;
+    hdr[22] = h & 0xFF; hdr[23] = (h >> 8) & 0xFF; hdr[24] = (h >> 16) & 0xFF; hdr[25] = (h >> 24) & 0xFF;
+    hdr[26] = 1;
+    hdr[28] = 24;
+    hdr[34] = img_size & 0xFF; hdr[35] = (img_size >> 8) & 0xFF;
+    hdr[36] = (img_size >> 16) & 0xFF; hdr[37] = (img_size >> 24) & 0xFF;
+    fwrite(hdr, 1, 54, f);
+
+    uint8_t *row = malloc(stride);
+    if (row) {
+        memset(row, 0, stride);
+        for (int y = fb->h - 1; y >= 0; --y) {
+            const uint32_t *src = fb->px + y * fb->stride_px;
+            for (int x = 0; x < fb->w; ++x) {
+                uint32_t p = src[x];
+                row[x * 3 + 0] = (uint8_t)(p & 0xFF);         /* B */
+                row[x * 3 + 1] = (uint8_t)((p >> 8) & 0xFF);  /* G */
+                row[x * 3 + 2] = (uint8_t)((p >> 16) & 0xFF); /* R */
+            }
+            fwrite(row, 1, stride, f);
+        }
+        free(row);
+    }
+    fflush(f);
+    fsync(fileno(f));
+    fclose(f);
+    log_result("SCREENSHOT zapisany do HybridOS/screenshot_*.bmp");
+    fb_rect(fb, 0, fb->h - 42, fb->w, 42, rgb(0, 120, 40));
+    fb_text(fb, 24, fb->h - 28, 2, "SCREENSHOT ZAPISANY NA USB (HYBRIDOS/SCREENSHOT_*.BMP)", rgb(255, 255, 255));
 }
 
 static void draw_cpu_bench(const FB *fb) {
@@ -682,6 +739,12 @@ int main(void) {
             struct input_event ev;
             while (read(fds[i], &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
                 if (ev.type != EV_KEY || ev.value != 1) continue;
+                /* Zrzut ekranu działa z dowolnego widoku */
+                if (ev.code == KEY_SYSRQ || ev.code == KEY_F12 || ev.code == KEY_P ||
+                    ev.code == BTN_TR || ev.code == BTN_TL) {
+                    save_screenshot_bmp(&fb);
+                    continue;
+                }
                 if (mode == VIEW_MENU) {
                     if (ev.code == KEY_UP || ev.code == BTN_DPAD_UP || ev.code == KEY_W) {
                         selected = (selected + MENU_COUNT - 1) % MENU_COUNT;
