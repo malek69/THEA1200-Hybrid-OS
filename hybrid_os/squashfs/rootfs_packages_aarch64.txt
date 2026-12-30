@@ -1,0 +1,34 @@
+# Minimalistyczny profil pakietów dla samodzielnego rootfs aarch64
+# THEA1200 Hybrid OS (bez zależności od Pandory1200)
+# Cel: kernel Linux 3.10.65 (aarch64), glibc <= 2.31, ~471 MB RAM
+
+# Podstawowy userland i narzędzia linuksowe
+busybox
+bash
+coreutils
+util-linux
+procps-ng
+htop
+nano
+less
+file
+tar
+xz
+gzip
+rsync
+iproute2
+iw
+wpa_supplicant
+usbutils
+strace
+
+# Grafika, terminal i input (bez X11/Wayland)
+fbset
+yaft
+sdl2
+sdl2_image
+sdl2_ttf
+libmali (sun50iw6, Mali-T720)
+
+# Opcjonalna zdalna administracja
+dropbear

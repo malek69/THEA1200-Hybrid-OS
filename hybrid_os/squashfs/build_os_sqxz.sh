@@ -15,10 +15,19 @@ rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR/etc/hybrid_os" "$STAGE_DIR/usr/bin" "$STAGE_DIR/usr/share/hybrid_os" "$OUT_DIR"
 
 cp -f "$SCRIPT_DIR/runtime.conf" "$STAGE_DIR/etc/hybrid_os/runtime.conf"
+cp -f "$SCRIPT_DIR/rootfs_packages_aarch64.txt" "$STAGE_DIR/usr/share/hybrid_os/rootfs_packages_aarch64.txt"
 cp -f "$SCRIPT_DIR/init_hybrid.sh" "$STAGE_DIR/usr/bin/init_hybrid.sh"
 cp -f "$REPO_ROOT/hybrid_os/scripts/turbo_boot.sh" "$STAGE_DIR/usr/bin/turbo_boot.sh"
+cp -f "$REPO_ROOT/hybrid_os/scripts/cpu_profile.sh" "$STAGE_DIR/usr/bin/cpu_profile.sh"
 cp -f "$REPO_ROOT/hybrid_os/scripts/cpu_bench_turbo.sh" "$STAGE_DIR/usr/bin/cpu_bench_turbo.sh"
-cp -f "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.py" "$STAGE_DIR/usr/bin/hybrid_launcher.py"
+cp -f "$REPO_ROOT/hybrid_os/tools/linux_tools.sh" "$STAGE_DIR/usr/bin/linux_tools.sh"
+cp -f "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.sh" "$STAGE_DIR/usr/bin/hybrid_launcher.sh"
+cp -f "$REPO_ROOT/hybrid_os/launcher/autostart.sh" "$STAGE_DIR/usr/bin/autostart.sh"
+
+# Jeśli zbudowano natywny graficzny launcher pod aarch64, dołącz go do obrazu
+if [ -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_launcher_aarch64" ]; then
+    cp -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_launcher_aarch64" "$STAGE_DIR/usr/bin/thea_launcher"
+fi
 
 chmod 755 "$STAGE_DIR/usr/bin/"*
 

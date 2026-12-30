@@ -116,6 +116,8 @@ while true; do
         "$WB_BLUE" "$(get_cpu_summary)" "$(get_temp_summary)" "$USB_ROOT" "$RESET"
 
     printf "%s=== Działania systemowe ===%s\n" "$WB_CYAN" "$RESET"
+    printf "  %s[t]%s Narzędzia linuksowe (sysinfo, ps, df, usb, net, dmesg)\n" "$WB_YELLOW" "$RESET"
+    printf "  %s[p]%s Profil CPU (domyślnie bezpieczne 1488 MHz)\n" "$WB_YELLOW" "$RESET"
     printf "  %s[a]%s Pakiet testów ALL-IN-ONE (CPU + RAM + USB + GUI + sesja)\n" "$WB_YELLOW" "$RESET"
     printf "  %s[b]%s Benchmark CPU 1488 MHz vs 1800 MHz (TimeMachine)\n" "$WB_YELLOW" "$RESET"
     printf "  %s[i]%s Podgląd pamięci, SquashFS i temperatur\n" "$WB_YELLOW" "$RESET"
@@ -131,6 +133,26 @@ while true; do
     case "$choice" in
         q|Q)
             exit 0
+            ;;
+        t|T)
+            if [ -f "$SCRIPT_DIR/linux_tools.sh" ]; then
+                sh "$SCRIPT_DIR/linux_tools.sh"
+            elif [ -f "$USB_ROOT/HybridOS/linux_tools.sh" ]; then
+                sh "$USB_ROOT/HybridOS/linux_tools.sh"
+            else
+                echo "Brak skryptu linux_tools.sh"
+                pause
+            fi
+            ;;
+        p|P)
+            if [ -f "$SCRIPT_DIR/cpu_profile.sh" ]; then
+                sh "$SCRIPT_DIR/cpu_profile.sh" status
+            elif [ -f "$USB_ROOT/HybridOS/cpu_profile.sh" ]; then
+                sh "$USB_ROOT/HybridOS/cpu_profile.sh" status
+            else
+                echo "Brak skryptu cpu_profile.sh"
+            fi
+            pause
             ;;
         a|A)
             if [ -f "$ALL_TESTS_SCRIPT" ]; then

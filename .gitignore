@@ -40,3 +40,5 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+hybrid_os/launcher/gui/thea_launcher
+hybrid_os/launcher/gui/thea_launcher_aarch64
