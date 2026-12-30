@@ -28,13 +28,13 @@ fi
 
 cat > "$TMP_SH" <<'EOF'
 #!/tmp/busybox sh
-# THEA1200 Hybrid OS - 100% SAMODZIELNY start (ZERO Pandory, TimeMachine)
+# THEA1200 Hybrid OS - Bezpośredni start graficznego Workbench (TimeMachine)
 export PATH=/bin:/usr/bin:/sbin:/usr/sbin
 unset LD_LIBRARY_PATH LD_PRELOAD
 bb=/tmp/busybox
 
 slot=""
-for candidate in /tmp/mnt/usb0 /tmp/mnt/usb1 /tmp/mnt/usb2 /run/media/usb; do
+for candidate in /tmp/mnt/usb0 /tmp/mnt/usb1 /tmp/mnt/usb2 /run/media/usb /mnt; do
     if [ -f "$candidate/HybridOS/thea_fb_launcher_aarch64" ]; then
         slot="$candidate"
         break
@@ -46,12 +46,16 @@ if [ -z "$slot" ]; then
     exit 1
 fi
 
+# W razie czego upewnij się, że USB jest zamontowany rw
+"$bb" mount -o remount,rw "$slot" 2>/dev/null || true
+
 LOG="$slot/HybridOS/standalone_boot.log"
 {
     echo "=== THEA1200 Hybrid OS Standalone ==="
     echo "slot=$slot"
     echo "date=$($bb date 2>/dev/null || echo '?')"
     "$bb" ls -l /dev/fb0 /dev/input/event* 2>&1 || true
+    "$bb" cat /sys/class/graphics/fb0/bits_per_pixel 2>&1 || true
 } > "$LOG" 2>&1 || true
 
 # Kopia statycznej binarki aarch64 do RAM (/tmp) — omija noexec na FAT32/exFAT
