@@ -29,5 +29,19 @@
 - **Audio (ALSA):** `0 [sndhdmi]: sndhdmi` (wyjście przez HDMI).
 - **Pamięć wewnętrzna:** `/dev/nandb` montowane jako **`ext4 ro`**.
 - **Sieć i BT:** moduły jądra są już załadowane (`8821cu`, `8188eu`, `rtl8192cu`, `rt73usb`, `acx_mac80211`, `rtl8187`, `r8152`, `asix`, `ax88179_178a`, `cdc_ether`, `ipheth`, `btusb`, `rtk_btusb`). Bez wpiętego dongla widoczny tylko `lo`.
-- **Obserwacja dot. Pandory1200:** w trakcie sesji desktopowej Pandory montuje aż ~24 obrazy `SquashFS` (`/dev/loop2`..`/dev/loop26`), co zjada cenny cache RAM przy `471 MB` — lekki runtime **THEA1200 Hybrid OS** powinien montować wyłącznie aktualnie uruchamianą aplikację.
+- **Obserwacja dot. Pandory1200:** w trakcie sesji desktopowej Pandory montuje aż ~24 obrazy `SquashFS` (`/dev/loop2`..`/dev/loop26`), co zjada cenny cache RAM przy `471 MB` — w lekkim trybie (`THEA1200_Hybrid_OS`, tylko **1 obraz SquashFS**) dostępne jest aż **381 MB RAM** (`90 MB` użyte / `125 MB` wolne / `257 MB` bufory).
+
+## Wyniki testu ALL-IN-ONE (`thea1200_full_report.txt`)
+
+- **Narzędzia w runtime:** `/bin/sh`, `/bin/ash`, `/bin/bash`, `/bin/busybox`, `/bin/fbset`, `/bin/yaft` (`TERM=yaft-256color`). Brak `python3`, `lua`, `mksquashfs`, `gcc`.
+- **Biblioteki graficzne gotowe w runtime:**
+  - `libEGL.so -> libmali.so`, `libGLESv2.so -> libmali.so` (`3.4 MB`)
+  - `libSDL2-2.0.so.0.9.0` (`1.2 MB`) + `SDL2_image`, `SDL2_ttf`
+  - `libSDL3.so.0.4.20` (`2.7 MB`) + `SDL3_image`
+- **Framebuffer:** `/dev/fb0` **`1280×720p @ 32 bpp`** (`virtual_size=1280,1440`, podwójne buforowanie).
+- **Temperatury (`thermal_zone0` CPU / `thermal_zone1` GPU):**
+  - spoczynek: `57 °C` CPU / `56 °C` GPU
+  - `1488 MHz` test: `57 → 59 °C`
+  - `1800 MHz` test: `57 → 62 °C` (bezpiecznik 85 °C, `trap EXIT` przywrócił `1488000` / `performance`)
+- **Zapis 16 MB:** RAM (`/tmp`) **`552.0 MB/s`**, USB (`/run/media/usb`) **`250.6 MB/s`**.
 - **Sterowniki ładowane przez Pandory (Wi-Fi/BT):** m.in. Realtek `RTL8188EU`, `RTL8187`, `RTL8188CU/8192CU`, `RTL8811CU/8821CU`, `RTL8821CU` BT (`0bda:c820`), Ralink `RT73/RT2571W/RT2671`, Ethernet USB (`RTL8150/8152/8153`, `AX88179` itd.), USB-serial (`CH340`, `CP210x`, `PL2303`), MIDI, CD/DVD.
