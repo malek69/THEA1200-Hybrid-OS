@@ -143,7 +143,7 @@ cat > "$ROOTFS/root/.jwmrc" <<'EOF'
         <Program label="Moduly Amigi (openmpt123)">xterm -e sh -c 'echo "Uzycie: openmpt123 modul.mod"; sh'</Program>
         <Program label="Monitor (htop)">xterm -e htop</Program>
         <Program label="Edytor nano">xterm -e nano</Program>
-        <Program label="VNC (x11vnc -display :0)">xterm -e x11vnc -display :0 -nopw -forever</Program>
+        <Program label="VNC lokalny (x11vnc -localhost :0)">xterm -e x11vnc -display :0 -localhost -nopw -forever</Program>
         <Separator/>
         <Exit label="Wyjscie (TimeMachine)" confirm="false"/>
     </RootMenu>
