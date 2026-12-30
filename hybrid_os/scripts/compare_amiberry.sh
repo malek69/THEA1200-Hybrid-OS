@@ -56,13 +56,13 @@ run_demo_test() {
     M0="$(read_mem_used_mb)"
 
     if [ -f "$CFG" ]; then
-        SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
+        HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
         "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
             --library-path "$A53_MNT/lib64" \
             --preload "$A53_MNT/lib64/libthea_fb_present.so" \
             "$A53_MNT/amiberry-lite-a53" -f "$CFG" >/tmp/ami_"$NAME".log 2>&1 &
     else
-        SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
+        HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
         "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
             --library-path "$A53_MNT/lib64" \
             --preload "$A53_MNT/lib64/libthea_fb_present.so" \

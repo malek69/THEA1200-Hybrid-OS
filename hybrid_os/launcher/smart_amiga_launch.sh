@@ -53,7 +53,7 @@ if [ "${THEA1200_AUTO_TURBO:-0}" = "1" ] && [ -r "$MAX_PATH" ] && [ -w "$MAX_PAT
 fi
 
 run_a53() {
-    SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
+    HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
     "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
         --library-path "$A53_MNT/lib64" \
         --preload "$A53_MNT/lib64/libthea_fb_present.so" \
