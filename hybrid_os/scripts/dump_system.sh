@@ -52,6 +52,62 @@ if [ -d /proc/device-tree ]; then
     fi
 fi
 
+# Zrzut oryginalnego Amiberry, konfiguracji i karuzeli (TYLKO ODCZYT!)
+CDIR="$OUT/carousel"
+mkdir -p "$CDIR"
+for src in \
+    /mnt/usr/bin/amiberry \
+    /usr/bin/amiberry \
+    /mnt/usr/bin/manhattan \
+    /usr/bin/manhattan \
+    /usr/bin/skyline \
+    /mnt/usr/bin/skyline \
+    /mnt/usr/share/amiberry/conf/amiberry.conf \
+    /usr/share/amiberry/conf/amiberry.conf \
+    /var/lib/manhattan/profile/0/default.cfg \
+    /etc/inittab \
+    /etc/fstab \
+    /etc/init.d/rcS \
+    /etc/init.d/S99skyline \
+    /tmp/amiberry/default.uae \
+    /tmp/amiberry/restore.uae
+do
+    if [ -r "$src" ] && [ -f "$src" ]; then
+        dst="$CDIR/$(echo "$src" | sed 's|^/||; s|/|__|g')"
+        cp -p "$src" "$dst" 2>/dev/null && echo "[OK] $src"
+    fi
+done
+
+# Lista zawartosci /mnt/usr/share/manhattan i /mnt/usr/share/amiberry (bez kopiowania ogromnych plikow)
+{
+    echo "=== /mnt/usr/bin ==="
+    ls -la /mnt/usr/bin 2>/dev/null || true
+    echo "=== /mnt/usr/share/manhattan ==="
+    ls -la /mnt/usr/share/manhattan 2>/dev/null || true
+    echo "=== /mnt/usr/share/amiberry ==="
+    ls -la /mnt/usr/share/amiberry 2>/dev/null || true
+    echo "=== /tmp/amiberry ==="
+    ls -la /tmp/amiberry 2>/dev/null || true
+    echo "=== /var/lib/manhattan/profile/0 ==="
+    ls -la /var/lib/manhattan/profile/0 2>/dev/null || true
+    echo "=== /emulator ==="
+    ls -la /emulator 2>/dev/null || true
+    echo "=== ps ==="
+    ps w 2>/dev/null || ps 2>/dev/null || true
+} > "$CDIR/listing.txt"
+
+# Zrzut dynamicznego srodowiska procesu manhattan/amiberry (jesli dziala)
+if [ -d /proc ]; then
+    for p in /proc/[0-9]*; do
+        cmd="$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null || true)"
+        case "$cmd" in
+            *manhattan*|*skyline*|*amiberry*)
+                echo "PID $(basename "$p"): $cmd" >> "$CDIR/cmdline_procs.txt"
+                ;;
+        esac
+    done
+fi
+
 # Zbior informacji o dysku NAND (tylko rozmiar, zero zapisu)
 if [ -d /sys/block ]; then
     for b in /sys/block/nand* /sys/block/mmcblk*; do
