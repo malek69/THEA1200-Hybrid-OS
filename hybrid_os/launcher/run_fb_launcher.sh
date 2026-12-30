@@ -24,11 +24,66 @@ while true; do
     OUT="$("$RUN_BIN" 2>/tmp/thea_fb_launcher.log || true)"
     LAUNCH="$(printf '%s\n' "$OUT" | awk -F= '/^THEA1200_LAUNCH=/ {print $2; exit}')"
     if [ -n "$LAUNCH" ]; then
-        if [ -f "$SCRIPT_DIR/smart_amiga_launch.sh" ]; then
-            sh "$SCRIPT_DIR/smart_amiga_launch.sh" "$LAUNCH"
-        else
-            echo "Wybrano: $LAUNCH (brak smart_amiga_launch.sh)"
-        fi
+        case "$LAUNCH" in
+            *thea_amiberry8_a53.sqxz)
+                mkdir -p /tmp/a8root
+                LOOP="$(losetup -f)"
+                losetup -r "$LOOP" "$LAUNCH"
+                mount -t squashfs -o ro "$LOOP" /tmp/a8root
+                HOME=/tmp XDG_RUNTIME_DIR=/tmp \
+                    SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
+                    /tmp/a8root/lib64/ld-linux-aarch64.so.1 \
+                    --library-path /tmp/a8root/lib64 \
+                    /tmp/a8root/bin/amiberry 2>&1 | tee "$SCRIPT_DIR/amiberry8_test.log" || true
+                umount /tmp/a8root 2>/dev/null || true
+                losetup -d "$LOOP" 2>/dev/null || true
+                ;;
+            *thea_dev_a53.sqxz)
+                MNT="/tmp/thea_dev"
+                USB="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+                mkdir -p "$MNT"
+                LOOP="$(losetup -f)"
+                losetup -r "$LOOP" "$LAUNCH"
+                mount -t squashfs -o ro "$LOOP" "$MNT"
+                mkdir -p "$MNT/dev/pts" "$MNT/proc" "$MNT/sys" "$MNT/run/media/usb"
+                mount -o bind /dev "$MNT/dev"
+                mount -t devpts devpts "$MNT/dev/pts" 2>/dev/null || true
+                mount -o bind /proc "$MNT/proc"
+                mount -o bind /sys "$MNT/sys"
+                mount -o bind "$USB" "$MNT/run/media/usb"
+                chroot "$MNT" /bin/sh -l
+                for p in "$MNT/dev/pts" "$MNT/dev" "$MNT/proc" "$MNT/sys" "$MNT/run/media/usb" "$MNT"; do
+                    umount "$p" 2>/dev/null || true
+                done
+                losetup -d "$LOOP" 2>/dev/null || true
+                ;;
+            *thea_media_a53.sqxz|*thea_desktop_a53.sqxz)
+                MNT="/tmp/thea_gui"
+                USB="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+                mkdir -p "$MNT"
+                LOOP="$(losetup -f)"
+                losetup -r "$LOOP" "$LAUNCH"
+                mount -t squashfs -o ro "$LOOP" "$MNT"
+                mkdir -p "$MNT/dev/pts" "$MNT/proc" "$MNT/sys" "$MNT/run/media/usb"
+                mount -o bind /dev "$MNT/dev"
+                mount -t devpts devpts "$MNT/dev/pts" 2>/dev/null || true
+                mount -o bind /proc "$MNT/proc"
+                mount -o bind /sys "$MNT/sys"
+                mount -o bind "$USB" "$MNT/run/media/usb"
+                chroot "$MNT" /bin/sh -c 'export HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; startx /root/.xinitrc -- /usr/bin/Xorg :0 -keeptty'
+                for p in "$MNT/dev/pts" "$MNT/dev" "$MNT/proc" "$MNT/sys" "$MNT/run/media/usb" "$MNT"; do
+                    umount "$p" 2>/dev/null || true
+                done
+                losetup -d "$LOOP" 2>/dev/null || true
+                ;;
+            *)
+                if [ -f "$SCRIPT_DIR/smart_amiga_launch.sh" ]; then
+                    sh "$SCRIPT_DIR/smart_amiga_launch.sh" "$LAUNCH"
+                else
+                    echo "Wybrano: $LAUNCH (brak smart_amiga_launch.sh)"
+                fi
+                ;;
+        esac
         printf "\nNacisnij Enter..."
         read -r _dummy || true
         continue
