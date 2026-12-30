@@ -169,22 +169,22 @@ run_a53_597() {
 } > "$LOG"
 echo "test,alive_s,max_s,exit_code,ram_start_mb,ram_peak_mb,swap_start_mb,swap_end_mb,temp_start_c,temp_end_c" > "$CSV"
 
-# 1-5: pomijamy w szybkim trybie AGM (domyslnie tylko 6 i 7 -> ~40s!)
-if [ "${FULL_MATRIX:-0}" = "1" ]; then
-    # 1-4. Amiberry-Lite 5.9.7 (64-bit Cortex-A53)
-    if [ -f "$A53_SQXZ" ]; then
-        mkdir -p "$A53_MNT"
-        A53_LOOP="$(losetup -f)"
-        losetup -r "$A53_LOOP" "$A53_SQXZ"
-        mount -t squashfs -o ro "$A53_LOOP" "$A53_MNT"
-
+# 4. Amiberry-Lite 5.9.7 (64-bit Cortex-A53, naprawiony SDL_Init + FB shim)
+if [ -f "$A53_SQXZ" ]; then
+    mkdir -p "$A53_MNT"
+    A53_LOOP="$(losetup -f)"
+    losetup -r "$A53_LOOP" "$A53_SQXZ"
+    mount -t squashfs -o ro "$A53_LOOP" "$A53_MNT"
+    run_a53_597 "4_597_JIT_FB_SHIM" 8192 1 "$LOGDIR/cmp_597_jit.bmp"
+    if [ "${FULL_MATRIX:-0}" = "1" ]; then
         run_a53_597 "1_597_NOJIT_NOPRELOAD" 0 0 ""
         run_a53_597 "2_597_NOJIT_FB_SHIM"   0 1 "$LOGDIR/cmp_597_nojit.bmp"
         run_a53_597 "3_597_JIT_NOPRELOAD"   8192 0 ""
-        run_a53_597 "4_597_JIT_FB_SHIM"     8192 1 "$LOGDIR/cmp_597_jit.bmp"
     fi
+fi
 
-    # 5. Amiberry-Lite 5.9.6 z Pandory (32-bit armhf)
+# 5. Amiberry-Lite 5.9.6 z Pandory (tylko przy FULL_MATRIX=1)
+if [ "${FULL_MATRIX:-0}" = "1" ]; then
     PAPP="$USB/Pandory/.Apps/Amiberry/Amiberry.app"
     if [ -f "$PAPP" ]; then
         echo "=== TEST: 5_PANDORY_ARMHF_5.9.6 ===" | tee -a "$LOG"
