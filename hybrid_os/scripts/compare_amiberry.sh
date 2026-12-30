@@ -129,7 +129,66 @@ run_case "2_NOJIT_FB_SHIM"   0 1 "$USB/HybridOS/cmp_a53_nojit.bmp"
 run_case "3_JIT_NOPRELOAD"   8192 0 ""
 run_case "4_JIT_FB_SHIM"     8192 1 "$USB/HybridOS/cmp_a53_jit.bmp"
 
-echo "=== [5] Wersja i dmesg (tail) ===" >> "$LOG"
+# Test 5: Amiberry-Lite 5.9.6 z Pandory (32-bit armhf, natywne libmali.so)
+PAPP="$USB/Pandory/.Apps/Amiberry/Amiberry.app"
+if [ -f "$PAPP" ]; then
+    echo "=== TEST: 5_PANDORY_ARMHF_5.9.6 ===" | tee -a "$LOG"
+    PMNT="/tmp/p_ami"
+    mkdir -p "$PMNT"
+    PLOOP="$(losetup -f)"
+    losetup -r "$PLOOP" "$PAPP"
+    mount -t squashfs -o ro "$PLOOP" "$PMNT"
+    UAE_P="/tmp/thea_pandory.uae"
+    cat > "$UAE_P" <<EOF
+use_gui=no
+cpu_model=68020
+cpu_speed=max
+cachesize=8192
+chipset=aga
+chipmem_size=4
+fastmem_size=8
+ntsc=false
+gfx_width=1280
+gfx_height=720
+sound_output=none
+kickstart_rom_file=$KICK
+hardfile2=rw,DH0:$DEMO,32,1,2,512,0,,uae0
+EOF
+    T0="$(read_temp 0)"
+    M0="$(read_mem_used_mb)"
+    "$PMNT/bin/amiberry-lite" -f "$UAE_P" -G >/tmp/ami_pandory.log 2>&1 &
+    PID=$!
+    ALIVE=0
+    MAX_M="$M0"
+    i=1
+    while [ "$i" -le 12 ]; do
+        sleep 1
+        if kill -0 "$PID" 2>/dev/null; then
+            ALIVE=$((ALIVE + 1))
+            MC="$(read_mem_used_mb)"
+            [ "$MC" -gt "$MAX_M" ] && MAX_M="$MC"
+            if [ "$i" -eq 8 ]; then
+                "$FBSHOT" "$USB/HybridOS/cmp_pandory_armhf.bmp" 2>/dev/null && echo "  [OK] Zrzut w 8s: cmp_pandory_armhf.bmp" | tee -a "$LOG" || true
+            fi
+        else
+            break
+        fi
+        i=$((i + 1))
+    done
+    kill -TERM "$PID" 2>/dev/null || true
+    sleep 1
+    kill -KILL "$PID" 2>/dev/null || true
+    RC=0
+    wait "$PID" || RC=$?
+    T1="$(read_temp 0)"
+    echo "  Czas: ${ALIVE}/12s | exit=$RC | RAM ${M0}->${MAX_M} MB | Temp ${T0}->${T1} C" | tee -a "$LOG"
+    tail -n 15 /tmp/ami_pandory.log >> "$LOG" 2>/dev/null || true
+    umount "$PMNT" 2>/dev/null || true
+    losetup -d "$PLOOP" 2>/dev/null || true
+    echo "" | tee -a "$LOG"
+fi
+
+echo "=== [6] Wersja i dmesg (tail) ===" >> "$LOG"
 HOME=/tmp SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
     --library-path "$A53_MNT/lib64" \
