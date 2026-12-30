@@ -19,7 +19,7 @@ $(OUT): thea_launcher.c
 	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o $@ $< $(SDL_LIBS)
 
 thea_fb_launcher_aarch64: thea_fb_launcher.c
-	aarch64-linux-gnu-gcc -O2 -Wall -Wextra -static -o $@ $<
+	aarch64-linux-gnu-gcc -O2 -Wall -Wextra -static -pthread -o $@ $<
 
 clean:
 	rm -f thea_launcher thea_launcher_aarch64 thea_fb_launcher_aarch64

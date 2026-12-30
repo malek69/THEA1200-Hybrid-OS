@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <linux/fb.h>
 #include <linux/input.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -17,14 +18,16 @@
 /* ============================================================================
  * THEA1200 Hybrid OS - Interaktywny Workbench FB (1280x720@32bpp, aarch64)
  * ============================================================================
- * - ZERO zależności (statyczny ELF aarch64, bez SDL2, bez X11, bez Pandory!)
- * - Wszystkie testy i wyniki rysowane NA ŻYWO na ekranie /dev/fb0
- * - Sterowanie: strzałki / W / S / D-Pad, Enter / Spacja / A / Start, Esc / B
+ * - ZERO zależności zewnętrznych (statyczny ELF aarch64, -static -pthread)
+ * - Benchmark 1 rdzeń + MULTIRDZENIE (pthread, wszystkie dostępne rdzenie)
+ * - Live zużycie CPU % (/proc/stat), RAM %, temperatury CPU/GPU
+ * - Wersje: jądro Linux, liczba modułów, Mali/fb0, glibc (z /lib/libc.so.6)
  * - 100% TimeMachine: zero zapisów na eMMC
  */
 
 #define MENU_COUNT 5
 #define MAX_INPUT_FDS 16
+#define MAX_CORES 16
 
 typedef enum {
     VIEW_MENU = 0,
@@ -41,11 +44,11 @@ typedef struct {
 } MenuItem;
 
 static const MenuItem MENU_ITEMS[MENU_COUNT] = {
-    { "TEST CPU (BENCHMARK)",  "Mierzy MOPS, czas w ms oraz temp CPU przed/po",   VIEW_CPU_BENCH },
-    { "TEST PAMIECI RAM",      "Zapis i odczyt 32 MB w RAM - wynik w MB/s",       VIEW_RAM_BENCH },
-    { "TEST EKRANU (COPPER)",  "Plansza 1280x720 RGB, gradient i ramka overscan", VIEW_COLOR_TEST },
-    { "DIAGNOSTYKA NA ZYWO",   "RAM, CPU MHz, temp CPU/GPU, fb0, kontrolery",     VIEW_DIAG },
-    { "WYJSCIE (TIMEMACHINE)", "Czysty powrot bez zapisu na pamiec eMMC",         VIEW_MENU },
+    { "TEST CPU (1 + MULTICORE)", "Benchmark 1 rdzen vs wszystkie rdzenie + temp", VIEW_CPU_BENCH },
+    { "TEST PAMIECI RAM",         "Zapis i odczyt 32 MB w RAM - wynik w MB/s",      VIEW_RAM_BENCH },
+    { "TEST EKRANU (COPPER)",     "Plansza 1280x720 RGB, gradient i ramka",         VIEW_COLOR_TEST },
+    { "DIAGNOSTYKA NA ZYWO",      "CPU%, RAM%, temp, jadro, moduly, Mali, glibc",   VIEW_DIAG },
+    { "WYJSCIE (TIMEMACHINE)",    "Czysty powrot bez zapisu na pamiec eMMC",        VIEW_MENU },
 };
 
 static const unsigned char *glyph5x7(char c) {
@@ -168,6 +171,55 @@ static long read_temp_c(int zone) {
     return v;
 }
 
+static int read_cpu_usage_pct(void) {
+    static unsigned long long prev_total = 0, prev_idle = 0;
+    static int last_pct = 0;
+    FILE *f = fopen("/proc/stat", "r");
+    if (!f) return last_pct;
+    unsigned long long u=0, n=0, s=0, idle=0, iow=0, irq=0, sirq=0, st=0;
+    if (fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
+               &u, &n, &s, &idle, &iow, &irq, &sirq, &st) == 8) {
+        unsigned long long tot = u + n + s + idle + iow + irq + sirq + st;
+        unsigned long long idl = idle + iow;
+        if (prev_total > 0 && tot > prev_total) {
+            unsigned long long dt = tot - prev_total;
+            unsigned long long di = idl - prev_idle;
+            last_pct = (int)(((dt - di) * 100ULL) / dt);
+        }
+        prev_total = tot;
+        prev_idle = idl;
+    }
+    fclose(f);
+    return last_pct;
+}
+
+static int count_modules(void) {
+    FILE *f = fopen("/proc/modules", "r");
+    if (!f) return 0;
+    int cnt = 0;
+    char line[256];
+    while (fgets(line, sizeof(line), f)) cnt++;
+    fclose(f);
+    return cnt;
+}
+
+static void read_glibc_ver(char *buf, size_t len) {
+    char linkbuf[256];
+    ssize_t n = readlink("/lib/libc.so.6", linkbuf, sizeof(linkbuf) - 1);
+    if (n > 0) {
+        linkbuf[n] = '\0';
+        snprintf(buf, len, "%s", linkbuf);
+        return;
+    }
+    n = readlink("/lib/aarch64-linux-gnu/libc.so.6", linkbuf, sizeof(linkbuf) - 1);
+    if (n > 0) {
+        linkbuf[n] = '\0';
+        snprintf(buf, len, "%s", linkbuf);
+        return;
+    }
+    snprintf(buf, len, "STATIC (WLASNY LIBC)");
+}
+
 static void read_mem(long *tot_mb, long *used_mb, long *free_mb, long *cache_mb) {
     long total = 0, free_kb = 0, avail = 0, buf = 0, cached = 0;
     FILE *f = fopen("/proc/meminfo", "r");
@@ -191,16 +243,15 @@ static void read_mem(long *tot_mb, long *used_mb, long *free_mb, long *cache_mb)
 
 static void draw_header(const FB *fb, const char *title) {
     long tot, used, free_mb, cache, cpu_t = read_temp_c(0);
-    char freq_s[32], status[160];
+    int cpu_pct = read_cpu_usage_pct();
+    char status[160];
     read_mem(&tot, &used, &free_mb, &cache);
-    read_first_line("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", freq_s, sizeof(freq_s), "0");
-    snprintf(status, sizeof(status), "RAM %ld/%ld MB  CPU %ld MHZ  TEMP %ld C",
-             free_mb, tot, atol(freq_s) / 1000, cpu_t);
+    snprintf(status, sizeof(status), "CPU %d%%  T:%ldC  RAM %ld/%ld MB", cpu_pct, cpu_t, free_mb, tot);
 
     fb_rect(fb, 0, 0, fb->w, fb->h, rgb(0, 85, 170));
     fb_rect(fb, 0, 0, fb->w, 46, rgb(255, 255, 255));
     fb_text(fb, 20, 12, 3, title, rgb(0, 0, 0));
-    fb_text(fb, fb->w - 520, 16, 2, status, rgb(0, 85, 170));
+    fb_text(fb, fb->w - 460, 16, 2, status, rgb(0, 85, 170));
 }
 
 static void draw_footer(const FB *fb, const char *hint) {
@@ -209,7 +260,7 @@ static void draw_footer(const FB *fb, const char *hint) {
 }
 
 static void draw_menu(const FB *fb, int selected) {
-    draw_header(fb, "THEA1200 HYBRID OS WORKBENCH 1.0");
+    draw_header(fb, "THEA1200 HYBRID OS WORKBENCH 1.1");
     fb_text(fb, 60, 78, 3, "INTERAKTYWNY TESTBENCH (AARCH64)", rgb(255, 255, 255));
     fb_text(fb, 60, 112, 2, "ZERO ZALEZNOSCI - TIMEMACHINE - DOMYSLNIE 1488 MHZ", rgb(180, 220, 255));
 
@@ -225,45 +276,80 @@ static void draw_menu(const FB *fb, int selected) {
     draw_footer(fb, "GORA/DOL: WYBOR   ENTER/A: URUCHOM   ESC/B: WYJSCIE");
 }
 
-static void draw_cpu_bench(const FB *fb) {
-    char buf[160], freq_s[32];
-    draw_header(fb, "TEST CPU - LICZENIE...");
-    fb_bevel(fb, 80, 160, fb->w - 160, 360, rgb(0, 51, 102));
-    fb_text(fb, 120, 200, 3, "URUCHAMIAM BENCHMARK CPU (20 MLN OP)...", rgb(255, 220, 80));
+typedef struct {
+    uint32_t iters;
+    uint32_t seed;
+    uint32_t out;
+} BenchArg;
 
-    long t0 = read_temp_c(0);
-    const uint32_t ITERS = 20000000u;
-    volatile uint32_t sink = 0;
-    uint32_t x = 0x12345678u;
-    double s = now_ms();
-    for (uint32_t i = 0; i < ITERS; ++i) {
+static void *bench_worker(void *p) {
+    BenchArg *a = (BenchArg *)p;
+    uint32_t x = a->seed;
+    for (uint32_t i = 0; i < a->iters; ++i) {
         x = x * 1664525u + 1013904223u;
         x ^= (x >> 13);
     }
-    double dt = now_ms() - s;
-    sink = x;
-    (void)sink;
+    a->out = x;
+    return NULL;
+}
+
+static void draw_cpu_bench(const FB *fb) {
+    char buf[160], freq_s[32];
+    long cores = sysconf(_SC_NPROCESSORS_ONLN);
+    if (cores < 1) cores = 1;
+    if (cores > MAX_CORES) cores = MAX_CORES;
+
+    draw_header(fb, "TEST CPU (1 + MULTICORE)...");
+    fb_bevel(fb, 80, 160, fb->w - 160, 360, rgb(0, 51, 102));
+    snprintf(buf, sizeof(buf), "LICZENIE: 1 RDZEN + %ld RDZENI...", cores);
+    fb_text(fb, 120, 220, 3, buf, rgb(255, 220, 80));
+
+    const uint32_t ITERS = 20000000u;
+    long t0 = read_temp_c(0);
+    long g0 = read_temp_c(1);
+
+    /* Test 1: pojedynczy rdzeń */
+    BenchArg single = { .iters = ITERS, .seed = 0x12345678u, .out = 0 };
+    double s1 = now_ms();
+    bench_worker(&single);
+    double dt1 = now_ms() - s1;
+    double mops1 = (dt1 > 0.0) ? ((double)ITERS / (dt1 * 1000.0)) : 0.0;
+
+    /* Test 2: wszystkie rdzenie równolegle */
+    pthread_t th[MAX_CORES];
+    BenchArg args[MAX_CORES];
+    double s2 = now_ms();
+    for (long i = 0; i < cores; ++i) {
+        args[i].iters = ITERS;
+        args[i].seed = 0x12345678u + (uint32_t)i;
+        args[i].out = 0;
+        pthread_create(&th[i], NULL, bench_worker, &args[i]);
+    }
+    for (long i = 0; i < cores; ++i) pthread_join(th[i], NULL);
+    double dt_m = now_ms() - s2;
+    double mops_m = (dt_m > 0.0) ? (((double)ITERS * (double)cores) / (dt_m * 1000.0)) : 0.0;
+    double scale = (mops1 > 0.0) ? (mops_m / mops1) : 1.0;
+
     long t1 = read_temp_c(0);
+    long g1 = read_temp_c(1);
     read_first_line("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", freq_s, sizeof(freq_s), "0");
-    double mops = (dt > 0.0) ? ((double)ITERS / (dt * 1000.0)) : 0.0;
 
     draw_header(fb, "WYNIK BENCHMARKU CPU");
-    fb_bevel(fb, 80, 110, fb->w - 160, 480, rgb(0, 51, 102));
-    fb_text(fb, 120, 150, 3, "BENCHMARK ZAKONCZONY!", rgb(120, 255, 140));
+    fb_bevel(fb, 60, 96, fb->w - 120, 520, rgb(0, 51, 102));
+    fb_text(fb, 100, 130, 3, "BENCHMARK ZAKONCZONY!", rgb(120, 255, 140));
 
-    snprintf(buf, sizeof(buf), "CZAS:       %.1f MS", dt);
-    fb_text(fb, 120, 220, 3, buf, rgb(255, 255, 255));
-    snprintf(buf, sizeof(buf), "WYDAJNOSC:  %.1f MOPS (1 RDZEN)", mops);
-    fb_text(fb, 120, 270, 3, buf, rgb(255, 220, 80));
-    snprintf(buf, sizeof(buf), "ZEGAR CPU:  %ld MHZ", atol(freq_s) / 1000);
-    fb_text(fb, 120, 320, 3, buf, rgb(180, 220, 255));
-    snprintf(buf, sizeof(buf), "TEMP CPU:   %ld C -> %ld C", t0, t1);
-    fb_text(fb, 120, 370, 3, buf, rgb(255, 160, 120));
+    snprintf(buf, sizeof(buf), "1 RDZEN:     %.1f MOPS  (%.1f MS)", mops1, dt1);
+    fb_text(fb, 100, 198, 3, buf, rgb(255, 255, 255));
+    fb_bar(fb, 100, 240, fb->w - 200, 34, (int)(mops1 * 100.0 / 350.0), rgb(80, 180, 255));
 
-    int score_pct = (int)(mops * 100.0 / 350.0);
-    fb_bar(fb, 120, 440, fb->w - 240, 42, score_pct, rgb(255, 136, 0));
-    snprintf(buf, sizeof(buf), "KONTROLNA SKALA: %d%% (ODNIESIENIE 350 MOPS)", score_pct > 100 ? 100 : score_pct);
-    fb_text(fb, 120, 505, 2, buf, rgb(200, 225, 255));
+    snprintf(buf, sizeof(buf), "%ld RDZENI:   %.1f MOPS  (%.1f MS)", cores, mops_m, dt_m);
+    fb_text(fb, 100, 304, 3, buf, rgb(255, 220, 80));
+    fb_bar(fb, 100, 346, fb->w - 200, 34, (int)(mops_m * 100.0 / (350.0 * cores)), rgb(255, 136, 0));
+
+    snprintf(buf, sizeof(buf), "SKALOWANIE:  %.2fX   ZEGAR: %ld MHZ", scale, atol(freq_s) / 1000);
+    fb_text(fb, 100, 412, 3, buf, rgb(180, 220, 255));
+    snprintf(buf, sizeof(buf), "TEMP CPU: %ld C -> %ld C   GPU: %ld C -> %ld C", t0, t1, g0, g1);
+    fb_text(fb, 100, 466, 3, buf, rgb(255, 160, 120));
 
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
 }
@@ -314,14 +400,12 @@ static void draw_ram_bench(const FB *fb) {
 }
 
 static void draw_color_test(const FB *fb) {
-    /* Klasyczne amigowe pasy Copper */
     for (int y = 0; y < fb->h; ++y) {
         uint8_t r = (uint8_t)((y * 255) / fb->h);
         uint8_t g = (uint8_t)(((y * 510) / fb->h) & 255);
         uint8_t b = (uint8_t)(255 - r);
         fb_rect(fb, 0, y, fb->w, 1, rgb(r, g, b));
     }
-    /* Ramka overscan + paski RGB */
     fb_rect(fb, 0, 0, fb->w, 4, rgb(255, 255, 255));
     fb_rect(fb, 0, fb->h - 4, fb->w, 4, rgb(255, 255, 255));
     fb_rect(fb, 0, 0, 4, fb->h, rgb(255, 255, 255));
@@ -341,35 +425,43 @@ static void draw_color_test(const FB *fb) {
 }
 
 static void draw_diag(const FB *fb, int nfds) {
-    char buf[160], freq_c[32], freq_m[32], gov[32], kern[96];
+    char buf[160], freq_c[32], freq_m[32], gov[32], kern[96], glibc[64], mali_v[64];
     long tot, used, free_mb, cache;
+    long cores = sysconf(_SC_NPROCESSORS_ONLN);
+    int cpu_pct = read_cpu_usage_pct();
     read_mem(&tot, &used, &free_mb, &cache);
     read_first_line("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", freq_c, sizeof(freq_c), "0");
     read_first_line("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", freq_m, sizeof(freq_m), "0");
     read_first_line("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", gov, sizeof(gov), "?");
     read_first_line("/proc/sys/kernel/osrelease", kern, sizeof(kern), "?");
+    read_first_line("/sys/module/mali_kbase/version", mali_v, sizeof(mali_v), "OK (/dev/mali0)");
+    read_glibc_ver(glibc, sizeof(glibc));
 
     draw_header(fb, "DIAGNOSTYKA SPRZETU (LIVE)");
-    fb_bevel(fb, 60, 86, fb->w - 120, 540, rgb(0, 51, 102));
+    fb_bevel(fb, 50, 74, fb->w - 100, 574, rgb(0, 51, 102));
 
-    snprintf(buf, sizeof(buf), "KERNEL:      LINUX %s (AARCH64)", kern);
-    fb_text(fb, 96, 122, 3, buf, rgb(255, 255, 255));
-    snprintf(buf, sizeof(buf), "CPU ZEGAR:   %ld / %ld MHZ (%s)", atol(freq_c) / 1000, atol(freq_m) / 1000, gov);
-    fb_text(fb, 96, 174, 3, buf, rgb(255, 220, 80));
-    snprintf(buf, sizeof(buf), "TEMPERATURA: CPU %ld C   GPU %ld C", read_temp_c(0), read_temp_c(1));
-    fb_text(fb, 96, 226, 3, buf, rgb(255, 160, 120));
-    snprintf(buf, sizeof(buf), "RAM CALK.:   %ld MB  (UZYTE %ld MB, BUFORY %ld MB)", tot, used, cache);
-    fb_text(fb, 96, 278, 2, buf, rgb(180, 220, 255));
+    snprintf(buf, sizeof(buf), "KERNEL:  LINUX %s (AARCH64, %ld RDZENI)", kern, cores);
+    fb_text(fb, 84, 102, 2, buf, rgb(255, 255, 255));
+    snprintf(buf, sizeof(buf), "GLIBC:   %s   MODULY: %d", glibc, count_modules());
+    fb_text(fb, 84, 134, 2, buf, rgb(200, 225, 255));
+    snprintf(buf, sizeof(buf), "GPU/FB0: %dx%d 32BPP   MALI: %s", fb->w, fb->h, mali_v);
+    fb_text(fb, 84, 166, 2, buf, rgb(180, 220, 255));
+    snprintf(buf, sizeof(buf), "CPU:     %ld / %ld MHZ (%s)   TEMP CPU %ld C / GPU %ld C",
+             atol(freq_c) / 1000, atol(freq_m) / 1000, gov, read_temp_c(0), read_temp_c(1));
+    fb_text(fb, 84, 204, 2, buf, rgb(255, 220, 80));
+
+    snprintf(buf, sizeof(buf), "ZUZYCIE CPU: %d%%", cpu_pct);
+    fb_text(fb, 84, 258, 3, buf, rgb(255, 255, 255));
+    fb_bar(fb, 84, 294, fb->w - 168, 34, cpu_pct, rgb(255, 136, 0));
 
     int ram_pct = (tot > 0) ? (int)((used * 100) / tot) : 0;
-    fb_bar(fb, 96, 318, fb->w - 192, 34, ram_pct, rgb(80, 220, 120));
+    snprintf(buf, sizeof(buf), "ZUZYCIE RAM: %ld / %ld MB (%d%%)  BUFORY: %ld MB", used, tot, ram_pct, cache);
+    fb_text(fb, 84, 360, 3, buf, rgb(255, 255, 255));
+    fb_bar(fb, 84, 396, fb->w - 168, 34, ram_pct, rgb(80, 220, 120));
 
-    snprintf(buf, sizeof(buf), "EKRAN FB0:   %dx%d 32BPP", fb->w, fb->h);
-    fb_text(fb, 96, 390, 3, buf, rgb(255, 255, 255));
-    snprintf(buf, sizeof(buf), "KONTROLERY:  %d URZADZEN /DEV/INPUT/EVENT", nfds);
-    fb_text(fb, 96, 442, 3, buf, rgb(200, 225, 255));
-    fb_text(fb, 96, 514, 2, "TRYB TIMEMACHINE: ZERO ZAPISU NA EMMC", rgb(120, 255, 140));
-    fb_text(fb, 96, 550, 2, "ODSWIEZANIE CO 1 SEKUNDE", rgb(180, 220, 255));
+    snprintf(buf, sizeof(buf), "KONTROLERY: %d URZADZEN /DEV/INPUT/EVENT", nfds);
+    fb_text(fb, 84, 466, 2, buf, rgb(200, 225, 255));
+    fb_text(fb, 84, 514, 2, "TRYB TIMEMACHINE: ZERO ZAPISU NA EMMC - ODSWIEZANIE CO 1 S", rgb(120, 255, 140));
 
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
 }
@@ -399,9 +491,30 @@ int main(void) {
 
     struct fb_var_screeninfo vinfo;
     struct fb_fix_screeninfo finfo;
-    if (ioctl(fbfd, FBIOGET_FSCREENINFO, &finfo) < 0 ||
-        ioctl(fbfd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
-        fprintf(stderr, "BLAD: ioctl fb0 nie powiodl sie: %s\n", strerror(errno));
+    if (ioctl(fbfd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
+        fprintf(stderr, "BLAD: FBIOGET_VSCREENINFO: %s\n", strerror(errno));
+        close(fbfd);
+        return 1;
+    }
+
+    /* Próba przełączenia w tryb Full HD 1920x1080@32bpp (z bezpiecznym fallbackiem) */
+    if (vinfo.xres < 1920 || vinfo.yres < 1080) {
+        struct fb_var_screeninfo try_fhd = vinfo;
+        try_fhd.xres = 1920;
+        try_fhd.yres = 1080;
+        try_fhd.xres_virtual = 1920;
+        try_fhd.yres_virtual = 1080;
+        try_fhd.bits_per_pixel = 32;
+        if (ioctl(fbfd, FBIOPUT_VSCREENINFO, &try_fhd) == 0) {
+            ioctl(fbfd, FBIOGET_VSCREENINFO, &vinfo);
+        } else {
+            /* Sterownik nie przyjął 1080p — zostajemy przy natywnej rozdzielczości */
+            ioctl(fbfd, FBIOGET_VSCREENINFO, &vinfo);
+        }
+    }
+
+    if (ioctl(fbfd, FBIOGET_FSCREENINFO, &finfo) < 0) {
+        fprintf(stderr, "BLAD: FBIOGET_FSCREENINFO: %s\n", strerror(errno));
         close(fbfd);
         return 1;
     }
@@ -427,6 +540,7 @@ int main(void) {
         .stride_px = (int)(finfo.line_length / 4)
     };
 
+    read_cpu_usage_pct(); /* pierwszy pomiar bazowy */
     int fds[MAX_INPUT_FDS];
     int nfds = open_inputs(fds);
     int selected = 0;
