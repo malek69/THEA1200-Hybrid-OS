@@ -27,9 +27,13 @@ USB="/run/media/usb"
         if echo 268435456 > "$ZSYS/disksize" 2>/dev/null; then
             if command -v mkswap >/dev/null 2>&1 && command -v swapon >/dev/null 2>&1; then
                 mkswap "$ZDEV" && swapon -p 100 "$ZDEV" && echo "[OK] zram0 256MB aktywne"
-            elif [ -x "$USB/HybridOS/busybox_aarch64" ]; then
-                "$USB/HybridOS/busybox_aarch64" mkswap "$ZDEV" && \
-                "$USB/HybridOS/busybox_aarch64" swapon -p 100 "$ZDEV" && \
+            elif [ -x /tmp/whdcar/busybox ]; then
+                /tmp/whdcar/busybox mkswap "$ZDEV" && \
+                /tmp/whdcar/busybox swapon -p 100 "$ZDEV" && \
+                echo "[OK] zram0 256MB aktywne (busybox RAM)"
+            elif [ -f "$USB/HybridOS/busybox_aarch64" ]; then
+                cp -f "$USB/HybridOS/busybox_aarch64" /tmp/bb_zram && chmod 755 /tmp/bb_zram && \
+                /tmp/bb_zram mkswap "$ZDEV" && /tmp/bb_zram swapon -p 100 "$ZDEV" && \
                 echo "[OK] zram0 256MB aktywne (busybox_aarch64)"
             fi
         fi
@@ -47,9 +51,9 @@ USB="/run/media/usb"
     echo 5     > /proc/sys/vm/dirty_background_ratio 2>/dev/null || true
     echo 16384 > /proc/sys/vm/min_free_kbytes 2>/dev/null || true
 
-    # 3. Scheduler CPU
-    echo 0      > /proc/sys/kernel/sched_autogroup_enabled 2>/dev/null || true
-    echo 500000 > /proc/sys/kernel/sched_migration_cost_ns 2>/dev/null || true
+    # 3. Scheduler CPU (jesli obslugiwany przez jadro)
+    [ -w /proc/sys/kernel/sched_autogroup_enabled ] && echo 0 > /proc/sys/kernel/sched_autogroup_enabled 2>/dev/null || true
+    [ -w /proc/sys/kernel/sched_migration_cost_ns ] && echo 500000 > /proc/sys/kernel/sched_migration_cost_ns 2>/dev/null || true
 
     # 4. I/O dla USB flash
     for d in /sys/block/sd*; do

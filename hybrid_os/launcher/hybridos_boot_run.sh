@@ -13,6 +13,13 @@ M=${CAR_MNT:-/tmp/mnt}
 P=${CAR_PROC:-/proc}
 b=$H/busybox
 
+# Udostepnij wszystkie 300+ narzedzi 64-bit BusyBox 1.36.1 (Cortex-A53) w PATH (RAM)
+BBIN=/tmp/hybridos_bin
+$b mkdir -p "$BBIN"
+$b --install -s "$BBIN" 2>/dev/null || true
+export PATH="$BBIN:/bin:/usr/bin:/sbin:/usr/sbin"
+export HOME=/tmp
+
 say() { echo "$($b cut -d' ' -f1 /proc/uptime) $*"; }
 menu=
 USB=
