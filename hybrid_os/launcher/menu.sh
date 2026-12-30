@@ -23,6 +23,8 @@ while true; do
     echo "  [a] DEV/CLI 64-bit (btop, micro, nvim, tmux, git, ssh, python3, rg, fzf)"
     echo "  [b] Desktop+Media 64-bit (JWM, pcmanfm, geany, netsurf, mpv, openmpt123, vnc)"
     echo "  [s] Safe System Dump (read-only: device-tree, config.gz, partycje, dmesg)"
+    echo "  [h] Pelny benchmark sprzetu (CPU 1488/1800, RAM, USB, GPU/ALSA)"
+    echo "  [z] Wlacz zram0 (256 MB swap w RAM, zero zapisow eMMC/USB)"
     echo "  [q] Wyjscie"
     printf '\033[0m\n'
     printf "Wybieram > "
@@ -122,6 +124,8 @@ while true; do
             losetup -d "$LOOP" 2>/dev/null || true
             ;;
         s|S) sh "$USB/HybridOS/dump_system.sh"; printf "\nEnter..."; read -r _ || true ;;
+        h|H) sh "$USB/HybridOS/full_hw_bench.sh"; printf "\nEnter..."; read -r _ || true ;;
+        z|Z) sh "$USB/HybridOS/enable_zram.sh"; printf "\nEnter..."; read -r _ || true ;;
         q|Q) exit 0 ;;
     esac
 done
