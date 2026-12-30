@@ -35,6 +35,14 @@ if [ ! -f "$BENCH_SCRIPT" ] && [ -f "$SCRIPT_DIR/../scripts/cpu_bench_turbo.sh" 
     BENCH_SCRIPT="$SCRIPT_DIR/../scripts/cpu_bench_turbo.sh"
 fi
 
+ALL_TESTS_SCRIPT="$SCRIPT_DIR/run_all_tests.sh"
+if [ ! -f "$ALL_TESTS_SCRIPT" ] && [ -f "$USB_ROOT/HybridOS/run_all_tests.sh" ]; then
+    ALL_TESTS_SCRIPT="$USB_ROOT/HybridOS/run_all_tests.sh"
+fi
+if [ ! -f "$ALL_TESTS_SCRIPT" ] && [ -f "$SCRIPT_DIR/../scripts/run_all_tests.sh" ]; then
+    ALL_TESTS_SCRIPT="$SCRIPT_DIR/../scripts/run_all_tests.sh"
+fi
+
 get_mem_summary() {
     total_kb=$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 0)
     avail_kb=$(awk '/^MemAvailable:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 0)
@@ -108,6 +116,7 @@ while true; do
         "$WB_BLUE" "$(get_cpu_summary)" "$(get_temp_summary)" "$USB_ROOT" "$RESET"
 
     printf "%s=== Działania systemowe ===%s\n" "$WB_CYAN" "$RESET"
+    printf "  %s[a]%s Pakiet testów ALL-IN-ONE (CPU + RAM + USB + GUI + sesja)\n" "$WB_YELLOW" "$RESET"
     printf "  %s[b]%s Benchmark CPU 1488 MHz vs 1800 MHz (TimeMachine)\n" "$WB_YELLOW" "$RESET"
     printf "  %s[i]%s Podgląd pamięci, SquashFS i temperatur\n" "$WB_YELLOW" "$RESET"
     printf "  %s[s]%s Powłoka diagnostyczna (sh)\n" "$WB_YELLOW" "$RESET"
@@ -122,6 +131,14 @@ while true; do
     case "$choice" in
         q|Q)
             exit 0
+            ;;
+        a|A)
+            if [ -f "$ALL_TESTS_SCRIPT" ]; then
+                sh "$ALL_TESTS_SCRIPT"
+            else
+                echo "Brak skryptu testów: $ALL_TESTS_SCRIPT"
+            fi
+            pause
             ;;
         b|B)
             if [ -f "$BENCH_SCRIPT" ]; then
