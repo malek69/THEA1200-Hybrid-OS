@@ -7,10 +7,9 @@ set -u
 USB="/run/media/usb"
 [ -d "$USB" ] || USB="/tmp/mnt/usb0"
 
-# Automatyczna jednorazowa optymalizacja (RAM-only, zero zmian na eMMC)
+# Automatyczna jednoprzebiegowa optymalizacja (RAM-only, zero zmian na eMMC)
 if [ ! -f /tmp/.thea_tuned ]; then
-    [ -f "$USB/HybridOS/enable_zram.sh" ] && sh "$USB/HybridOS/enable_zram.sh" >/tmp/thea_zram.log 2>&1 || true
-    [ -f "$USB/HybridOS/tune_kernel.sh" ] && sh "$USB/HybridOS/tune_kernel.sh" apply >/tmp/thea_tune.log 2>&1 || true
+    [ -f "$USB/HybridOS/fast_boot_opt.sh" ] && sh "$USB/HybridOS/fast_boot_opt.sh" || true
     : > /tmp/.thea_tuned
 fi
 
