@@ -62,17 +62,24 @@ use_gui=no
 write_logfile=yes
 logfile=$intlog
 cpu_model=68020
+cpu_24bit_addressing=false
 cpu_speed=max
 cachesize=$cache
 chipset=aga
 chipmem_size=4
 fastmem_size=8
+z3mem_size=32
+blitter_cycle_exact=false
+immediate_blits=true
+waiting_blits=disabled
+fast_copper=true
 ntsc=false
-gfx_width=1280
-gfx_height=720
+gfx_width=720
+gfx_height=568
+gfx_linemode=double
 sound_output=none
 kickstart_rom_file=$KICK
-hardfile2=rw,DH0:$DEMO,32,1,2,512,0,,uae0
+hardfile2=rw,DH0:$DEMO,0,0,0,512,0,,uae0
 EOF
 }
 
