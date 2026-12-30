@@ -1,0 +1,42 @@
+# Obrazy i paczki binarne (generowane lokalnie, nie do repo)
+*.hdf
+*.adf
+*.lha
+*.zip
+*.tar.gz
+*.sqxz
+*.app
+*.pak
+*.PAK
+*.rom
+*.ROM
+*.kick
+*.bin
+*.o
+
+# Dane chronione prawem autorskim i zrzuty użytkownika
+releases/
+data/
+thea1200_sysinfo.txt
+*.sav
+*.log
+
+# Sekrety i konfiguracje prywatne (Wi-Fi, SSH, hasła)
+*.psk
+*.key
+*.pem
+wifi.conf
+wpa_supplicant.conf
+ssh_host_*
+hybrid_os/config/local/
+
+# Pliki tymczasowe i systemowe
+_stage/
+_tmp/
+tmp/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,19 @@
+# Architektura THEA1200 i analiza Pandory1200
+
+## Stos warstw systemu THEA1200
+
+- **Warstwa 0 (Sprzęt):** Allwinner H6 (`4× ARM Cortex-A53`, `GPU Mali-T720`, `512 MB RAM`, z czego `~471 MB` widoczne dla Linuxa, eMMC, USB, HDMI).
+- **Warstwa 1 (Bootloader + Kernel):** U-Boot + jądro Linux (Sunxi / Allwinner H6) + `.dtb` + moduły `.ko` na eMMC. **Nietykane przez softmod z USB.**
+- **Warstwa 2 (Fabryczny userspace):** PID 1 (`init`), frontend/karuzela `Manhattan`, fabryczny emulator Amiberry.
+- **Warstwa 3 (Softmod z USB — tu stajemy!):** escape przez `C:host-rum-busybox` w `.hdf` daje pełne uprawnienia `root` w userspace i pozwala zamontować własny obraz `SquashFS 4.0 (xz, 128 KB)` z USB jako `chroot`.
+- **Warstwa 4 (Gość AmigaOS / M68k):** `.hdf`, `.lha`, `.adf` uruchamiane w emulatorze.
+
+## Ustalenia z analizy Pandory1200 na USB `AGS`
+
+- **Mechanizm startu:** `S/Startup-Sequence` uruchamia `C:host-rum-busybox` → `S/pandory.sh` czyta `S/Pandory-Mode` (signature `PANDORY-HDF-MODE-1`) → `losetup -r` + `mount -t squashfs -o ro` na `Pandory/.fs/pandory.sqxz` (`57 MB`, `1157` inode'ów) → `pandory-hdf-session`.
+- **Format aplikacji `.app`:** każda apka to samodzielny obraz **`SquashFS 4.0` (`xz`, blok `128 KB`)** montowany do `/tmp/pandory-app-mounts/<hash>/`:
+  - `DarkPlaces.app` (`1,3 MB`, `18` inode'ów)
+  - `Amiberry.app` (`9,7 MB`, `336` inode'ów) — `Amiberry-Lite 5.9.6`, **SDL2 `2.0.9`**, rezerwacja `16 MB` (`0xf5873000`)
+  - `AmiberryFull.app` (`14,2 MB`, `61` inode'ów) — `Amiberry 8.5.0`, **SDL3 `3.4.20`**, `Pandory Mali framebuffer` (`1280×720 @ 50 Hz`), rezerwacja `472 MB` (`0x80000000`)
+- **Architektura userlandu:** **32-bit `armhf` / `armv7l`** (do potwierdzenia przez `THEA1200_SysProbe.hdf`).
+- **Sterowniki ładowane przez Pandory (Wi-Fi/BT):** m.in. Realtek `RTL8188EU`, `RTL8187`, `RTL8188CU/8192CU`, `RTL8811CU/8821CU`, `RTL8821CU` BT (`0bda:c820`), Ralink `RT73/RT2571W/RT2671`, Ethernet USB (`RTL8150/8152/8153`, `AX88179` itd.), USB-serial (`CH340`, `CP210x`, `PL2303`), MIDI, CD/DVD.
