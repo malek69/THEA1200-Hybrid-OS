@@ -13,6 +13,36 @@ if [ ! -f /tmp/.thea_tuned ]; then
     : > /tmp/.thea_tuned
 fi
 
+# Opcjonalny autostart wybranego trybu z HybridOS/autostart.conf (raz na sesje)
+AUTO_MODE="menu"
+if [ ! -f /tmp/.thea_autostart_done ] && [ -f "$USB/HybridOS/autostart.conf" ]; then
+    . "$USB/HybridOS/autostart.conf" 2>/dev/null || true
+    : > /tmp/.thea_autostart_done
+    case "$AUTO_MODE" in
+        workbench) [ -f "$USB/w" ] && sh "$USB/w" || sh "$USB/HybridOS/run_fb_launcher.sh" ;;
+        bench4)    sh "$USB/HybridOS/compare_amiberry.sh" ;;
+        hwbench)   sh "$USB/HybridOS/full_hw_bench.sh" ;;
+        amiberry8)
+            if [ -f "$USB/HybridOS/thea_amiberry8_a53.sqxz" ]; then
+                mkdir -p /tmp/a8root
+                LOOP="$(losetup -f)"
+                losetup -r "$LOOP" "$USB/HybridOS/thea_amiberry8_a53.sqxz"
+                mount -t squashfs -o ro "$LOOP" /tmp/a8root
+                HOME=/tmp XDG_RUNTIME_DIR=/tmp \
+                    SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
+                    /tmp/a8root/lib64/ld-linux-aarch64.so.1 \
+                    --library-path /tmp/a8root/lib64 \
+                    --preload /tmp/a8root/lib64/libthea_sdl3_fb.so \
+                    /tmp/a8root/bin/amiberry 2>&1 | tee "$USB/HybridOS/amiberry8_test.log" || true
+                umount /tmp/a8root 2>/dev/null || true
+                losetup -d "$LOOP" 2>/dev/null || true
+            fi
+            ;;
+        dev)   [ -f "$USB/HybridOS/thea_dev_a53.sqxz" ] && sh "$USB/HybridOS/menu_dev.sh" 2>/dev/null || true ;;
+        media) [ -f "$USB/HybridOS/thea_media_a53.sqxz" ] && sh "$USB/HybridOS/menu_media.sh" 2>/dev/null || true ;;
+    esac
+fi
+
 while true; do
     clear 2>/dev/null || printf '\033[2J\033[H'
     printf '\033[107;30m THEA1200 Hybrid OS 64-bit  |  TimeMachine (zero zmian eMMC)  |  %s \033[0m\n' "$USB"
