@@ -50,7 +50,7 @@ while true; do
     echo "  [1] Workbench 3.0 (graficzny 1280x720: gry, testy, USB, zrzuty)"
     echo "  [2] Desktop Linux 64-bit (JWM + Xorg fbdev + Dillo + mc + htop)"
     echo "  [3] Linux shell 64-bit (BusyBox 1.36.1, 300+ narzedzi)"
-    echo "  [4] Test Amiberry-Lite 5.9.7 (64-bit Cortex-A53, macierz + log)"
+    echo "  [4] Test silnikow Amiberry (5.9.7 / 8.6.1 / Stock 5.8.10 Mali-T720)"
     echo "  [5] Amiberry-Lite GUI (64-bit, bez -G)"
     echo "  [6] Turbo CPU 1800 MHz (limit 85 C)"
     echo "  [7] Safe CPU 1488 MHz (domyslny)"
@@ -60,7 +60,7 @@ while true; do
     echo "  [b] Desktop+Media 64-bit (JWM, pcmanfm, geany, netsurf, mpv, openmpt123, vnc)"
     echo "  [s] Safe System Dump (read-only: device-tree, config.gz, partycje, dmesg)"
     echo "  [h] Pelny benchmark sprzetu (CPU 1488/1800, RAM, USB, GPU/ALSA)"
-    echo "  [z] Wlacz zram0 (256 MB swap w RAM, zero zapisow eMMC/USB)"
+    echo "  [z] Info RAM / kernel (zram0 nieobslugiwane w 3.10.65)"
     echo "  [o] Optymalizuj jadro (sysctl VM/zram/I/O USB/scheduler, RAM-only)"
     echo "  [q] Wyjscie"
     printf '\033[0m\n'

@@ -1,99 +1,144 @@
 #!/bin/sh
 # ============================================================================
-# smart_amiga_launch.sh - 64-bitowy launcher Amiberry-Lite 5.9.7 dla THEA1200
+# smart_amiga_launch.sh - Ujednolicony launcher .hdf/.adf/.lha (Mali-T720)
 # ============================================================================
-# Montuje HybridOS/thea_amiberry_a53.sqxz (read-only) i odpala z obrazem
-# na /dev/fb0 przez 64-bitowy shim libthea_fb_present.so (zero armhf!).
+# Domyslnie uruchamia zwycieski silnik ze sprzetowym GPU Mali-T720:
+#   Redquark-Amiberry-Lite 5.8.10 (32-bit armhf z /dev/nandb ro -> 17 FPS Aura3D!)
+#
+# Obslugiwane formaty:
+#   - .hdf : automatycznie wykrywa RDSK (RDB -> 0,0,0,512 vs 32,1,2,512)
+#   - .adf : automatycznie dobiera Kickstart (A500/A1200) i floppy0=
+#   - .lha : WHDLoad przez whdboot/ + whdload_db.xml
+#
+# Opcjonalne zmienne:
+#   THEA_TURBO=1  -> ustawia 1800 MHz na czas gry (powrot do 1488 MHz po wyjsciu)
 
 set -u
 
 TARGET="${1:-}"
-if [ -z "$TARGET" ] || [ ! -f "$TARGET" ]; then
-    echo "Użycie: $0 <plik.lha|plik.hdf|plik.adf|plik.uae|plik.cfg>" >&2
-    exit 1
-fi
+[ -n "$TARGET" ] && [ -f "$TARGET" ] || { echo "Uzycie: smart_amiga_launch.sh <plik.hdf|.adf|.lha>"; exit 1; }
 
-USB_ROOT=""
-for cand in /run/media/usb /tmp/mnt/usb0 /tmp/mnt/usb1 /tmp/mnt/usb2; do
-    if [ -d "$cand/HybridOS" ]; then USB_ROOT="$cand"; break; fi
-done
-[ -n "$USB_ROOT" ] || { echo "BLAD: brak USB z HybridOS/" >&2; exit 1; }
-
-A53_SQXZ="$USB_ROOT/HybridOS/thea_amiberry_a53.sqxz"
-A53_MNT="/tmp/a53root"
-A53_LOOP=""
-ORIG_MAX=""
-MAX_PATH="/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq"
+USB="/run/media/usb"
+[ -d "$USB" ] || USB="/tmp/mnt/usb0"
+KICK_A1200="$USB/THEA1200/Kickstarts/kick40068.A1200"
+KICK_A500="$USB/THEA1200/Kickstarts/kick34005.A500"
+[ -f "$KICK_A500" ] || KICK_A500="$KICK_A1200"
+UAE="/tmp/thea_smart_launch.uae"
+RB="/tmp/real_rootfs_run"
+RB_MNT=0
+STOCK_BIN="/tmp/amiberry_mali"
 
 cleanup() {
-    if [ -n "$ORIG_MAX" ] && [ -w "$MAX_PATH" ]; then
-        echo "$ORIG_MAX" > "$MAX_PATH" 2>/dev/null || true
+    rm -f "$STOCK_BIN"
+    if [ "$RB_MNT" = "1" ]; then
+        umount "$RB" 2>/dev/null || true
     fi
-    umount "$A53_MNT" 2>/dev/null || true
-    [ -n "$A53_LOOP" ] && losetup -d "$A53_LOOP" 2>/dev/null || true
-    rm -f /tmp/thea_auto.uae 2>/dev/null || true
+    if [ "${THEA_TURBO:-0}" = "1" ]; then
+        for c in /sys/devices/system/cpu/cpu[0-3]/cpufreq; do
+            [ -w "$c/scaling_max_freq" ] && echo 1488000 > "$c/scaling_max_freq" 2>/dev/null || true
+            [ -w "$c/scaling_min_freq" ] && echo 1488000 > "$c/scaling_min_freq" 2>/dev/null || true
+        done
+    fi
 }
 trap cleanup EXIT INT TERM
 
-[ -f "$A53_SQXZ" ] || { echo "BLAD: brak $A53_SQXZ" >&2; exit 1; }
-
-mkdir -p "$A53_MNT"
-A53_LOOP="$(losetup -f)"
-losetup -r "$A53_LOOP" "$A53_SQXZ"
-mount -t squashfs -o ro "$A53_LOOP" "$A53_MNT"
-
-# Opcjonalny tryb Turbo z automatycznym powrotem w trap EXIT
-if [ "${THEA1200_AUTO_TURBO:-0}" = "1" ] && [ -r "$MAX_PATH" ] && [ -w "$MAX_PATH" ]; then
-    ORIG_MAX="$(cat "$MAX_PATH" 2>/dev/null || true)"
-    TEMP_C="$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 0)"
-    [ "$TEMP_C" -gt 1000 ] 2>/dev/null && TEMP_C=$((TEMP_C / 1000))
-    if [ "${TEMP_C:-0}" -lt 85 ]; then
-        echo 1800000 > "$MAX_PATH" 2>/dev/null || true
-    fi
+# Turbo 1800 MHz (jesli wlaczone THEA_TURBO=1)
+if [ "${THEA_TURBO:-0}" = "1" ]; then
+    for c in /sys/devices/system/cpu/cpu[0-3]/cpufreq; do
+        [ -w "$c/scaling_governor" ] && echo performance > "$c/scaling_governor" 2>/dev/null || true
+        [ -w "$c/scaling_max_freq" ] && echo 1800000 > "$c/scaling_max_freq" 2>/dev/null || true
+        [ -w "$c/scaling_min_freq" ] && echo 1800000 > "$c/scaling_min_freq" 2>/dev/null || true
+    done
 fi
 
-run_a53() {
-    HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
-    "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
-        --library-path "$A53_MNT/lib64" \
-        --preload "$A53_MNT/lib64/libthea_fb_present.so" \
-        "$A53_MNT/amiberry-lite-a53" "$@"
-}
-
-EXT="$(printf '%s' "${TARGET##*.}" | tr 'A-Z' 'a-z')"
-BASE="${TARGET%.*}"
-KICK_ROM="$USB_ROOT/THEA1200/Kickstarts/kick40068.A1200"
+# Wykrywanie formatu
+EXT="$(printf '%s' "$TARGET" | awk -F. '{print tolower($NF)}')"
+KICK="$KICK_A1200"
+DRIVE_LINE=""
+CPU_MODEL="68020"
+CHIPSET="aga"
+Z3MEM="32"
 
 case "$EXT" in
-    uae|cfg) run_a53 -f "$TARGET" ;;
-    lha)     run_a53 --autoload "$TARGET" ;;
-    adf)     run_a53 -0 "$TARGET" ;;
     hdf)
-        if [ -f "$BASE.uae" ]; then
-            run_a53 -f "$BASE.uae"
-        elif [ -f "$BASE.cfg" ]; then
-            run_a53 -f "$BASE.cfg"
+        MAGIC="$(dd if="$TARGET" bs=4 count=1 2>/dev/null || true)"
+        if [ "$MAGIC" = "RDSK" ]; then
+            echo "[INFO] Wykryto dysk RDB (RDSK) -> geometria 0,0,0,512"
+            DRIVE_LINE="hardfile2=rw,DH0:$TARGET,0,0,0,512,0,,uae0"
         else
-            cat > /tmp/thea_auto.uae <<EOF
-use_gui=no
-cpu_model=68020
-cpu_speed=max
-cachesize=8192
-chipset=aga
-chipmem_size=4
-fastmem_size=8
-ntsc=false
-gfx_width=1280
-gfx_height=720
-gfx_fullscreen_amiga=true
-kickstart_rom_file=$KICK_ROM
-hardfile2=rw,DH0:$TARGET,32,1,2,512,0,,uae0
-EOF
-            run_a53 -f /tmp/thea_auto.uae
+            echo "[INFO] Wykryto zwykly obraz partycji HDF -> geometria 32,1,2,512"
+            DRIVE_LINE="hardfile2=rw,DH0:$TARGET,32,1,2,512,0,,uae0"
         fi
         ;;
+    adf)
+        case "$(basename "$TARGET")" in
+            *AGA*|*A1200*|*aga*|*a1200*)
+                KICK="$KICK_A1200"; CPU_MODEL="68020"; CHIPSET="aga"; Z3MEM="0" ;;
+            *)
+                KICK="$KICK_A500"; CPU_MODEL="68000"; CHIPSET="ecs_agnus"; Z3MEM="0" ;;
+        esac
+        echo "[INFO] Wykryto dyskietke ADF ($CHIPSET, $CPU_MODEL)"
+        DRIVE_LINE="floppy0=$TARGET"
+        ;;
+    lha)
+        echo "[INFO] Wykryto WHDLoad LHA -> uruchamiam przez amiberry -autoload"
+        ;;
     *)
-        echo "BLAD: nieobsługiwany format '.$EXT'" >&2
+        echo "Nieobslugiwany format: .$EXT"
         exit 1
         ;;
 esac
+
+# Generuj optymalny plik .uae (profil Mali-T720)
+cat > "$UAE" <<EOF
+use_gui=no
+cpu_model=$CPU_MODEL
+cpu_24bit_addressing=false
+cpu_speed=max
+cachesize=16384
+chipset=$CHIPSET
+chipmem_size=4
+fastmem_size=8
+z3mem_size=$Z3MEM
+blitter_cycle_exact=false
+immediate_blits=true
+waiting_blits=disabled
+fast_copper=true
+ntsc=false
+gfx_width=720
+gfx_height=568
+gfx_linemode=double
+sound_output=normal
+kickstart_rom_file=$KICK
+$DRIVE_LINE
+EOF
+
+# Zamontuj /dev/nandb (TYLKO ODCZYT) i uruchom Stock 5.8.10 ze sprzetowym GPU Mali-T720
+if [ -b /dev/nandb ]; then
+    mkdir -p "$RB"
+    if mount -t ext4 -o ro /dev/nandb "$RB" 2>/dev/null; then
+        RB_MNT=1
+    fi
+fi
+
+ORIG_BIN=""
+if [ "$RB_MNT" = "1" ] && [ -f "$RB/usr/bin/amiberry" ]; then
+    ORIG_BIN="$RB/usr/bin/amiberry"
+else
+    ORIG_BIN="$(ls "$USB"/HybridOS/dump_*/carousel/usr__bin__amiberry 2>/dev/null | head -n 1 || true)"
+fi
+
+if [ -n "$ORIG_BIN" ] && [ -f "$ORIG_BIN" ] && [ "$RB_MNT" = "1" ] && [ -x "$RB/lib/ld-linux-armhf.so.3" ]; then
+    cp -f "$ORIG_BIN" "$STOCK_BIN" && chmod 755 "$STOCK_BIN"
+    echo "[OK] Start: Redquark-Amiberry-Lite 5.8.10 (Mali-T720 GPU) -> $TARGET"
+    if [ "$EXT" = "lha" ]; then
+        exec "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
+            "$STOCK_BIN" -autoload "$TARGET" -G
+    else
+        exec "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
+            "$STOCK_BIN" -f "$UAE" -G
+    fi
+else
+    echo "[BLAD] Brak dostepu do /dev/nandb (Redquark-Amiberry-Lite 5.8.10 + Mali-T720)"
+    exit 1
+fi
