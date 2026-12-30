@@ -7,6 +7,13 @@ set -u
 USB="/run/media/usb"
 [ -d "$USB" ] || USB="/tmp/mnt/usb0"
 
+# Automatyczna jednorazowa optymalizacja (RAM-only, zero zmian na eMMC)
+if [ ! -f /tmp/.thea_tuned ]; then
+    [ -f "$USB/HybridOS/enable_zram.sh" ] && sh "$USB/HybridOS/enable_zram.sh" >/tmp/thea_zram.log 2>&1 || true
+    [ -f "$USB/HybridOS/tune_kernel.sh" ] && sh "$USB/HybridOS/tune_kernel.sh" apply >/tmp/thea_tune.log 2>&1 || true
+    : > /tmp/.thea_tuned
+fi
+
 while true; do
     clear 2>/dev/null || printf '\033[2J\033[H'
     printf '\033[107;30m THEA1200 Hybrid OS 64-bit  |  TimeMachine (zero zmian eMMC)  |  %s \033[0m\n' "$USB"
