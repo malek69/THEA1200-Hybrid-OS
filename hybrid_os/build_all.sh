@@ -29,7 +29,10 @@ echo "OK"
 echo "=== [2/4] Kompilacja graficznego launchera SDL2 (1280x720) ==="
 make -C "$REPO_ROOT/hybrid_os/launcher/gui" ARCH=host
 if command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
-    make -C "$REPO_ROOT/hybrid_os/launcher/gui" ARCH=aarch64
+    make -C "$REPO_ROOT/hybrid_os/launcher/gui" fb_aarch64
+    if ! make -C "$REPO_ROOT/hybrid_os/launcher/gui" ARCH=aarch64; then
+        echo "INFO: cross-kompilacja SDL2 wymaga sysroota aarch64 z libSDL2 — używam natywnego thea_fb_launcher_aarch64."
+    fi
 else
     echo "INFO: brak aarch64-linux-gnu-gcc — pomijam cross-kompilację THEA1200."
 fi

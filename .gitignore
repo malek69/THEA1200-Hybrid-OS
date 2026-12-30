@@ -42,3 +42,4 @@ Thumbs.db
 .idea/
 hybrid_os/launcher/gui/thea_launcher
 hybrid_os/launcher/gui/thea_launcher_aarch64
+hybrid_os/launcher/gui/thea_fb_launcher_aarch64

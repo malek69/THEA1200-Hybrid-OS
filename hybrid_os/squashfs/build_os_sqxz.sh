@@ -26,6 +26,9 @@ cp -f "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.py" "$STAGE_DIR/usr/bin/hyb
 cp -f "$REPO_ROOT/hybrid_os/launcher/autostart.sh" "$STAGE_DIR/usr/bin/autostart.sh"
 
 # Jeśli zbudowano natywny graficzny launcher pod aarch64, dołącz go do obrazu
+if [ -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_fb_launcher_aarch64" ]; then
+    cp -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_fb_launcher_aarch64" "$STAGE_DIR/usr/bin/thea_fb_launcher"
+fi
 if [ -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_launcher_aarch64" ]; then
     cp -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_launcher_aarch64" "$STAGE_DIR/usr/bin/thea_launcher"
 fi

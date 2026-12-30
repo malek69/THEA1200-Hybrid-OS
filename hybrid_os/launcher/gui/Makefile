@@ -13,10 +13,15 @@ SDL_LIBS := $(shell pkg-config --libs sdl2 2>/dev/null || echo "-lSDL2")
 
 all: $(OUT)
 
+fb_aarch64: thea_fb_launcher_aarch64
+
 $(OUT): thea_launcher.c
 	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o $@ $< $(SDL_LIBS)
 
-clean:
-	rm -f thea_launcher thea_launcher_aarch64
+thea_fb_launcher_aarch64: thea_fb_launcher.c
+	aarch64-linux-gnu-gcc -O2 -Wall -Wextra -static -o $@ $<
 
-.PHONY: all clean
+clean:
+	rm -f thea_launcher thea_launcher_aarch64 thea_fb_launcher_aarch64
+
+.PHONY: all fb_aarch64 clean
