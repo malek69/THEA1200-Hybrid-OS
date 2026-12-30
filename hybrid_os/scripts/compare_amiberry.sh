@@ -55,19 +55,34 @@ run_demo_test() {
     G0="$(read_temp 1)"
     M0="$(read_mem_used_mb)"
 
-    if [ -f "$CFG" ]; then
-        HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
-        "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
-            --library-path "$A53_MNT/lib64" \
-            --preload "$A53_MNT/lib64/libthea_fb_present.so" \
-            "$A53_MNT/amiberry-lite-a53" -f "$CFG" >/tmp/ami_"$NAME".log 2>&1 &
-    else
-        HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
-        "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
-            --library-path "$A53_MNT/lib64" \
-            --preload "$A53_MNT/lib64/libthea_fb_present.so" \
-            "$A53_MNT/amiberry-lite-a53" -0 "$DEMO" >/tmp/ami_"$NAME".log 2>&1 &
-    fi
+    KICK="$USB/THEA1200/Kickstarts/kick40068.A1200"
+    UAE="/tmp/thea_${NAME}.uae"
+    cat > "$UAE" <<EOF
+use_gui=no
+cpu_model=68020
+cpu_speed=max
+cachesize=8192
+chipset=aga
+chipmem_size=4
+fastmem_size=8
+z3mem_size=32
+ntsc=false
+gfx_width=1280
+gfx_height=720
+gfx_linemode=double
+immediate_blits=true
+waiting_blits=disabled
+fast_copper=true
+sound_output=exact
+sound_frequency=44100
+kickstart_rom_file=$KICK
+hardfile2=rw,DH0:$DEMO,32,1,2,512,0,,uae0
+EOF
+    HOME=/tmp SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
+    "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
+        --library-path "$A53_MNT/lib64" \
+        --preload "$A53_MNT/lib64/libthea_fb_present.so" \
+        "$A53_MNT/amiberry-lite-a53" -f "$UAE" -G -s use_gui=no >/tmp/ami_"$NAME".log 2>&1 &
     PID=$!
 
     MAX_T="$T0"
@@ -95,14 +110,15 @@ run_demo_test() {
     kill -TERM "$PID" 2>/dev/null || true
     sleep 1
     kill -KILL "$PID" 2>/dev/null || true
-    wait "$PID" 2>/dev/null || true
+    RC=0
+    wait "$PID" || RC=$?
 
     T1="$(read_temp 0)"
     G1="$(read_temp 1)"
-    echo "  Czas działania: ${ALIVE}/12s" | tee -a "$LOG"
+    echo "  Czas działania: ${ALIVE}/12s (exit=$RC)" | tee -a "$LOG"
     echo "  RAM used: ${M0} MB -> szczyt ${MAX_M} MB (+$((MAX_M - M0)) MB)" | tee -a "$LOG"
     echo "  Temp CPU: ${T0} -> szczyt ${MAX_T} -> ${T1} C | GPU: ${G0} -> ${G1} C" | tee -a "$LOG"
-    tail -n 10 /tmp/ami_"$NAME".log >> "$LOG" 2>/dev/null || true
+    tail -n 25 /tmp/ami_"$NAME".log >> "$LOG" 2>/dev/null || true
     echo "" | tee -a "$LOG"
 }
 
