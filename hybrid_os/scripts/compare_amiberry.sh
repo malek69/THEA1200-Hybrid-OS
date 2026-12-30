@@ -223,7 +223,7 @@ if [ -f "$A8_SQXZ" ]; then
         --library-path "$A8_MNT/lib64" \
         --preload "$A8_MNT/lib64/libthea_sdl3_fb.so" \
         "$A8_MNT/bin/amiberry" -f "$UAE" -G >"$OUTLOG" 2>&1 &
-    monitor_run "6_AMIBERRY_8.6.1_A53_SDL3" 12 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_amiberry_861.bmp" "$!"
+    monitor_run "6_AMIBERRY_8.6.1_A53_SDL3" 25 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_amiberry_861.bmp" "$!"
     umount "$A8_MNT" 2>/dev/null || true
     losetup -d "$A8_LOOP" 2>/dev/null || true
 fi
@@ -244,8 +244,9 @@ if [ -n "$ORIG_AMI" ] && [ -f "$ORIG_AMI" ]; then
         mkdir -p "$RB"
         mount -t ext4 -o ro /dev/nandb "$RB" 2>/dev/null && RB_MNT=1 || true
     fi
-    if [ "$RB_MNT" = "1" ]; then
-        LD_LIBRARY_PATH="$RB/usr/lib:$RB/lib:/usr/lib:/lib" \
+    if [ "$RB_MNT" = "1" ] && [ -x "$RB/lib/ld-linux-armhf.so.3" ]; then
+        "$RB/lib/ld-linux-armhf.so.3" \
+            --library-path "$RB/usr/lib:$RB/lib" \
             /tmp/amiberry_stock -f "$UAE" -G >"$OUTLOG" 2>&1 &
     else
         /tmp/amiberry_stock -f "$UAE" -G >"$OUTLOG" 2>&1 &

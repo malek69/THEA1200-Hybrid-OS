@@ -103,7 +103,7 @@ static void fb_blit_surface(SDL_Surface *src) {
     }
 
     g_frame_count++;
-    if (g_frame_count == 1 || (g_frame_count % 300) == 0) {
+    if (g_frame_count <= 5 || (g_frame_count % 60) == 0) {
         fprintf(stderr, "[thea_sdl3_fb] klatka=%u (%dx%d -> %dx%d)\n",
                 g_frame_count, sw, sh, g_fb_w, g_fb_h);
     }
@@ -129,10 +129,26 @@ bool SDL_RenderPresent(SDL_Renderer *renderer) {
         if (surf) {
             fb_blit_surface(surf);
             if (real_destroy) real_destroy(surf);
+        } else if (g_frame_count < 3) {
+            static const char *(*real_err)(void) = NULL;
+            if (!real_err) real_err = dlsym(RTLD_DEFAULT, "SDL_GetError");
+            fprintf(stderr, "[thea_sdl3_fb] SDL_RenderReadPixels=NULL err=%s\n",
+                    real_err ? real_err() : "?");
         }
     }
 
     return real_present ? real_present(renderer) : false;
+}
+
+bool SDL_GL_SwapWindow(SDL_Window *window) {
+    static bool (*real_swap)(SDL_Window *) = NULL;
+    static uint32_t gl_cnt = 0;
+    if (!real_swap) real_swap = dlsym(RTLD_NEXT, "SDL_GL_SwapWindow");
+    gl_cnt++;
+    if (gl_cnt <= 3 || (gl_cnt % 120) == 0) {
+        fprintf(stderr, "[thea_sdl3_fb] SDL_GL_SwapWindow=%u\n", gl_cnt);
+    }
+    return real_swap ? real_swap(window) : false;
 }
 
 bool SDL_UpdateWindowSurface(SDL_Window *window) {
