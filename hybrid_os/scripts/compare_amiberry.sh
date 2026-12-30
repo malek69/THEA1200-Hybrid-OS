@@ -196,7 +196,8 @@ if [ -f "$PAPP" ]; then
     INTLOG="/tmp/ami_5_pandory_internal.log"
     rm -f "$OUTLOG" "$INTLOG"
     make_uae "$UAE" 8192 "$INTLOG"
-    "$PMNT/bin/amiberry-lite" -f "$UAE" -G >"$OUTLOG" 2>&1 &
+    LD_LIBRARY_PATH="$PMNT/lib:$PMNT/usr/lib:/usr/lib:/lib" \
+        "$PMNT/bin/amiberry-lite" -f "$UAE" -G >"$OUTLOG" 2>&1 &
     monitor_run "5_PANDORY_ARMHF_5.9.6" 12 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_pandory_596.bmp" "$!"
     umount "$PMNT" 2>/dev/null || true
     losetup -d "$PLOOP" 2>/dev/null || true
@@ -236,8 +237,20 @@ if [ -n "$ORIG_AMI" ] && [ -f "$ORIG_AMI" ]; then
     INTLOG="/tmp/ami_7_stock_internal.log"
     rm -f "$OUTLOG" "$INTLOG"
     make_uae "$UAE" 8192 "$INTLOG"
-    /tmp/amiberry_stock -f "$UAE" -G >"$OUTLOG" 2>&1 &
+    RB="/tmp/real_rootfs_cmp"
+    RB_MNT=0
+    if [ -b /dev/nandb ]; then
+        mkdir -p "$RB"
+        mount -t ext4 -o ro /dev/nandb "$RB" 2>/dev/null && RB_MNT=1 || true
+    fi
+    if [ "$RB_MNT" = "1" ]; then
+        LD_LIBRARY_PATH="$RB/usr/lib:$RB/lib:/usr/lib:/lib" \
+            /tmp/amiberry_stock -f "$UAE" -G >"$OUTLOG" 2>&1 &
+    else
+        /tmp/amiberry_stock -f "$UAE" -G >"$OUTLOG" 2>&1 &
+    fi
     monitor_run "7_STOCK_THEA1200_5.8.10" 12 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_stock_5810.bmp" "$!"
+    [ "$RB_MNT" = "1" ] && umount "$RB" 2>/dev/null || true
     rm -f /tmp/amiberry_stock
 fi
 
