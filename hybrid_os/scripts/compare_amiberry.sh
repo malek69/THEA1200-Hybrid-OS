@@ -221,6 +221,7 @@ if [ -f "$A8_SQXZ" ]; then
         SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
         "$A8_MNT/lib64/ld-linux-aarch64.so.1" \
         --library-path "$A8_MNT/lib64" \
+        --preload "$A8_MNT/lib64/libthea_sdl3_fb.so" \
         "$A8_MNT/bin/amiberry" -f "$UAE" -G >"$OUTLOG" 2>&1 &
     monitor_run "6_AMIBERRY_8.6.1_A53_SDL3" 12 "$OUTLOG" "$INTLOG" "$LOGDIR/cmp_amiberry_861.bmp" "$!"
     umount "$A8_MNT" 2>/dev/null || true

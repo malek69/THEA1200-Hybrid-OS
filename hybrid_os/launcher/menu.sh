@@ -80,6 +80,7 @@ while true; do
                     SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
                     /tmp/a8root/lib64/ld-linux-aarch64.so.1 \
                     --library-path /tmp/a8root/lib64 \
+                    --preload /tmp/a8root/lib64/libthea_sdl3_fb.so \
                     /tmp/a8root/bin/amiberry 2>&1 || echo "exit=$?"
             } | tee "$LOG"
             umount /tmp/a8root 2>/dev/null || true
