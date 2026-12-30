@@ -19,6 +19,7 @@ while true; do
     echo "  [6] Turbo CPU 1800 MHz (limit 85 C)"
     echo "  [7] Safe CPU 1488 MHz (domyslny)"
     echo "  [8] Wi-Fi MT7601U (insmod, 148f:7601)"
+    echo "  [9] Amiberry 8.6.1 (64-bit SDL3 + ImGui, test + log)"
     echo "  [q] Wyjscie"
     printf '\033[0m\n'
     printf "Wybieram > "
@@ -44,6 +45,35 @@ while true; do
         6) sh "$USB/HybridOS/cpu_profile.sh" turbo; printf "\nEnter..."; read -r _ || true ;;
         7) sh "$USB/HybridOS/cpu_profile.sh" safe;  printf "\nEnter..."; read -r _ || true ;;
         8) sh "$USB/HybridOS/load_mt7601u.sh";      printf "\nEnter..."; read -r _ || true ;;
+        9)
+            if [ ! -f "$USB/HybridOS/thea_amiberry8_a53.sqxz" ]; then
+                echo "Brak $USB/HybridOS/thea_amiberry8_a53.sqxz"
+                printf "\nEnter..."; read -r _ || true
+                continue
+            fi
+            mkdir -p /tmp/a8root
+            LOOP="$(losetup -f)"
+            losetup -r "$LOOP" "$USB/HybridOS/thea_amiberry8_a53.sqxz"
+            mount -t squashfs -o ro "$LOOP" /tmp/a8root
+            LOG="$USB/HybridOS/amiberry8_test.log"
+            {
+                echo "=== Amiberry 8.6.1 test ($(date)) ==="
+                echo "--- --version ---"
+                /tmp/a8root/lib64/ld-linux-aarch64.so.1 \
+                    --library-path /tmp/a8root/lib64 \
+                    /tmp/a8root/bin/amiberry --version 2>&1 || echo "exit=$?"
+                echo "--- uruchomienie GUI (SDL3 dummy + software, ALSA) ---"
+                HOME=/tmp XDG_RUNTIME_DIR=/tmp \
+                    SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=alsa \
+                    /tmp/a8root/lib64/ld-linux-aarch64.so.1 \
+                    --library-path /tmp/a8root/lib64 \
+                    /tmp/a8root/bin/amiberry 2>&1 || echo "exit=$?"
+            } | tee "$LOG"
+            umount /tmp/a8root 2>/dev/null || true
+            losetup -d "$LOOP" 2>/dev/null || true
+            echo "Log zapisany w: $LOG"
+            printf "\nEnter..."; read -r _ || true
+            ;;
         q|Q) exit 0 ;;
     esac
 done
