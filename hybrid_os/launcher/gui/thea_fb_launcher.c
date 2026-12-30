@@ -12,6 +12,8 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -25,7 +27,7 @@
  * - 100% TimeMachine: zero zapisów na eMMC
  */
 
-#define MENU_COUNT 5
+#define MENU_COUNT 6
 #define MAX_INPUT_FDS 16
 #define MAX_CORES 16
 
@@ -34,7 +36,8 @@ typedef enum {
     VIEW_CPU_BENCH,
     VIEW_RAM_BENCH,
     VIEW_COLOR_TEST,
-    VIEW_DIAG
+    VIEW_DIAG,
+    VIEW_USB
 } ViewMode;
 
 typedef struct {
@@ -46,8 +49,9 @@ typedef struct {
 static const MenuItem MENU_ITEMS[MENU_COUNT] = {
     { "TEST CPU (1 + MULTICORE)", "Benchmark 1 rdzen vs wszystkie rdzenie + temp", VIEW_CPU_BENCH },
     { "TEST PAMIECI RAM",         "Zapis i odczyt 32 MB w RAM - wynik w MB/s",      VIEW_RAM_BENCH },
-    { "TEST EKRANU (COPPER)",     "Plansza 1280x720 RGB, gradient i ramka",         VIEW_COLOR_TEST },
+    { "TEST EKRANU (COPPER)",     "Plansza 1920x1080/1280x720 RGB i gradient",      VIEW_COLOR_TEST },
     { "DIAGNOSTYKA NA ZYWO",      "CPU%, RAM%, temp, jadro, moduly, Mali, glibc",   VIEW_DIAG },
+    { "ZASOBY USB I THEA1200",    "Pliki USB, wolne miejsce, partycje (read-only)", VIEW_USB },
     { "WYJSCIE (TIMEMACHINE)",    "Czysty powrot bez zapisu na pamiec eMMC",        VIEW_MENU },
 };
 
@@ -204,17 +208,17 @@ static int count_modules(void) {
 }
 
 static void read_glibc_ver(char *buf, size_t len) {
-    char linkbuf[256];
+    char linkbuf[64];
     ssize_t n = readlink("/lib/libc.so.6", linkbuf, sizeof(linkbuf) - 1);
     if (n > 0) {
         linkbuf[n] = '\0';
-        snprintf(buf, len, "%s", linkbuf);
+        snprintf(buf, len, "%.*s", (int)(len - 1), linkbuf);
         return;
     }
     n = readlink("/lib/aarch64-linux-gnu/libc.so.6", linkbuf, sizeof(linkbuf) - 1);
     if (n > 0) {
         linkbuf[n] = '\0';
-        snprintf(buf, len, "%s", linkbuf);
+        snprintf(buf, len, "%.*s", (int)(len - 1), linkbuf);
         return;
     }
     snprintf(buf, len, "STATIC (WLASNY LIBC)");
@@ -260,17 +264,20 @@ static void draw_footer(const FB *fb, const char *hint) {
 }
 
 static void draw_menu(const FB *fb, int selected) {
-    draw_header(fb, "THEA1200 HYBRID OS WORKBENCH 1.1");
-    fb_text(fb, 60, 78, 3, "INTERAKTYWNY TESTBENCH (AARCH64)", rgb(255, 255, 255));
-    fb_text(fb, 60, 112, 2, "ZERO ZALEZNOSCI - TIMEMACHINE - DOMYSLNIE 1488 MHZ", rgb(180, 220, 255));
+    draw_header(fb, "THEA1200 HYBRID OS WORKBENCH 1.2");
+    fb_text(fb, 60, 68, 3, "INTERAKTYWNY SYSTEM (AARCH64)", rgb(255, 255, 255));
+    fb_text(fb, 60, 100, 2, "ZERO ZALEZNOSCI - TIMEMACHINE - DOMYSLNIE 1488 MHZ", rgb(180, 220, 255));
 
+    int row_h = (fb->h >= 900) ? 90 : 72;
+    int row_gap = (fb->h >= 900) ? 16 : 12;
+    int start_y = (fb->h >= 900) ? 160 : 134;
     for (int i = 0; i < MENU_COUNT; ++i) {
         bool active = (i == selected);
-        int bx = 60, by = 165 + i * 90, bw = fb->w - 120, bh = 74;
+        int bx = 60, by = start_y + i * (row_h + row_gap), bw = fb->w - 120, bh = row_h;
         fb_bevel(fb, bx, by, bw, bh, active ? rgb(255, 136, 0) : rgb(0, 68, 136));
-        fb_text(fb, bx + 28, by + 14, 3, MENU_ITEMS[i].label,
+        fb_text(fb, bx + 28, by + 12, 3, MENU_ITEMS[i].label,
                 active ? rgb(0, 0, 0) : rgb(255, 255, 255));
-        fb_text(fb, bx + 28, by + 46, 2, MENU_ITEMS[i].desc,
+        fb_text(fb, bx + 28, by + 44, 2, MENU_ITEMS[i].desc,
                 active ? rgb(30, 30, 30) : rgb(200, 225, 255));
     }
     draw_footer(fb, "GORA/DOL: WYBOR   ENTER/A: URUCHOM   ESC/B: WYJSCIE");
@@ -466,6 +473,97 @@ static void draw_diag(const FB *fb, int nfds) {
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
 }
 
+static const char *find_usb_slot(void) {
+    static const char *cands[] = { "/tmp/mnt/usb0", "/tmp/mnt/usb1", "/tmp/mnt/usb2", "/run/media/usb", "/mnt", NULL };
+    for (int i = 0; cands[i]; ++i) {
+        DIR *d = opendir(cands[i]);
+        if (d) {
+            struct dirent *e;
+            int non_empty = 0;
+            while ((e = readdir(d)) != NULL) {
+                if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0) {
+                    non_empty = 1;
+                    break;
+                }
+            }
+            closedir(d);
+            if (non_empty) return cands[i];
+        }
+    }
+    return NULL;
+}
+
+static void draw_usb_view(const FB *fb) {
+    char buf[180];
+    const char *slot = find_usb_slot();
+    draw_header(fb, "ZASOBY USB I THEA1200 (READ-ONLY)");
+    fb_bevel(fb, 48, 70, fb->w - 96, fb->h - 134, rgb(0, 51, 102));
+
+    if (!slot) {
+        fb_text(fb, 80, 120, 3, "NIE WYKRYTO ZAMONTOWANEGO USB", rgb(255, 160, 120));
+        draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+        return;
+    }
+
+    struct statvfs vfs;
+    if (statvfs(slot, &vfs) == 0) {
+        unsigned long long tot_mb = ((unsigned long long)vfs.f_blocks * vfs.f_frsize) / (1024ULL * 1024ULL);
+        unsigned long long free_mb = ((unsigned long long)vfs.f_bavail * vfs.f_frsize) / (1024ULL * 1024ULL);
+        snprintf(buf, sizeof(buf), "USB: %s   WOLNE: %llu MB / %llu MB", slot, free_mb, tot_mb);
+    } else {
+        snprintf(buf, sizeof(buf), "USB: %s", slot);
+    }
+    fb_text(fb, 76, 98, 2, buf, rgb(255, 220, 80));
+
+    fb_text(fb, 76, 134, 2, "PLIKI I KATALOGI NA USB:", rgb(180, 220, 255));
+    DIR *d = opendir(slot);
+    int y = 166;
+    if (d) {
+        struct dirent *e;
+        int shown = 0;
+        while ((e = readdir(d)) != NULL && shown < 10) {
+            if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+            char full[384];
+            struct stat st;
+            snprintf(full, sizeof(full), "%s/%s", slot, e->d_name);
+            if (stat(full, &st) == 0 && S_ISDIR(st.st_mode)) {
+                snprintf(buf, sizeof(buf), "[DIR]  %.42s", e->d_name);
+                fb_text(fb, 92, y, 2, buf, rgb(120, 255, 140));
+            } else if (stat(full, &st) == 0) {
+                if (st.st_size >= 1024 * 1024)
+                    snprintf(buf, sizeof(buf), "[%4ldM] %.40s", (long)(st.st_size / (1024 * 1024)), e->d_name);
+                else
+                    snprintf(buf, sizeof(buf), "[%4ldK] %.40s", (long)(st.st_size / 1024), e->d_name);
+                fb_text(fb, 92, y, 2, buf, rgb(255, 255, 255));
+            }
+            y += 24;
+            shown++;
+        }
+        closedir(d);
+    }
+
+    y += 14;
+    fb_text(fb, 76, y, 2, "AKTYWNE MONTOWANIA THEA1200 (NANDB/SD/SQUASHFS):", rgb(180, 220, 255));
+    y += 28;
+    FILE *mf = fopen("/proc/mounts", "r");
+    if (mf) {
+        char line[256];
+        int shown = 0;
+        while (fgets(line, sizeof(line), mf) && shown < 6 && y < fb->h - 86) {
+            if (strstr(line, "/dev/nand") || strstr(line, "/dev/sd") || strstr(line, "squashfs")) {
+                line[strcspn(line, "\r\n")] = '\0';
+                if (strlen(line) > 74) line[74] = '\0';
+                fb_text(fb, 92, y, 2, line, rgb(200, 225, 255));
+                y += 22;
+                shown++;
+            }
+        }
+        fclose(mf);
+    }
+
+    draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+}
+
 static int open_inputs(int fds[MAX_INPUT_FDS]) {
     int count = 0;
     DIR *d = opendir("/dev/input");
@@ -574,6 +672,7 @@ int main(void) {
                             else if (mode == VIEW_RAM_BENCH) draw_ram_bench(&fb);
                             else if (mode == VIEW_COLOR_TEST) draw_color_test(&fb);
                             else if (mode == VIEW_DIAG) draw_diag(&fb, nfds);
+                            else if (mode == VIEW_USB) draw_usb_view(&fb);
                             dirty = false;
                         }
                     }
