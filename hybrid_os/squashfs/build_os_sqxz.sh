@@ -12,7 +12,7 @@ OUT_DIR="$REPO_ROOT/releases"
 OUT_IMG="$OUT_DIR/thea1200_os.sqxz"
 
 rm -rf "$STAGE_DIR"
-mkdir -p "$STAGE_DIR/etc/hybrid_os" "$STAGE_DIR/usr/bin" "$STAGE_DIR/usr/share/hybrid_os" "$OUT_DIR"
+mkdir -p "$STAGE_DIR/bin" "$STAGE_DIR/etc/hybrid_os" "$STAGE_DIR/usr/bin" "$STAGE_DIR/usr/share/hybrid_os" "$OUT_DIR"
 
 cp -f "$SCRIPT_DIR/runtime.conf" "$STAGE_DIR/etc/hybrid_os/runtime.conf"
 cp -f "$SCRIPT_DIR/rootfs_packages_aarch64.txt" "$STAGE_DIR/usr/share/hybrid_os/rootfs_packages_aarch64.txt"
@@ -29,6 +29,15 @@ cp -f "$REPO_ROOT/hybrid_os/launcher/autostart.sh" "$STAGE_DIR/usr/bin/autostart
 # Jeśli zbudowano natywny graficzny launcher pod aarch64, dołącz go do obrazu
 if [ -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_fb_launcher_aarch64" ]; then
     cp -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_fb_launcher_aarch64" "$STAGE_DIR/usr/bin/thea_fb_launcher"
+fi
+if [ -f "$REPO_ROOT/hybrid_os/launcher/gui/fbshot_aarch64" ]; then
+    cp -f "$REPO_ROOT/hybrid_os/launcher/gui/fbshot_aarch64" "$STAGE_DIR/usr/bin/fbshot"
+fi
+if [ -f "$REPO_ROOT/releases/busybox_aarch64" ]; then
+    cp -f "$REPO_ROOT/releases/busybox_aarch64" "$STAGE_DIR/bin/busybox"
+fi
+if [ -f "$REPO_ROOT/hybrid_os/launcher/smart_amiga_launch.sh" ]; then
+    cp -f "$REPO_ROOT/hybrid_os/launcher/smart_amiga_launch.sh" "$STAGE_DIR/usr/bin/smart_amiga_launch.sh"
 fi
 if [ -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_launcher_aarch64" ]; then
     cp -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_launcher_aarch64" "$STAGE_DIR/usr/bin/thea_launcher"
