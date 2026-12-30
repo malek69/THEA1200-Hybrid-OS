@@ -55,7 +55,26 @@ cmake -S "$SRC_DIR" -B "$BUILD_DIR" -G Ninja \
     -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS="-O3 -mcpu=cortex-a53 -mtune=cortex-a53 -pipe" \
-    -DCMAKE_CXX_FLAGS="-O3 -mcpu=cortex-a53 -mtune=cortex-a53 -pipe"
+    -DCMAKE_CXX_FLAGS="-O3 -mcpu=cortex-a53 -mtune=cortex-a53 -pipe" \
+    -DUSE_OPENGL=ON \
+    -DUSE_GLES=ON \
+    -DUSE_VULKAN=OFF \
+    -DUSE_86BOX=OFF \
+    -DUSE_PPC=OFF \
+    -DUSE_QEMU_PPC=OFF \
+    -DUSE_LIBSERIALPORT=OFF \
+    -DUSE_LIBENET=OFF \
+    -DUSE_PORTMIDI=OFF \
+    -DUSE_LIBMPEG2=OFF \
+    -DUSE_MPG123=OFF \
+    -DUSE_VIDEOGRAB=OFF \
+    -DUSE_FFMPEG=OFF \
+    -DUSE_WEBP=OFF \
+    -DUSE_UAENET_PCAP=OFF \
+    -DUSE_ZSTD=OFF \
+    -DUSE_ZZ9000_CRYPTO=OFF \
+    -DWITH_LTO=ON \
+    -DWITH_STRIP=ON
 
 echo "=== Kompilacja ==="
 cmake --build "$BUILD_DIR" -j"$(nproc)"
