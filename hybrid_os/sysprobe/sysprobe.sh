@@ -8,12 +8,25 @@
 set -u
 
 OUT_DIR=""
-for candidate in /tmp/mnt/usb1 /tmp/mnt/usb0 /tmp/mnt/usb2 /run/media/usb; do
-    if [ -d "$candidate" ] && [ -w "$candidate" ]; then
-        OUT_DIR="$candidate"
-        break
+# 1. Priorytet: ten sam pendrive, na którym leży THEA1200_SysProbe.hdf lub sysprobe.sh
+for candidate in /tmp/mnt/usb1 /tmp/mnt/usb0 /tmp/mnt/usb2 /run/media/usb /mnt/usb1 /mnt/usb0; do
+    if [ -f "$candidate/THEA1200_SysProbe.hdf" ] || [ -f "$candidate/sysprobe.sh" ]; then
+        if [ -w "$candidate" ]; then
+            OUT_DIR="$candidate"
+            break
+        fi
     fi
 done
+
+# 2. Fallback: pierwszy zapisywalny punkt montowania USB
+if [ -z "$OUT_DIR" ]; then
+    for candidate in /tmp/mnt/usb1 /tmp/mnt/usb0 /tmp/mnt/usb2 /run/media/usb /mnt/usb1 /mnt/usb0; do
+        if [ -d "$candidate" ] && [ -w "$candidate" ]; then
+            OUT_DIR="$candidate"
+            break
+        fi
+    done
+fi
 
 if [ -z "$OUT_DIR" ]; then
     echo "BLAD: nie znaleziono zapisywalnego pendrive'a USB" >&2
@@ -21,6 +34,7 @@ if [ -z "$OUT_DIR" ]; then
 fi
 
 OUT_FILE="$OUT_DIR/thea1200_sysinfo.txt"
+LOG_FILE="$OUT_DIR/thea1200_sysprobe.log"
 
 {
     echo "================================================================"
@@ -72,5 +86,7 @@ OUT_FILE="$OUT_DIR/thea1200_sysinfo.txt"
     mount 2>&1 || true
 } > "$OUT_FILE"
 
+echo "OK: zapisano $OUT_FILE (wykryty slot: $OUT_DIR)" > "$LOG_FILE" 2>/dev/null || true
 sync
-exit 0
+# Kod 1 zapobiega próbie zapisania snapshota emulatora przez Manhattan
+exit 1
