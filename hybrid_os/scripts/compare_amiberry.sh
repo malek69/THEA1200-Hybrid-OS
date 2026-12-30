@@ -121,7 +121,16 @@ EOF
 
 run_case "1_NOJIT_NOPRELOAD" 0 0 ""
 run_case "2_NOJIT_FB_SHIM"   0 1 "$USB/HybridOS/cmp_a53_nojit.bmp"
-run_case "3_JIT_FB_SHIM"     8192 1 "$USB/HybridOS/cmp_a53_jit.bmp"
+run_case "3_JIT_NOPRELOAD"   8192 0 ""
+run_case "4_JIT_FB_SHIM"     8192 1 "$USB/HybridOS/cmp_a53_jit.bmp"
+
+echo "=== [5] Wersja i dmesg (tail) ===" >> "$LOG"
+HOME=/tmp SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+    "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
+    --library-path "$A53_MNT/lib64" \
+    "$A53_MNT/amiberry-lite-a53" --version >> "$LOG" 2>&1 || true
+echo "--- dmesg (ostatnie 25 linii) ---" >> "$LOG"
+dmesg 2>&1 | tail -n 25 >> "$LOG" || true
 
 sync
 echo "GOTOWE! Log: $LOG"
