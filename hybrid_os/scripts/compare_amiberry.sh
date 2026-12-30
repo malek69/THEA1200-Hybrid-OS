@@ -1,16 +1,15 @@
 #!/bin/sh
 # ============================================================================
-# compare_amiberry.sh - Test A/B Aura3D: Twój A53 64-bit vs Pandory armhf
+# compare_amiberry.sh - 2 testy Amiberry-Lite 5.9.7 (64-bit Cortex-A53)
 # ============================================================================
-# Montuje HybridOS/thea_amiberry_a53.sqxz (read-only) i porównuje z Pandory.
-# Zapisuje cmp_a53.bmp, cmp_pandory.bmp oraz compare_amiberry.log na USB.
+# Test 1: Aura3D_Battle_AGA_THEA1200.hdf (12s, zrzut cmp_a53_aura3d.bmp)
+# Test 2: VectorDemos_AGA_THEA1200.hdf   (12s, zrzut cmp_a53_vector.bmp)
+# Mierzy na żywo: CPU%, RAM MB, temp CPU/GPU, czas działania + log z Amiberry.
 
 set -u
 
 USB="/run/media/usb"
 [ -d "$USB" ] || USB="/tmp/mnt/usb0"
-DEMO="$USB/Demos/Aura3D_Battle_AGA_THEA1200.hdf"
-CFG="$USB/Demos/Aura3D_Battle_AGA_THEA1200.cfg"
 LOG="$USB/HybridOS/compare_amiberry.log"
 FBSHOT="/tmp/fbshot"
 A53_SQXZ="$USB/HybridOS/thea_amiberry_a53.sqxz"
@@ -24,9 +23,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-[ -f "$DEMO" ] || { echo "BLAD: brak $DEMO" >&2; exit 1; }
 [ -f "$A53_SQXZ" ] || { echo "BLAD: brak $A53_SQXZ" >&2; exit 1; }
-
 cp -f "$USB/HybridOS/fbshot_aarch64" "$FBSHOT" && chmod 755 "$FBSHOT"
 
 mkdir -p "$A53_MNT"
@@ -35,55 +32,92 @@ losetup -r "$A53_LOOP" "$A53_SQXZ"
 mount -t squashfs -o ro "$A53_LOOP" "$A53_MNT"
 
 read_temp() {
-    v="$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 0)"
+    v="$(cat "/sys/class/thermal/thermal_zone${1:-0}/temp" 2>/dev/null || echo 0)"
     [ "$v" -gt 1000 ] 2>/dev/null && v=$((v / 1000))
     echo "$v"
 }
 
-run_cmd() {
-    LABEL="$1"
-    SHOT="$2"
-    shift 2
-    echo "=== TEST: $LABEL ===" | tee -a "$LOG"
-    T0="$(read_temp)"
-    echo "Temp start: ${T0} C" | tee -a "$LOG"
+read_mem_used_mb() {
+    awk '/^MemTotal:/ {t=$2} /^MemFree:/ {f=$2} /^Buffers:/ {b=$2} /^Cached:/ {c=$2} END {print int((t-f-b-c)/1024)}' /proc/meminfo 2>/dev/null || echo 0
+}
 
-    "$@" >/tmp/ami_"$LABEL".log 2>&1 &
+run_demo_test() {
+    NAME="$1"
+    DEMO="$2"
+    CFG="$3"
+    SHOT="$4"
+    echo "=== TEST: $NAME ===" | tee -a "$LOG"
+    if [ ! -f "$DEMO" ]; then
+        echo "  POMINIETO (brak $DEMO)" | tee -a "$LOG"
+        return 0
+    fi
+    T0="$(read_temp 0)"
+    G0="$(read_temp 1)"
+    M0="$(read_mem_used_mb)"
+
+    if [ -f "$CFG" ]; then
+        "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
+            --library-path "$A53_MNT/lib64" \
+            "$A53_MNT/amiberry-lite-a53" -f "$CFG" >/tmp/ami_"$NAME".log 2>&1 &
+    else
+        "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
+            --library-path "$A53_MNT/lib64" \
+            "$A53_MNT/amiberry-lite-a53" -0 "$DEMO" >/tmp/ami_"$NAME".log 2>&1 &
+    fi
     PID=$!
-    sleep 8
-    "$FBSHOT" "$SHOT" 2>/dev/null && echo "[OK] Zrzut: $SHOT" | tee -a "$LOG" || echo "[WARN] Brak zrzutu" | tee -a "$LOG"
-    T1="$(read_temp)"
-    echo "Temp po 8s: ${T1} C" | tee -a "$LOG"
-    sleep 3
+
+    MAX_T="$T0"
+    MAX_M="$M0"
+    ALIVE=0
+    i=1
+    while [ "$i" -le 12 ]; do
+        sleep 1
+        if kill -0 "$PID" 2>/dev/null; then
+            ALIVE=$((ALIVE + 1))
+            TC="$(read_temp 0)"
+            MC="$(read_mem_used_mb)"
+            [ "$TC" -gt "$MAX_T" ] && MAX_T="$TC"
+            [ "$MC" -gt "$MAX_M" ] && MAX_M="$MC"
+            if [ "$i" -eq 8 ]; then
+                "$FBSHOT" "$SHOT" 2>/dev/null && echo "  [OK] Zrzut w 8s: $SHOT" | tee -a "$LOG" || echo "  [WARN] Brak zrzutu" | tee -a "$LOG"
+            fi
+        else
+            echo "  [INFO] Proces zakończył się po ${i}s" | tee -a "$LOG"
+            break
+        fi
+        i=$((i + 1))
+    done
+
     kill -TERM "$PID" 2>/dev/null || true
     sleep 1
     kill -KILL "$PID" 2>/dev/null || true
     wait "$PID" 2>/dev/null || true
-    tail -n 10 /tmp/ami_"$LABEL".log >> "$LOG" 2>/dev/null || true
+
+    T1="$(read_temp 0)"
+    G1="$(read_temp 1)"
+    echo "  Czas działania: ${ALIVE}/12s" | tee -a "$LOG"
+    echo "  RAM used: ${M0} MB -> szczyt ${MAX_M} MB (+$((MAX_M - M0)) MB)" | tee -a "$LOG"
+    echo "  Temp CPU: ${T0} -> szczyt ${MAX_T} -> ${T1} C | GPU: ${G0} -> ${G1} C" | tee -a "$LOG"
+    tail -n 10 /tmp/ami_"$NAME".log >> "$LOG" 2>/dev/null || true
     echo "" | tee -a "$LOG"
 }
 
 {
     echo "================================================================"
-    echo "THEA1200 Hybrid OS - Porownanie Amiberry-Lite A/B (Aura3D)"
+    echo "THEA1200 Hybrid OS - 2 testy Amiberry-Lite 5.9.7 (64-bit A53)"
     echo "Data: $(date 2>/dev/null || echo 'brak')"
     echo "================================================================"
 } > "$LOG"
 
-run_cmd "A53_64BIT_5.9.7" "$USB/HybridOS/cmp_a53.bmp" \
-    "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
-    --library-path "$A53_MNT/lib64" \
-    "$A53_MNT/amiberry-lite-a53" -f "$CFG"
+run_demo_test "Aura3D_Battle" \
+    "$USB/Demos/Aura3D_Battle_AGA_THEA1200.hdf" \
+    "$USB/Demos/Aura3D_Battle_AGA_THEA1200.cfg" \
+    "$USB/HybridOS/cmp_a53_aura3d.bmp"
 
-# Sprawdź Amiberry z Pandory (32-bit armhf 5.9.6)
-PANDORY_BIN=""
-for p in /run/pandory-apps/amiberry/bin/amiberry /run/pandory-apps/amiberry/amiberry; do
-    if [ -x "$p" ]; then PANDORY_BIN="$p"; break; fi
-done
-if [ -n "$PANDORY_BIN" ]; then
-    run_cmd "PANDORY_ARMHF_5.9.6" "$USB/HybridOS/cmp_pandory.bmp" "$PANDORY_BIN" -f "$CFG"
-else
-    echo "INFO: Pandory Amiberry.app nie jest zamontowany (sprawdź z karuzeli: Pandory -> Start Amiberry Lite)." | tee -a "$LOG"
-fi
+run_demo_test "VectorDemos" \
+    "$USB/Demos/VectorDemos_AGA_THEA1200.hdf" \
+    "$USB/Demos/VectorDemos_AGA_THEA1200.cfg" \
+    "$USB/HybridOS/cmp_a53_vector.bmp"
 
+sync
 echo "GOTOWE! Log: $LOG"
