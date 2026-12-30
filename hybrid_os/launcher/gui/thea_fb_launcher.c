@@ -300,6 +300,25 @@ static void *bench_worker(void *p) {
     return NULL;
 }
 
+static const char *find_usb_slot(void);
+
+static void log_result(const char *msg) {
+    const char *slot = find_usb_slot();
+    if (!slot) return;
+    char path[320];
+    snprintf(path, sizeof(path), "%s/HybridOS/workbench_results.log", slot);
+    FILE *f = fopen(path, "a");
+    if (!f) return;
+    time_t now = time(NULL);
+    struct tm *tm_info = localtime(&now);
+    char ts[32] = "brak-daty";
+    if (tm_info) strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", tm_info);
+    fprintf(f, "[%s] %s\n", ts, msg);
+    fflush(f);
+    fsync(fileno(f));
+    fclose(f);
+}
+
 static void draw_cpu_bench(const FB *fb) {
     char buf[160], freq_s[32];
     long cores = sysconf(_SC_NPROCESSORS_ONLN);
@@ -358,6 +377,10 @@ static void draw_cpu_bench(const FB *fb) {
     snprintf(buf, sizeof(buf), "TEMP CPU: %ld C -> %ld C   GPU: %ld C -> %ld C", t0, t1, g0, g1);
     fb_text(fb, 100, 466, 3, buf, rgb(255, 160, 120));
 
+    snprintf(buf, sizeof(buf), "CPU_BENCH: 1C=%.1f MOPS (%.1f ms) | %ldC=%.1f MOPS (%.1f ms) | scale=%.2fx | %ld MHz | CPU %ld->%ldC GPU %ld->%ldC",
+             mops1, dt1, cores, mops_m, dt_m, scale, atol(freq_s) / 1000, t0, t1, g0, g1);
+    log_result(buf);
+
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
 }
 
@@ -403,6 +426,9 @@ static void draw_ram_bench(const FB *fb) {
     fb_bar(fb, 120, 410, fb->w - 240, 38, (int)(mb_r / 15.0), rgb(80, 180, 255));
 
     fb_text(fb, 120, 490, 2, "ALOKACJA 32 MB ZWOLNIONA NATYCHMIAST (TIMEMACHINE)", rgb(200, 225, 255));
+    snprintf(buf, sizeof(buf), "RAM_BENCH_32MB: write=%.0f MB/s (%.1f ms) | read=%.0f MB/s (%.1f ms)",
+             mb_w, dt_w, mb_r, dt_r);
+    log_result(buf);
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
 }
 
