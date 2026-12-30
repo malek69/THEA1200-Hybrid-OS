@@ -1,10 +1,9 @@
 #!/bin/sh
 # ============================================================================
-# compare_amiberry.sh - Test A/B Aura3D na obu wersjach Amiberry-Lite
+# compare_amiberry.sh - Test A/B Aura3D: Twój A53 64-bit vs Pandory armhf
 # ============================================================================
-# 1. Twój build: amiberry-lite-a53 (5.9.7, Cortex-A53 -O3 + LTO)
-# 2. Build Pandory: Amiberry.app (5.9.6)
-# Robi zrzuty ekranu BMP z /dev/fb0 po 8s i zapisuje compare_amiberry.log.
+# Montuje HybridOS/thea_amiberry_a53.sqxz (read-only) i porównuje z Pandory.
+# Zapisuje cmp_a53.bmp, cmp_pandory.bmp oraz compare_amiberry.log na USB.
 
 set -u
 
@@ -14,12 +13,26 @@ DEMO="$USB/Demos/Aura3D_Battle_AGA_THEA1200.hdf"
 CFG="$USB/Demos/Aura3D_Battle_AGA_THEA1200.cfg"
 LOG="$USB/HybridOS/compare_amiberry.log"
 FBSHOT="/tmp/fbshot"
-A53_BIN="/tmp/amiberry-lite-a53"
+A53_SQXZ="$USB/HybridOS/thea_amiberry_a53.sqxz"
+A53_MNT="/tmp/a53root"
+A53_LOOP=""
+
+cleanup() {
+    umount "$A53_MNT" 2>/dev/null || true
+    [ -n "$A53_LOOP" ] && losetup -d "$A53_LOOP" 2>/dev/null || true
+    sync 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
 
 [ -f "$DEMO" ] || { echo "BLAD: brak $DEMO" >&2; exit 1; }
+[ -f "$A53_SQXZ" ] || { echo "BLAD: brak $A53_SQXZ" >&2; exit 1; }
 
 cp -f "$USB/HybridOS/fbshot_aarch64" "$FBSHOT" && chmod 755 "$FBSHOT"
-cp -f "$USB/HybridOS/amiberry-lite-a53" "$A53_BIN" && chmod 755 "$A53_BIN"
+
+mkdir -p "$A53_MNT"
+A53_LOOP="$(losetup -f)"
+losetup -r "$A53_LOOP" "$A53_SQXZ"
+mount -t squashfs -o ro "$A53_LOOP" "$A53_MNT"
 
 read_temp() {
     v="$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 0)"
@@ -27,30 +40,26 @@ read_temp() {
     echo "$v"
 }
 
-run_one() {
+run_cmd() {
     LABEL="$1"
-    BIN="$2"
-    SHOT="$3"
+    SHOT="$2"
+    shift 2
     echo "=== TEST: $LABEL ===" | tee -a "$LOG"
     T0="$(read_temp)"
-    echo "Temp start: ${T0} C | Binary: $BIN" | tee -a "$LOG"
+    echo "Temp start: ${T0} C" | tee -a "$LOG"
 
-    if [ -f "$CFG" ]; then
-        "$BIN" -f "$CFG" >/tmp/ami_"$LABEL".log 2>&1 &
-    else
-        "$BIN" -0 "$DEMO" >/tmp/ami_"$LABEL".log 2>&1 &
-    fi
+    "$@" >/tmp/ami_"$LABEL".log 2>&1 &
     PID=$!
     sleep 8
-    "$FBSHOT" "$SHOT" 2>/dev/null && echo "[OK] Zrzut: $SHOT" | tee -a "$LOG" || echo "[WARN] Nie udalo sie zrobic zrzutu" | tee -a "$LOG"
+    "$FBSHOT" "$SHOT" 2>/dev/null && echo "[OK] Zrzut: $SHOT" | tee -a "$LOG" || echo "[WARN] Brak zrzutu" | tee -a "$LOG"
     T1="$(read_temp)"
     echo "Temp po 8s: ${T1} C" | tee -a "$LOG"
-    sleep 4
+    sleep 3
     kill -TERM "$PID" 2>/dev/null || true
     sleep 1
     kill -KILL "$PID" 2>/dev/null || true
     wait "$PID" 2>/dev/null || true
-    tail -n 5 /tmp/ami_"$LABEL".log >> "$LOG" 2>/dev/null || true
+    tail -n 10 /tmp/ami_"$LABEL".log >> "$LOG" 2>/dev/null || true
     echo "" | tee -a "$LOG"
 }
 
@@ -61,18 +70,20 @@ run_one() {
     echo "================================================================"
 } > "$LOG"
 
-run_one "A53_5.9.7" "$A53_BIN" "$USB/HybridOS/cmp_a53.bmp"
+run_cmd "A53_64BIT_5.9.7" "$USB/HybridOS/cmp_a53.bmp" \
+    "$A53_MNT/lib64/ld-linux-aarch64.so.1" \
+    --library-path "$A53_MNT/lib64" \
+    "$A53_MNT/amiberry-lite-a53" -f "$CFG"
 
-# Próba znalezienia binarki Amiberry z Pandory (jeśli jest zamontowana)
+# Sprawdź Amiberry z Pandory (32-bit armhf 5.9.6)
 PANDORY_BIN=""
 for p in /run/pandory-apps/amiberry/bin/amiberry /run/pandory-apps/amiberry/amiberry; do
     if [ -x "$p" ]; then PANDORY_BIN="$p"; break; fi
 done
 if [ -n "$PANDORY_BIN" ]; then
-    run_one "PANDORY_5.9.6" "$PANDORY_BIN" "$USB/HybridOS/cmp_pandory.bmp"
+    run_cmd "PANDORY_ARMHF_5.9.6" "$USB/HybridOS/cmp_pandory.bmp" "$PANDORY_BIN" -f "$CFG"
 else
-    echo "INFO: Pandory Amiberry.app nie jest teraz zamontowany — przetestowany tylko Twój A53." | tee -a "$LOG"
+    echo "INFO: Pandory Amiberry.app nie jest zamontowany (sprawdź z karuzeli: Pandory -> Start Amiberry Lite)." | tee -a "$LOG"
 fi
 
-sync
 echo "GOTOWE! Log: $LOG"
