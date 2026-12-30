@@ -27,7 +27,7 @@
  * - 100% TimeMachine: zero zapisów na eMMC
  */
 
-#define MENU_COUNT 6
+#define MENU_COUNT 7
 #define MAX_INPUT_FDS 16
 #define MAX_CORES 16
 
@@ -35,6 +35,7 @@ typedef enum {
     VIEW_MENU = 0,
     VIEW_CPU_BENCH,
     VIEW_RAM_BENCH,
+    VIEW_USB_BENCH,
     VIEW_COLOR_TEST,
     VIEW_DIAG,
     VIEW_USB
@@ -47,12 +48,13 @@ typedef struct {
 } MenuItem;
 
 static const MenuItem MENU_ITEMS[MENU_COUNT] = {
-    { "TEST CPU (1 + MULTICORE)", "Benchmark 1 rdzen vs wszystkie rdzenie + temp", VIEW_CPU_BENCH },
-    { "TEST PAMIECI RAM",         "Zapis i odczyt 32 MB w RAM - wynik w MB/s",      VIEW_RAM_BENCH },
-    { "TEST EKRANU (COPPER)",     "Plansza 1920x1080/1280x720 RGB i gradient",      VIEW_COLOR_TEST },
-    { "DIAGNOSTYKA NA ZYWO",      "CPU%, RAM%, temp, jadro, moduly, Mali, glibc",   VIEW_DIAG },
-    { "ZASOBY USB I THEA1200",    "Pliki USB, wolne miejsce, partycje (read-only)", VIEW_USB },
-    { "WYJSCIE (TIMEMACHINE)",    "Czysty powrot bez zapisu na pamiec eMMC",        VIEW_MENU },
+    { "TEST CPU (1 + MULTICORE)", "Benchmark 1 rdzen vs 4 rdzenie + temp",       VIEW_CPU_BENCH },
+    { "TEST PAMIECI RAM",         "Zapis i odczyt 32 MB w RAM (MB/s)",           VIEW_RAM_BENCH },
+    { "TEST PREDKOSCI USB",       "Zapis i odczyt 16 MB na pendrive (MB/s)",     VIEW_USB_BENCH },
+    { "TEST EKRANU (COPPER)",     "Plansza 1280x720 32bpp RGB i gradient",       VIEW_COLOR_TEST },
+    { "DIAGNOSTYKA NA ZYWO",      "CPU%, RAM%, temp, jadro, Mali, glibc",        VIEW_DIAG },
+    { "ZASOBY USB I THEA1200",    "Pliki USB, wolne miejsce, partycje (ro)",     VIEW_USB },
+    { "WYJSCIE (TIMEMACHINE)",    "Czysty powrot bez zapisu na pamiec eMMC",     VIEW_MENU },
 };
 
 static const unsigned char *glyph5x7(char c) {
@@ -284,23 +286,23 @@ static void draw_footer(const FB *fb, const char *hint) {
 }
 
 static void draw_menu(const FB *fb, int selected) {
-    draw_header(fb, "THEA1200 HYBRID OS WORKBENCH 1.2");
-    fb_text(fb, 60, 68, 3, "INTERAKTYWNY SYSTEM (AARCH64)", rgb(255, 255, 255));
-    fb_text(fb, 60, 100, 2, "ZERO ZALEZNOSCI - TIMEMACHINE - DOMYSLNIE 1488 MHZ", rgb(180, 220, 255));
+    draw_header(fb, "THEA1200 HYBRID OS WORKBENCH 2.0");
+    fb_text(fb, 60, 62, 3, "INTERAKTYWNY SYSTEM (AARCH64)", rgb(255, 255, 255));
+    fb_text(fb, 60, 92, 2, "ZERO ZALEZNOSCI - TIMEMACHINE - DOMYSLNIE 1488 MHZ", rgb(180, 220, 255));
 
-    int row_h = (fb->h >= 900) ? 90 : 72;
-    int row_gap = (fb->h >= 900) ? 16 : 12;
-    int start_y = (fb->h >= 900) ? 160 : 134;
+    int row_h = (fb->h >= 900) ? 78 : 64;
+    int row_gap = (fb->h >= 900) ? 14 : 9;
+    int start_y = (fb->h >= 900) ? 140 : 122;
     for (int i = 0; i < MENU_COUNT; ++i) {
         bool active = (i == selected);
         int bx = 60, by = start_y + i * (row_h + row_gap), bw = fb->w - 120, bh = row_h;
         fb_bevel(fb, bx, by, bw, bh, active ? rgb(255, 136, 0) : rgb(0, 68, 136));
-        fb_text(fb, bx + 28, by + 12, 3, MENU_ITEMS[i].label,
+        fb_text(fb, bx + 26, by + 10, 3, MENU_ITEMS[i].label,
                 active ? rgb(0, 0, 0) : rgb(255, 255, 255));
-        fb_text(fb, bx + 28, by + 44, 2, MENU_ITEMS[i].desc,
+        fb_text(fb, bx + 26, by + 39, 2, MENU_ITEMS[i].desc,
                 active ? rgb(30, 30, 30) : rgb(200, 225, 255));
     }
-    draw_footer(fb, "GORA/DOL: WYBOR  ENTER/A: URUCHOM  P/F12/PRTSCR/R1: ZRZUT  ESC/B: WYJSCIE");
+    draw_footer(fb, "GORA/DOL: WYBOR  ENTER/A: URUCHOM  P/L1/R1: ZRZUT  ESC/B: WYJSCIE");
     fb_present(fb);
 }
 
@@ -511,6 +513,84 @@ static void draw_ram_bench(const FB *fb) {
     fb_text(fb, 120, 490, 2, "ALOKACJA 32 MB ZWOLNIONA NATYCHMIAST (TIMEMACHINE)", rgb(200, 225, 255));
     snprintf(buf, sizeof(buf), "RAM_BENCH_32MB: write=%.0f MB/s (%.1f ms) | read=%.0f MB/s (%.1f ms)",
              mb_w, dt_w, mb_r, dt_r);
+    log_result(buf);
+    draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+    fb_present(fb);
+}
+
+static void draw_usb_bench(const FB *fb) {
+    char buf[200], path[320];
+    const char *slot = find_usb_slot();
+    draw_header(fb, "TEST PREDKOSCI USB (16 MB)...");
+    fb_bevel(fb, 80, 160, fb->w - 160, 360, rgb(0, 51, 102));
+    fb_text(fb, 120, 210, 3, "TESTUJE ZAPIS I ODCZYT 16 MB NA USB...", rgb(255, 220, 80));
+    fb_present(fb);
+
+    if (!slot) {
+        fb_text(fb, 120, 290, 3, "BLAD: BRAK ZAMONTOWANEGO USB!", rgb(255, 100, 100));
+        draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+        fb_present(fb);
+        return;
+    }
+
+    const size_t CHUNK = 1024u * 1024u;
+    const int COUNT = 16;
+    uint8_t *blk = malloc(CHUNK);
+    if (!blk) {
+        fb_text(fb, 120, 290, 3, "BLAD ALOKACJI 1 MB BUFORA!", rgb(255, 100, 100));
+        draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+        fb_present(fb);
+        return;
+    }
+    memset(blk, 0x5A, CHUNK);
+    snprintf(path, sizeof(path), "%s/HybridOS/_usb_bench.tmp", slot);
+
+    double s1 = now_ms();
+    FILE *fw = fopen(path, "wb");
+    int ok_w = 0;
+    if (fw) {
+        ok_w = 1;
+        for (int i = 0; i < COUNT; ++i) {
+            if (fwrite(blk, 1, CHUNK, fw) != CHUNK) { ok_w = 0; break; }
+        }
+        fflush(fw);
+        fsync(fileno(fw));
+        fclose(fw);
+    }
+    double dt_w = now_ms() - s1;
+
+    double s2 = now_ms();
+    FILE *fr = fopen(path, "rb");
+    int ok_r = 0;
+    if (fr) {
+        ok_r = 1;
+        for (int i = 0; i < COUNT; ++i) {
+            if (fread(blk, 1, CHUNK, fr) != CHUNK) { ok_r = 0; break; }
+        }
+        fclose(fr);
+    }
+    double dt_r = now_ms() - s2;
+    free(blk);
+    unlink(path);
+
+    double mb_w = (ok_w && dt_w > 0.0) ? (16000.0 / dt_w) : 0.0;
+    double mb_r = (ok_r && dt_r > 0.0) ? (16000.0 / dt_r) : 0.0;
+
+    draw_header(fb, "WYNIK TESTU USB (16 MB)");
+    fb_bevel(fb, 80, 110, fb->w - 160, 480, rgb(0, 51, 102));
+    fb_text(fb, 120, 150, 3, "TEST USB ZAKONCZONY!", rgb(120, 255, 140));
+
+    snprintf(buf, sizeof(buf), "ZAPIS:  %.1f MB/S  (%.1f MS)", mb_w, dt_w);
+    fb_text(fb, 120, 230, 3, buf, rgb(255, 220, 80));
+    fb_bar(fb, 120, 280, fb->w - 240, 38, (int)(mb_w * 2.0), rgb(255, 136, 0));
+
+    snprintf(buf, sizeof(buf), "ODCZYT: %.1f MB/S  (%.1f MS)", mb_r, dt_r);
+    fb_text(fb, 120, 360, 3, buf, rgb(180, 220, 255));
+    fb_bar(fb, 120, 410, fb->w - 240, 38, (int)(mb_r * 2.0), rgb(80, 180, 255));
+
+    fb_text(fb, 120, 490, 2, "PLIK TYMCZASOWY 16 MB USUNIETY PO TESCIE (SYNC)", rgb(200, 225, 255));
+    snprintf(buf, sizeof(buf), "USB_BENCH_16MB: write=%.1f MB/s (%.1f ms) | read=%.1f MB/s (%.1f ms) | slot=%s",
+             mb_w, dt_w, mb_r, dt_r, slot);
     log_result(buf);
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
     fb_present(fb);
@@ -781,6 +861,7 @@ int main(void) {
                             mode = MENU_ITEMS[selected].target;
                             if (mode == VIEW_CPU_BENCH) draw_cpu_bench(&fb);
                             else if (mode == VIEW_RAM_BENCH) draw_ram_bench(&fb);
+                            else if (mode == VIEW_USB_BENCH) draw_usb_bench(&fb);
                             else if (mode == VIEW_COLOR_TEST) draw_color_test(&fb);
                             else if (mode == VIEW_DIAG) draw_diag(&fb, nfds);
                             else if (mode == VIEW_USB) draw_usb_view(&fb);
