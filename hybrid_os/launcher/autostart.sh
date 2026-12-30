@@ -8,15 +8,17 @@
 set -u
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-LAUNCHER="$SCRIPT_DIR/hybrid_launcher.py"
+LAUNCHER_SH="$SCRIPT_DIR/hybrid_launcher.sh"
+LAUNCHER_PY="$SCRIPT_DIR/hybrid_launcher.py"
 LOG_FILE="$SCRIPT_DIR/hybrid_boot.log"
 
 echo "=== Start THEA1200 Hybrid OS ($(date 2>/dev/null || echo 'brak')) ===" > "$LOG_FILE" 2>/dev/null || true
 
-if command -v python3 >/dev/null 2>&1 && [ -f "$LAUNCHER" ]; then
-    exec python3 "$LAUNCHER"
+if [ -f "$LAUNCHER_SH" ]; then
+    exec sh "$LAUNCHER_SH"
+elif command -v python3 >/dev/null 2>&1 && [ -f "$LAUNCHER_PY" ]; then
+    exec python3 "$LAUNCHER_PY"
 else
-    echo "INFO: brak python3 lub $LAUNCHER — uruchamiam powłokę diagnostyczną."
-    echo "Uruchom ręcznie: python3 $LAUNCHER"
+    echo "INFO: brak launchera w $SCRIPT_DIR — uruchamiam powłokę diagnostyczną."
     exec /bin/sh
 fi
