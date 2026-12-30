@@ -65,9 +65,23 @@ int realstart(void) {
     task = (volatile L *)exec_a1(sys, -294, 0, 0);
     task[0xb8 / 4] = -1;
     say(dos, "\nTHEA1200 Hybrid OS (64-bit)\n\nLoading\n");
-    src = have(dos, "USB0:HybridOS/boot/run.sh") ? "USB0:HybridOS/boot/" :
-          have(dos, "USB1:HybridOS/boot/run.sh") ? "USB1:HybridOS/boot/" : 0;
-    if (!src) { say(dos, "  Problem 1: HybridOS/boot not found on USB.\n"); goto wait; }
+    src = 0;
+    for (i = 0; i < 8 && !src; i++) {
+        if (have(dos, "USB0:HybridOS/boot/run.sh")) src = "USB0:HybridOS/boot/";
+        else if (have(dos, "USB1:HybridOS/boot/run.sh")) src = "USB1:HybridOS/boot/";
+        else if (have(dos, "US0:HybridOS/boot/run.sh")) src = "US0:HybridOS/boot/";
+        else if (have(dos, "US1:HybridOS/boot/run.sh")) src = "US1:HybridOS/boot/";
+        else Delay(25);
+    }
+    if (!src) {
+        say(dos, "  Problem 1: HybridOS/boot not found on USB.\n");
+        say(dos, have(dos, "USB0:") ? "  [OK] USB0:\n" : "  [NO] USB0:\n");
+        say(dos, have(dos, "USB0:HybridOS") ? "  [OK] USB0:HybridOS\n" : "  [NO] USB0:HybridOS\n");
+        say(dos, have(dos, "USB0:HybridOS/boot") ? "  [OK] USB0:HybridOS/boot\n" : "  [NO] USB0:HybridOS/boot\n");
+        say(dos, have(dos, "USB1:") ? "  [OK] USB1:\n" : "  [NO] USB1:\n");
+        say(dos, have(dos, "US0:") ? "  [OK] US0:\n" : "  [NO] US0:\n");
+        goto wait;
+    }
     if (have(dos, "LINUXTMP:whdcar/started")) { say(dos, "  Problem 5: Hybrid OS is already running.\n"); goto wait; }
     if (!have(dos, "LINUXTMP:whdcar")) { L l = CreateDir("LINUXTMP:whdcar"); if (l) UnLock(l); }
     for (f = files; *f; f += len(f) + 1) {
