@@ -30,5 +30,10 @@ sdl2_image
 sdl2_ttf
 libmali (sun50iw6, Mali-T720)
 
+# Skryptowanie (do hybrid_launcher.py i własnych narzędzi)
+# Uwaga: dla oszczędności RAM/USB wycinamy test/, tkinter/, idlelib/, ensurepip/.
+python3
+# Alternatywa ultra-lekka (~0.5 MB): micropython
+
 # Opcjonalna zdalna administracja
 dropbear

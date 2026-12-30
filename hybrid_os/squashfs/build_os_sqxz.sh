@@ -22,11 +22,17 @@ cp -f "$REPO_ROOT/hybrid_os/scripts/cpu_profile.sh" "$STAGE_DIR/usr/bin/cpu_prof
 cp -f "$REPO_ROOT/hybrid_os/scripts/cpu_bench_turbo.sh" "$STAGE_DIR/usr/bin/cpu_bench_turbo.sh"
 cp -f "$REPO_ROOT/hybrid_os/tools/linux_tools.sh" "$STAGE_DIR/usr/bin/linux_tools.sh"
 cp -f "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.sh" "$STAGE_DIR/usr/bin/hybrid_launcher.sh"
+cp -f "$REPO_ROOT/hybrid_os/launcher/hybrid_launcher.py" "$STAGE_DIR/usr/bin/hybrid_launcher.py"
 cp -f "$REPO_ROOT/hybrid_os/launcher/autostart.sh" "$STAGE_DIR/usr/bin/autostart.sh"
 
 # Jeśli zbudowano natywny graficzny launcher pod aarch64, dołącz go do obrazu
 if [ -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_launcher_aarch64" ]; then
     cp -f "$REPO_ROOT/hybrid_os/launcher/gui/thea_launcher_aarch64" "$STAGE_DIR/usr/bin/thea_launcher"
+fi
+
+# Jeśli dostępny jest odchudzony build Pythona 3 pod aarch64, włącz go do obrazu
+if [ -d "$REPO_ROOT/_stage/python3_aarch64" ]; then
+    cp -a "$REPO_ROOT/_stage/python3_aarch64/." "$STAGE_DIR/"
 fi
 
 chmod 755 "$STAGE_DIR/usr/bin/"*
