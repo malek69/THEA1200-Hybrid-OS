@@ -83,6 +83,13 @@ fi
 save_log
 
 # 2. Opcjonalny jednorazowy test 3 wersji Amiberry (5.9.7, 8.6.1, Stock 5.8.10)
+if [ -f "$USB/HybridOS/run_mali_once" ] && [ -f "$USB/HybridOS/compare_mali.sh" ]; then
+  $b rm -f "$USB/HybridOS/run_mali_once"
+  say "start compare_mali.sh"
+  $b sh "$USB/HybridOS/compare_mali.sh" >/tmp/mali_cmp.log 2>&1 || true
+  say "compare_mali.sh done"
+  save_log
+fi
 if [ -f "$USB/HybridOS/run_test_once" ] && [ -f "$USB/HybridOS/compare_amiberry.sh" ]; then
   $b rm -f "$USB/HybridOS/run_test_once"
   say "start compare_amiberry.sh"
