@@ -103,11 +103,21 @@ static inline uint32_t rgb(uint8_t r, uint8_t g, uint8_t b) {
 }
 
 typedef struct {
-    uint32_t *px;
+    uint32_t *px;     /* backbuffer w RAM (zero migania!) */
+    uint32_t *hw;     /* realny /dev/fb0 */
     int w;
     int h;
     int stride_px;
 } FB;
+
+static void fb_present(const FB *fb) {
+    if (!fb->hw || !fb->px) return;
+    for (int y = 0; y < fb->h; ++y) {
+        memcpy(fb->hw + y * fb->stride_px,
+               fb->px + y * fb->stride_px,
+               (size_t)fb->w * 4u);
+    }
+}
 
 static void fb_rect(const FB *fb, int x, int y, int w, int h, uint32_t c) {
     if (x < 0) { w += x; x = 0; }
@@ -281,6 +291,7 @@ static void draw_menu(const FB *fb, int selected) {
                 active ? rgb(30, 30, 30) : rgb(200, 225, 255));
     }
     draw_footer(fb, "GORA/DOL: WYBOR  ENTER/A: URUCHOM  P/F12/PRTSCR/R1: ZRZUT  ESC/B: WYJSCIE");
+    fb_present(fb);
 }
 
 typedef struct {
@@ -374,6 +385,7 @@ static void save_screenshot_bmp(const FB *fb) {
     log_result("SCREENSHOT zapisany do HybridOS/screenshot_*.bmp");
     fb_rect(fb, 0, fb->h - 42, fb->w, 42, rgb(0, 120, 40));
     fb_text(fb, 24, fb->h - 28, 2, "SCREENSHOT ZAPISANY NA USB (HYBRIDOS/SCREENSHOT_*.BMP)", rgb(255, 255, 255));
+    fb_present(fb);
 }
 
 static void draw_cpu_bench(const FB *fb) {
@@ -386,6 +398,7 @@ static void draw_cpu_bench(const FB *fb) {
     fb_bevel(fb, 80, 160, fb->w - 160, 360, rgb(0, 51, 102));
     snprintf(buf, sizeof(buf), "LICZENIE: 1 RDZEN + %ld RDZENI...", cores);
     fb_text(fb, 120, 220, 3, buf, rgb(255, 220, 80));
+    fb_present(fb);
 
     const uint32_t ITERS = 20000000u;
     long t0 = read_temp_c(0);
@@ -439,6 +452,7 @@ static void draw_cpu_bench(const FB *fb) {
     log_result(buf);
 
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+    fb_present(fb);
 }
 
 static void draw_ram_bench(const FB *fb) {
@@ -447,6 +461,7 @@ static void draw_ram_bench(const FB *fb) {
     draw_header(fb, "TEST PAMIECI RAM (32 MB)...");
     fb_bevel(fb, 80, 160, fb->w - 160, 360, rgb(0, 51, 102));
     fb_text(fb, 120, 200, 3, "TESTUJE ZAPIS I ODCZYT 32 MB...", rgb(255, 220, 80));
+    fb_present(fb);
 
     uint32_t *mem = malloc(SIZE);
     if (!mem) {
@@ -487,6 +502,7 @@ static void draw_ram_bench(const FB *fb) {
              mb_w, dt_w, mb_r, dt_r);
     log_result(buf);
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+    fb_present(fb);
 }
 
 static void draw_color_test(const FB *fb) {
@@ -512,6 +528,7 @@ static void draw_color_test(const FB *fb) {
     fb_bevel(fb, 80, 140, fb->w - 160, 74, rgb(0, 0, 0));
     fb_text(fb, 110, 166, 3, res, rgb(255, 255, 255));
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+    fb_present(fb);
 }
 
 static void draw_diag(const FB *fb, int nfds) {
@@ -557,6 +574,7 @@ static void draw_diag(const FB *fb, int nfds) {
     fb_text(fb, 84, 514, 2, "TRYB TIMEMACHINE: ZERO ZAPISU NA EMMC - ODSWIEZANIE CO 1 S", rgb(120, 255, 140));
 
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+    fb_present(fb);
 }
 
 static const char *find_usb_slot(void) {
@@ -648,6 +666,7 @@ static void draw_usb_view(const FB *fb) {
     }
 
     draw_footer(fb, "ENTER/A/ESC/B: POWROT DO MENU");
+    fb_present(fb);
 }
 
 static int open_inputs(int fds[MAX_INPUT_FDS]) {
@@ -675,30 +694,9 @@ int main(void) {
 
     struct fb_var_screeninfo vinfo;
     struct fb_fix_screeninfo finfo;
-    if (ioctl(fbfd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
-        fprintf(stderr, "BLAD: FBIOGET_VSCREENINFO: %s\n", strerror(errno));
-        close(fbfd);
-        return 1;
-    }
-
-    /* Próba przełączenia w tryb Full HD 1920x1080@32bpp (z bezpiecznym fallbackiem) */
-    if (vinfo.xres < 1920 || vinfo.yres < 1080) {
-        struct fb_var_screeninfo try_fhd = vinfo;
-        try_fhd.xres = 1920;
-        try_fhd.yres = 1080;
-        try_fhd.xres_virtual = 1920;
-        try_fhd.yres_virtual = 1080;
-        try_fhd.bits_per_pixel = 32;
-        if (ioctl(fbfd, FBIOPUT_VSCREENINFO, &try_fhd) == 0) {
-            ioctl(fbfd, FBIOGET_VSCREENINFO, &vinfo);
-        } else {
-            /* Sterownik nie przyjął 1080p — zostajemy przy natywnej rozdzielczości */
-            ioctl(fbfd, FBIOGET_VSCREENINFO, &vinfo);
-        }
-    }
-
-    if (ioctl(fbfd, FBIOGET_FSCREENINFO, &finfo) < 0) {
-        fprintf(stderr, "BLAD: FBIOGET_FSCREENINFO: %s\n", strerror(errno));
+    if (ioctl(fbfd, FBIOGET_FSCREENINFO, &finfo) < 0 ||
+        ioctl(fbfd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
+        fprintf(stderr, "BLAD: ioctl fb0: %s\n", strerror(errno));
         close(fbfd);
         return 1;
     }
@@ -717,11 +715,21 @@ int main(void) {
         return 1;
     }
 
+    int stride_px = (int)(finfo.line_length / 4);
+    uint32_t *back = calloc((size_t)stride_px * (size_t)vinfo.yres, sizeof(uint32_t));
+    if (!back) {
+        fprintf(stderr, "BLAD: alokacja backbuffera\n");
+        munmap(map, screensize);
+        close(fbfd);
+        return 1;
+    }
+
     FB fb = {
-        .px = (uint32_t *)map,
+        .px = back,
+        .hw = (uint32_t *)map,
         .w = (int)vinfo.xres,
         .h = (int)vinfo.yres,
-        .stride_px = (int)(finfo.line_length / 4)
+        .stride_px = stride_px
     };
 
     read_cpu_usage_pct(); /* pierwszy pomiar bazowy */
@@ -789,6 +797,7 @@ int main(void) {
     }
 
     for (int i = 0; i < nfds; ++i) close(fds[i]);
+    free(back);
     munmap(map, screensize);
     close(fbfd);
     return 0;
