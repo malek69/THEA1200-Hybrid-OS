@@ -55,20 +55,29 @@
 #define LIST_W      752
 #define FP_COLS     6
 
-/* Paleta HybridOS v3 (styl AGS / Amiga Cyan) */
-#define COL_BG      0xFF0A0F1EU
-#define COL_PANEL   0xFF11182CU
-#define COL_PANEL2  0xFF17213AU
-#define COL_BORDER  0xFF283757U
+/* Paleta HybridOS v0.1 — nowoczesny Amiga Night / Cyan */
+#define COL_BG      0xFF070C18U
+#define COL_PANEL   0xFF0E172AU
+#define COL_PANEL2  0xFF16223CU
+#define COL_BORDER  0xFF25385CU
 #define COL_CYAN    0xFF00B4D8U
 #define COL_CYAN_HI 0xFF00E5FFU
-#define COL_TEXT    0xFFE5ECF6U
+#define COL_TEXT    0xFFE8EEF8U
 #define COL_MUTED   0xFF94A3B8U
 #define COL_DIM     0xFF64748BU
 #define COL_WHITE   0xFFFFFFFFU
 #define COL_WARN    0xFFFFD166U
-#define COL_RED     0xFF7F1D1DU
-#define COL_PICK    0xFF0284C7U
+#define COL_RED     0xFF991B1BU
+#define COL_PICK    0xFF0369A1U
+#define COL_PICK_HI 0xFF0EA5E9U
+#define COL_BTN_A   0xFF16A34AU
+#define COL_BTN_B   0xFFDC2626U
+#define COL_BTN_X   0xFF2563EBU
+#define COL_BTN_Y   0xFFD97706U
+#define COL_GREEN   0xFF4ADE80U
+#define COL_PURPLE  0xFF7C3AEDU
+#define COL_TEAL    0xFF0D9488U
+#define COL_AMBER   0xFFB45309U
 
 /* Minimalny font bitmapowy 5x7 (ASCII 32..126, czysta tabela MIT) */
 static const uint8_t FONT5X7[95][5] = {
@@ -292,6 +301,17 @@ static Tab g_tab = TAB_ALL;
 static SortMode g_sort = SORT_AZ;
 static Page g_page = PAGE_LIST;
 static int g_sel, g_menu_at, g_fp_at, g_wel_at;
+static int g_osk_at; /* kursor klawiatury ekranowej w oknie SZUKAJ */
+static char g_held_act;
+static uint32_t g_held_next;
+static const char *const OSK_KEYS[] = {
+    "1","2","3","4","5","6","7","8","9","0",
+    "Q","W","E","R","T","Y","U","I","O","P",
+    "A","S","D","F","G","H","J","K","L","-",
+    "Z","X","C","V","B","N","M","[","]"," ",
+    "USUN","CZYSC","ANULUJ","SZUKAJ"
+};
+enum { OSK_COLS = 10, OSK_ROWS = 4, OSK_ALPHA = 40, OSK_N = 44 };
 static char g_filters[MAX_FILTERS][24];
 static int g_nfilters;
 static char g_search[32];
@@ -498,11 +518,52 @@ static void fill_rect(int x, int y, int w, int h, uint32_t col) {
     }
 }
 
+/* Zaokraglony prostokat (pill / card) dla nowoczesnego UI */
+static void fill_rrect(int x, int y, int w, int h, int r, uint32_t col) {
+    if (w <= 0 || h <= 0) return;
+    if (r < 1) { fill_rect(x, y, w, h, col); return; }
+    if (r * 2 > w) r = w / 2;
+    if (r * 2 > h) r = h / 2;
+    int r2 = r * r;
+    for (int j = 0; j < h; j++) {
+        int dy = (j < r) ? (r - j) : (j >= h - r ? (j - (h - r - 1)) : 0);
+        int inset = 0;
+        if (dy > 0) {
+            int rem = r2 - dy * dy;
+            while (inset < r && (r - inset) * (r - inset) > rem) inset++;
+        }
+        fill_rect(x + inset, y + j, w - inset * 2, 1, col);
+    }
+}
+
 static void draw_border(int x, int y, int w, int h, int t, uint32_t col) {
     fill_rect(x, y, w, t, col);
     fill_rect(x, y + h - t, w, t, col);
     fill_rect(x, y, t, h, col);
     fill_rect(x + w - t, y, t, h, col);
+}
+
+static void draw_bg_gradient(void) {
+    for (int y = 0; y < SCR_H; y++) {
+        uint32_t r = (uint32_t)(7 + (y * 8) / SCR_H);
+        uint32_t g = (uint32_t)(12 + (y * 18) / SCR_H);
+        uint32_t b = (uint32_t)(24 + (y * 32) / SCR_H);
+        uint32_t c = 0xFF000000U | (r << 16) | (g << 8) | b;
+        uint32_t *row = g_fb + y * SCR_W;
+        for (int x = 0; x < SCR_W; x++) row[x] = c;
+    }
+}
+
+static int text_w(const char *s, int sc);
+static void draw_text(int x, int y, const char *s, int sc, uint32_t col, int max_w);
+/* Kolorowa pigulka przycisku pada (np. [A] Graj, [X] Szukaj) */
+static int draw_pad_hint(int x, int y, const char *btn, uint32_t bcol, const char *label) {
+    int bw = text_w(btn, 2) + 18;
+    fill_rrect(x, y, bw, 28, 12, bcol);
+    draw_text(x + 9, y + 7, btn, 2, COL_WHITE, 0);
+    int lx = x + bw + 8;
+    draw_text(lx, y + 7, label, 2, COL_MUTED, 0);
+    return lx + text_w(label, 2) + 22;
 }
 
 static void draw_char(int x, int y, char c, int sc, uint32_t col) {
@@ -532,10 +593,10 @@ static void draw_text(int x, int y, const char *s, int sc, uint32_t col, int max
 
 static void draw_badge(int x, int y, const char *txt, uint32_t bg, uint32_t fg, int sc) {
     int tw = text_w(txt, sc);
-    int w = tw + 16;
-    int h = 7 * sc + 10;
-    fill_rect(x, y, w, h, bg);
-    draw_text(x + 8, y + 5, txt, sc, fg, 0);
+    int w = tw + 18;
+    int h = 7 * sc + 12;
+    fill_rrect(x, y, w, h, h / 2, bg);
+    draw_text(x + 9, y + 6, txt, sc, fg, 0);
 }
 
 /* ---------- Baza metadata.db i indeks okładek ---------- */
@@ -1377,36 +1438,37 @@ static void load_selected_cover(const Item *it) {
 }
 
 static void draw_main(void) {
-    fill_rect(0, 0, SCR_W, SCR_H, COL_BG);
+    draw_bg_gradient();
     /* Pasek zakladek */
     fill_rect(0, 0, SCR_W, 68, COL_PANEL);
+    fill_rect(0, 68, SCR_W, 2, COL_BORDER);
     int tx = 48;
     for (int i = 0; i < TAB_N; i++) {
         int on = (i == (int)g_tab);
         int w = text_w(TAB_NAMES[i], 2);
-        draw_text(tx, 24, TAB_NAMES[i], 2, on ? COL_WHITE : COL_MUTED, 0);
-        if (on) fill_rect(tx, 48, w, 4, COL_CYAN_HI);
-        tx += w + 28;
+        if (on) fill_rrect(tx - 12, 14, w + 24, 38, 12, COL_PICK);
+        draw_text(tx, 26, TAB_NAMES[i], 2, on ? COL_WHITE : COL_MUTED, 0);
+        tx += w + 32;
     }
     char stat[64];
     snprintf(stat, sizeof stat, "%d/%d  %s", g_nview ? g_sel + 1 : 0, g_nview, SORT_NAMES[g_sort]);
-    draw_text(SCR_W - 48 - text_w(stat, 2), 24, stat, 2, COL_CYAN_HI, 0);
+    draw_text(SCR_W - 48 - text_w(stat, 2), 26, stat, 2, COL_CYAN_HI, 0);
 
     /* Pasek aktywnych filtrow */
-    int fx = 48, fy = 80;
+    int fx = 48, fy = 82;
     if (g_nfilters) {
         draw_text(fx, fy + 6, "Filtry:", 2, COL_MUTED, 0); fx += 96;
         for (int i = 0; i < g_nfilters && fx < 1080; i++) {
             char b[32]; snprintf(b, sizeof b, "%s x", g_filters[i]);
-            draw_badge(fx, fy, b, COL_PICK, COL_WHITE, 2);
-            fx += text_w(b, 2) + 24;
+            draw_badge(fx, fy, b, COL_PICK_HI, COL_WHITE, 2);
+            fx += text_w(b, 2) + 28;
         }
     } else {
-        draw_text(fx, fy + 6, "L/R:Zakladka  Lewo/Prawo:Strona  X:Szukaj  Y:Ulubione  MENU/F8:Filtry", 2, COL_DIM, 1180);
+        draw_text(fx, fy + 6, "Uzyj [X] Szukaj lub [MENU] Filtry, aby laczyc kilka filtrow naraz (AND)", 2, COL_DIM, 1180);
     }
 
-    /* Lista */
-    fill_rect(LIST_X - 8, LIST_Y - 8, LIST_W + 16, LIST_ROWS * ROW_H + 16, COL_PANEL);
+    /* Lista (zaokraglona karta) */
+    fill_rrect(LIST_X - 10, LIST_Y - 10, LIST_W + 20, LIST_ROWS * ROW_H + 20, 14, COL_PANEL);
     int first = g_sel - LIST_ROWS / 2;
     if (first > g_nview - LIST_ROWS) first = g_nview - LIST_ROWS;
     if (first < 0) first = 0;
@@ -1415,20 +1477,27 @@ static void draw_main(void) {
         const Item *it = g_view[idx];
         int y = LIST_Y + r * ROW_H;
         int on = (idx == g_sel);
-        if (on) fill_rect(LIST_X, y, LIST_W, ROW_H - 2, COL_PICK);
-        if (it->fav) draw_text(LIST_X + 8, y + 12, "*", 2, COL_WARN, 0);
-        draw_text(LIST_X + 28, y + 12, it->name, 2, on ? COL_WHITE : COL_TEXT, 430);
+        if (on) {
+            fill_rrect(LIST_X, y + 1, LIST_W, ROW_H - 4, 10, COL_PICK);
+            fill_rect(LIST_X + 2, y + 6, 4, ROW_H - 14, COL_CYAN_HI);
+        }
+        if (it->fav) draw_text(LIST_X + 12, y + 13, "*", 2, COL_WARN, 0);
+        draw_text(LIST_X + 30, y + 13, it->name, 2, on ? COL_WHITE : COL_TEXT, 430);
         char mc[40] = "";
         if (it->year && it->arch) snprintf(mc, sizeof mc, "%d %s", it->year, it->arch);
         else if (it->year) snprintf(mc, sizeof mc, "%d", it->year);
         else if (it->arch) snprintf(mc, sizeof mc, "%s", it->arch);
-        draw_text(LIST_X + 474, y + 12, mc, 2, on ? COL_WHITE : COL_CYAN_HI, 150);
+        draw_text(LIST_X + 474, y + 13, mc, 2, on ? COL_WHITE : COL_CYAN_HI, 150);
         const char *pk = it->source ? it->source : "";
         const char *short_pk = !strcasecmp(pk, "AMiNIMiga") ? "AMM" :
                                !strcasecmp(pk, "AmigaVision") ? "AV" :
                                !strcasecmp(pk, "AGS") ? "AGS" :
                                it->type == T_HDF ? "HDF" : it->type == T_ADF ? "ADF" : "WHD";
-        draw_badge(LIST_X + LIST_W - 72, y + 7, short_pk, on ? COL_WHITE : COL_PANEL2, on ? COL_PICK : COL_CYAN_HI, 2);
+        uint32_t pcol = !strcasecmp(pk, "AGS") ? COL_CYAN :
+                        !strcasecmp(pk, "AmigaVision") ? COL_PURPLE :
+                        !strcasecmp(pk, "AMiNIMiga") ? COL_TEAL :
+                        it->type == T_HDF ? COL_AMBER : COL_PANEL2;
+        draw_badge(LIST_X + LIST_W - 76, y + 6, short_pk, on ? COL_WHITE : pcol, on ? pcol : COL_WHITE, 2);
     }
     if (!g_nview) {
         draw_text(LIST_X + 120, LIST_Y + 170, "Brak wynikow / pusta lista paczek", 2, COL_WARN, 0);
@@ -1436,13 +1505,13 @@ static void draw_main(void) {
         draw_text(LIST_X + 90,  LIST_Y + 242, "-> Wyciagnij dane z paczek (offline)", 2, COL_WHITE, 0);
     }
 
-    /* Prawy panel szczegolow */
+    /* Prawy panel szczegolow (zaokraglona karta) */
     int rx = 824, rw = 408;
-    fill_rect(rx, LIST_Y - 8, rw, LIST_ROWS * ROW_H + 16, COL_PANEL);
+    fill_rrect(rx, LIST_Y - 10, rw, LIST_ROWS * ROW_H + 20, 14, COL_PANEL);
     if (g_nview > 0) {
         const Item *cur = g_view[g_sel];
         load_selected_cover(cur);
-        fill_rect(rx + 12, LIST_Y + 4, 384, 240, COL_PANEL2);
+        fill_rrect(rx + 12, LIST_Y + 4, 384, 240, 10, COL_PANEL2);
         if (g_pic_px && g_pic_w == 384 && g_pic_h == 240) {
             for (int j = 0; j < 240; j++) memcpy(g_fb + (LIST_Y + 4 + j) * SCR_W + rx + 12, g_pic_px + j * 384, 384 * 4);
         } else {
@@ -1460,11 +1529,16 @@ static void draw_main(void) {
     }
 
     if (g_msg_until > SDL_GetTicks()) {
-        fill_rect(260, 646, 760, 44, COL_PANEL2);
-        draw_border(260, 646, 760, 44, 2, COL_WARN);
-        draw_text(286, 661, g_msg, 2, COL_WARN, 710);
+        fill_rrect(240, 646, 800, 44, 12, COL_PANEL2);
+        draw_text(270, 661, g_msg, 2, COL_WARN, 740);
     } else {
-        draw_text(48, 658, "A:Start  Y:Ulub.  X:Szukaj  L/R:Zakladka  START/MENU:Filtry + Skanuj paczki", 2, COL_DIM, 0);
+        int hx = 48, hy = 654;
+        hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Graj");
+        hx = draw_pad_hint(hx, hy, "Y", COL_BTN_Y, "Ulubione");
+        hx = draw_pad_hint(hx, hy, "X", COL_BTN_X, "Szukaj");
+        hx = draw_pad_hint(hx, hy, "L/R", COL_PANEL2, "Zakladka");
+        hx = draw_pad_hint(hx, hy, "MENU", COL_PICK, "Filtry / Skan");
+        (void)hx;
     }
 }
 
@@ -1942,14 +2016,46 @@ static void draw_welcome_overlay(void) {
 }
 
 static void draw_search_overlay(void) {
-    int x = 240, y = 240, w = 800, h = 220;
-    fill_rect(x, y, w, h, COL_PANEL);
-    draw_border(x, y, w, h, 3, COL_CYAN);
-    draw_text(x + 32, y + 28, "SZUKAJ / DODAJ FILTR (np. demo 2024)", 2, COL_CYAN_HI, 0);
-    fill_rect(x + 32, y + 84, w - 64, 52, COL_PANEL2);
+    int x = 160, y = 86, w = 960, h = 548;
+    fill_rrect(x, y, w, h, 18, COL_PANEL);
+    draw_text(x + 36, y + 26, "SZUKAJ / DODAJ FILTR (klawiatura na pada)", 2, COL_CYAN_HI, 0);
+
+    /* Pole wpisywanego tekstu */
+    fill_rrect(x + 36, y + 66, w - 72, 56, 12, COL_PANEL2);
     char shown[40]; snprintf(shown, sizeof shown, "%s_", g_search);
-    draw_text(x + 48, y + 100, shown, 3, COL_WHITE, 0);
-    draw_text(x + 32, y + 164, "Enter: Dodaj jako chipy   Backspace: Usun   Esc: Anuluj", 2, COL_MUTED, 0);
+    draw_text(x + 56, y + 84, shown, 3, COL_WHITE, w - 110);
+
+    /* Klawiatura ekranowa QWERTY + cyfry */
+    int kw = 80, kh = 58, gx = x + 36, gy = y + 144, gap = 9;
+    for (int i = 0; i < OSK_ALPHA; i++) {
+        int col = i % OSK_COLS, row = i / OSK_COLS;
+        int kx = gx + col * (kw + gap), ky = gy + row * (kh + gap);
+        int on = (i == g_osk_at);
+        if (on) fill_rrect(kx - 3, ky - 3, kw + 6, kh + 6, 12, COL_WHITE);
+        fill_rrect(kx, ky, kw, kh, 10, on ? COL_PICK_HI : COL_PANEL2);
+        const char *lbl = OSK_KEYS[i][0] == ' ' ? "SPC" : OSK_KEYS[i];
+        draw_text(kx + (kw - text_w(lbl, 2)) / 2, ky + 22, lbl, 2, COL_WHITE, 0);
+    }
+    /* Dolny rzad przyciskow akcji: USUN | CZYSC | ANULUJ | SZUKAJ */
+    int ay = gy + OSK_ROWS * (kh + gap) + 8;
+    int bw = 212, bgap = 12;
+    uint32_t bcols[4] = { COL_BTN_Y, COL_RED, COL_PANEL2, COL_BTN_A };
+    for (int j = 0; j < 4; j++) {
+        int idx = OSK_ALPHA + j;
+        int bx = gx + j * (bw + bgap);
+        int on = (idx == g_osk_at);
+        if (on) fill_rrect(bx - 3, ay - 3, bw + 6, kh + 6, 12, COL_WHITE);
+        fill_rrect(bx, ay, bw, kh, 10, on ? COL_PICK_HI : bcols[j]);
+        const char *lbl = OSK_KEYS[idx];
+        draw_text(bx + (bw - text_w(lbl, 2)) / 2, ay + 22, lbl, 2, COL_WHITE, 0);
+    }
+
+    int hx = x + 36, hy = y + h - 46;
+    hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Wpisz / Kliknij");
+    hx = draw_pad_hint(hx, hy, "Y", COL_BTN_Y, "Usun znak");
+    hx = draw_pad_hint(hx, hy, "B", COL_BTN_B, "Anuluj");
+    hx = draw_pad_hint(hx, hy, "MENU", COL_PICK, "Zatwierdz");
+    (void)hx;
 }
 
 static void handle_action(char act) {
@@ -1991,6 +2097,43 @@ static void handle_action(char act) {
             else if (g_wel_at == 1) { rescan_usb(); mark_setup_done(); g_page = PAGE_LIST; }
             else { mark_setup_done(); g_page = PAGE_LIST; }
         }
+    } else if (g_page == PAGE_SEARCH) {
+        if (act == 'B') g_page = PAGE_LIST;
+        else if (act == 'M') { add_search_tokens(g_search); rebuild_view(); g_page = PAGE_LIST; }
+        else if (act == 'Y') { if (g_search_len > 0) g_search[--g_search_len] = 0; }
+        else if (act == 'L') {
+            if (g_osk_at < OSK_ALPHA) {
+                int r = g_osk_at / OSK_COLS, c = g_osk_at % OSK_COLS;
+                g_osk_at = r * OSK_COLS + (c + OSK_COLS - 1) % OSK_COLS;
+            } else {
+                g_osk_at = OSK_ALPHA + ((g_osk_at - OSK_ALPHA) + 3) % 4;
+            }
+        } else if (act == 'R') {
+            if (g_osk_at < OSK_ALPHA) {
+                int r = g_osk_at / OSK_COLS, c = g_osk_at % OSK_COLS;
+                g_osk_at = r * OSK_COLS + (c + 1) % OSK_COLS;
+            } else {
+                g_osk_at = OSK_ALPHA + ((g_osk_at - OSK_ALPHA) + 1) % 4;
+            }
+        } else if (act == 'U') {
+            if (g_osk_at >= OSK_ALPHA) g_osk_at = (OSK_ROWS - 1) * OSK_COLS + (g_osk_at - OSK_ALPHA) * 2 + 1;
+            else if (g_osk_at >= OSK_COLS) g_osk_at -= OSK_COLS;
+            else g_osk_at = OSK_ALPHA + 3;
+        } else if (act == 'D') {
+            if (g_osk_at >= OSK_ALPHA) g_osk_at = (g_osk_at - OSK_ALPHA) * 2;
+            else if (g_osk_at + OSK_COLS < OSK_ALPHA) g_osk_at += OSK_COLS;
+            else g_osk_at = OSK_ALPHA + ((g_osk_at % OSK_COLS) * 4) / OSK_COLS;
+        } else if (act == 'A') {
+            if (g_osk_at < OSK_ALPHA) {
+                if (g_search_len + 1 < (int)sizeof g_search) {
+                    g_search[g_search_len++] = OSK_KEYS[g_osk_at][0];
+                    g_search[g_search_len] = 0;
+                }
+            } else if (g_osk_at == OSK_ALPHA + 0) { if (g_search_len > 0) g_search[--g_search_len] = 0; }
+            else if (g_osk_at == OSK_ALPHA + 1) { g_search[0] = 0; g_search_len = 0; }
+            else if (g_osk_at == OSK_ALPHA + 2) { g_page = PAGE_LIST; }
+            else if (g_osk_at == OSK_ALPHA + 3) { add_search_tokens(g_search); rebuild_view(); g_page = PAGE_LIST; }
+        }
     } else if (g_page == PAGE_FILTERS) {
         if (act == 'B' || act == 'M') g_page = PAGE_LIST;
         else if (act == 'L') g_fp_at = (g_fp_at + FP_N - 1) % FP_N;
@@ -2027,7 +2170,7 @@ int main(int argc, char **argv) {
     int dirty = 1;
     while (!g_quit) {
         SDL_Event e;
-        int got = SDL_WaitEventTimeout(&e, g_msg_until > SDL_GetTicks() ? 50 : 120);
+        int got = SDL_WaitEventTimeout(&e, g_held_act ? 35 : (g_msg_until > SDL_GetTicks() ? 50 : 120));
         while (got) {
             char act = 0;
             if (e.type == SDL_QUIT) g_quit = 1;
@@ -2062,12 +2205,19 @@ int main(int argc, char **argv) {
                     else if (k == SDLK_F9) { if (g_nfilters) g_nfilters--; rebuild_view(); dirty = 1; }
                     else if (k == SDLK_m) act = 'M';
                 }
+            } else if (e.type == SDL_CONTROLLERBUTTONUP) {
+                if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_UP ||
+                    e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_DOWN ||
+                    e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT ||
+                    e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
+                    g_held_act = 0;
+                }
             } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
                 switch (e.cbutton.button) {
-                    case SDL_CONTROLLER_BUTTON_DPAD_UP: act = 'U'; break;
-                    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: act = 'D'; break;
-                    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: act = 'L'; break;
-                    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: act = 'R'; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_UP: act = 'U'; g_held_act = 'U'; g_held_next = SDL_GetTicks() + 340; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: act = 'D'; g_held_act = 'D'; g_held_next = SDL_GetTicks() + 340; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: act = 'L'; g_held_act = 'L'; g_held_next = SDL_GetTicks() + 340; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: act = 'R'; g_held_act = 'R'; g_held_next = SDL_GetTicks() + 340; break;
                     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: act = '['; break;
                     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: act = ']'; break;
                     case SDL_CONTROLLER_BUTTON_A: act = 'A'; break;
@@ -2118,6 +2268,11 @@ int main(int argc, char **argv) {
             }
             if (act) { handle_action(act); dirty = 1; }
             got = SDL_PollEvent(&e);
+        }
+        if (g_held_act && SDL_GetTicks() >= g_held_next) {
+            handle_action(g_held_act);
+            g_held_next = SDL_GetTicks() + 65;
+            dirty = 1;
         }
         if (dirty || g_msg_until > SDL_GetTicks()) {
             if (g_page == PAGE_WELCOME) draw_welcome_overlay();
