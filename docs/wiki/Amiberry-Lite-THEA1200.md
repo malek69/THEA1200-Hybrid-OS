@@ -30,6 +30,26 @@ Systemowe ROM-y na `THEA1200` używają **kropki `.`**, a nie podkreślenia `_`:
 | Gry `CD32` | `THEA1200/Kickstarts/kick40060.CD32` + `kickstart_ext_rom_file=THEA1200/Kickstarts/kick40060.CD32_EXT` |
 | Uwaga: `AmigaVision.rom` | Część dem (np. `LoveAGA`) daje czarny ekran — ujednolicone na `kick40068.A1200`. |
 
+## Macierz zgodności: co działa vs co nie działa
+| Parametr / funkcja | Status na żywym `THEA1200` | Uwagi |
+|---|---|---|
+| `--model A1200R310` | **DZIAŁA (`rc=0`)** | Jedyny pewny model startowy. |
+| `--model A4000` | **NIE DZIAŁA (`rc=1`)** | Wywala nawet `AstralFrontier` i `Aura3D`. |
+| `cpu_model=68020` / `68040` | **DZIAŁA (`rc=0`)** | `68040 + JIT` to najszybszy pewny profil (`Aura3D` śmiga, `AstralFrontier` `16–24 FPS`). |
+| `cpu_model=68060` | **NIE DZIAŁA (`rc=1`)** | Potwierdzone na `TBL_Starstruck_AGA` i `Nah_Supersonic_AGA`. |
+| `cachesize=16384` + `amiberry.force_jit=true` | **DZIAŁA (`rc=0`)** | Daje pełne przyspieszenie 3D (`Aura3D`, `AstralFrontier`). |
+| `cpu_24bit_addressing=false` | **NIE DZIAŁA (`rc=1`)** | Wywala każdą grę i demo w `--config-overlay`. |
+| `chipmem_size=4` (`2 MB`) | **DZIAŁA (`rc=0`)** | Poprawny standard AGA (krok = `512 KB`). |
+| `chipmem_size=16` (`8 MB`) | **NIE DZIAŁA (`rc=1`)** | Kończy emulator błędem. |
+| `fastmem_size=8` + `z3mem_size=32` | **DZIAŁA (`rc=0`)** | Potwierdzone w oryginalnych `.cfg` (`Aura3D`, `AstralFrontier`). |
+| `kick40068.A1200` | **DZIAŁA (`rc=0`)** | Jedyna pewna nazwa pliku systemowego (z kropką `.`). |
+| `kick40068_A1200.rom` / `kick40068_A4000.rom` | **NIE ISTNIEJE** | `access()` zwraca `-1`. |
+| `kick40060.CD32` + `kick40060.CD32_EXT` | **DZIAŁA (`rc=0`)** | Potwierdzone na `IK+ CD32`. |
+| `AmigaVision.rom` | **CZĘŚCIOWO** | Część dem (np. `LoveAGA`) daje czarny ekran — lepiej `kick40068.A1200`. |
+| `sound_max_buff=16384` | **ZALECANE** | Mniej krzaczenia audio niż `8192`. |
+| `hardfile2=...` z `RDSK` → `0,0,0,512` | **DZIAŁA (`rc=0`)** | Zwykła partycja `DOS\1` → `32,1,2,512`. |
+| `joyport1_amiberry_custom_none_guide=...` | **NIE STOSOWAĆ** | Blokuje wyjście z emulatora przyciskiem `guide` (`BansheeAGA`). |
+
 ## Co **NIE** działa na `Redquark Amiberry-Lite` (sprawdzone `rc=1`)
 - **`--model A4000`** w `argv[]` → zawsze **`amiberry rc=1`**. Używaj wyłącznie **`--model A1200R310`**.
 - **`cpu_model=68060`** → **`rc=1`** (potwierdzone na `TBL_Starstruck_AGA`). Najwyższy działający profil to **`cpu_model=68040` + `JIT`**.
