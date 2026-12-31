@@ -70,6 +70,7 @@ typedef struct {
 static LaunchEntry g_entries[MAX_ITEMS];
 static int g_entry_count = 0;
 static int g_entry_sel = 0;
+static bool g_osd_on = false;
 
 static const unsigned char *glyph5x7(char c) {
     static const unsigned char space[7] = {0,0,0,0,0,0,0};
@@ -297,6 +298,43 @@ static void draw_header(const FB *fb, const char *title) {
 static void draw_footer(const FB *fb, const char *hint) {
     fb_rect(fb, 0, fb->h - 42, fb->w, 42, rgb(0, 0, 0));
     fb_text(fb, 24, fb->h - 28, 2, hint, rgb(255, 255, 255));
+}
+
+static void fb_present(const FB *fb);
+
+static void draw_osd_overlay(const FB *fb) {
+    if (!g_osd_on) return;
+    int ox = fb->w - 360;
+    int oy = 46;
+    int ow = 342;
+    int oh = 132;
+    int cpu = read_cpu_usage_pct();
+    char fbuf[32];
+    read_first_line("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", fbuf, sizeof(fbuf), "0");
+    int freq_khz = atoi(fbuf);
+    long t_cpu = read_temp_c(0);
+    long t_gpu = read_temp_c(1);
+    long m_tot = 0, m_used = 0, m_free = 0, m_cache = 0;
+    read_mem(&m_tot, &m_used, &m_free, &m_cache);
+    int m_pct = (m_tot > 0) ? (int)(m_used * 100 / m_tot) : 0;
+
+    fb_rect(fb, ox, oy, ow, oh, rgb(12, 18, 32));
+    fb_rect(fb, ox, oy, ow, 2, rgb(255, 136, 0));
+    fb_rect(fb, ox, oy + oh - 2, ow, 2, rgb(255, 136, 0));
+    fb_rect(fb, ox, oy, 2, oh, rgb(255, 136, 0));
+    fb_rect(fb, ox + ow - 2, oy, 2, oh, rgb(255, 136, 0));
+
+    char b[96];
+    fb_text(fb, ox + 12, oy + 10, 2, "THEA1200 OSD [O/TAB/SEL]", rgb(255, 200, 80));
+    snprintf(b, sizeof(b), "CPU: %3d%%  %d MHZ", cpu, freq_khz / 1000);
+    fb_text(fb, ox + 12, oy + 36, 2, b, rgb(255, 255, 255));
+    uint32_t tcol = (t_cpu >= 75) ? rgb(255, 80, 80) : (t_cpu >= 65) ? rgb(255, 220, 80) : rgb(100, 255, 140);
+    snprintf(b, sizeof(b), "TMP: CPU %ldC  GPU %ldC", t_cpu, t_gpu);
+    fb_text(fb, ox + 12, oy + 58, 2, b, tcol);
+    snprintf(b, sizeof(b), "RAM: %ld/%ld MB (%d%%)", m_used, m_tot, m_pct);
+    fb_text(fb, ox + 12, oy + 80, 2, b, rgb(160, 220, 255));
+    fb_text(fb, ox + 12, oy + 102, 2, "GPU: MALI-T720  1280X720", rgb(200, 200, 200));
+    fb_present(fb);
 }
 
 static void draw_menu(const FB *fb, int selected) {
@@ -941,6 +979,13 @@ int main(void) {
                     save_screenshot_bmp(&fb);
                     continue;
                 }
+                /* Przelacznik OSD z parametrami THEA1200 */
+                if (ev.code == KEY_O || ev.code == KEY_TAB || ev.code == BTN_SELECT) {
+                    g_osd_on = !g_osd_on;
+                    if (g_osd_on) draw_osd_overlay(&fb);
+                    else dirty = true;
+                    continue;
+                }
                 if (mode == VIEW_MENU) {
                     if (ev.code == KEY_UP || ev.code == BTN_DPAD_UP || ev.code == KEY_W) {
                         selected = (selected + MENU_COUNT - 1) % MENU_COUNT;
@@ -1012,6 +1057,8 @@ int main(void) {
         if (dirty) {
             if (mode == VIEW_MENU) draw_menu(&fb, selected);
             else if (mode == VIEW_DIAG) draw_diag(&fb, nfds);
+            else if (mode == VIEW_LAUNCHER) draw_launcher_view(&fb);
+            if (g_osd_on) draw_osd_overlay(&fb);
         }
         usleep(25000);
     }
