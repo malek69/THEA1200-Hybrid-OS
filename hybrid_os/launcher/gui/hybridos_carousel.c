@@ -759,6 +759,9 @@ static void load_pack_indices(const char *usb) {
             it->type = T_WHD;
             it->cat = (cat && (*cat == 'D' || *cat == 'd')) ? C_DEMO :
                       (cat && (*cat == 'P' || *cat == 'p')) ? C_APP : C_GAME;
+            if (it->cat == C_GAME &&
+                (strcasestr(slave, "WHD/D/") || strcasestr(slave, "WHD/N/") || strcasestr(slave, "Demo/")))
+                it->cat = C_DEMO;
             add_item(it);
             added++;
         }
