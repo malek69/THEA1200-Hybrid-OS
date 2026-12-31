@@ -1411,6 +1411,18 @@ static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const
     fputs(amiga_script, sf);
     fclose(sf);
 
+    /* Skopiuj AmiQuit z THEA1200/whdboot/AmiQuit (76 B) do eboot/, zeby emulator sam sie zamknal! */
+    char aq_src[512], aq_dst[580];
+    snprintf(aq_src, sizeof aq_src, "%s/THEA1200/whdboot/AmiQuit", g_usb);
+    snprintf(aq_dst, sizeof aq_dst, "%s/AmiQuit", eboot);
+    long aq_len = 0;
+    char *aq_buf = read_file_alloc(aq_src, 4096, &aq_len);
+    if (aq_buf && aq_len > 0) {
+        FILE *af = fopen(aq_dst, "wb");
+        if (af) { fwrite(aq_buf, 1, (size_t)aq_len, af); fclose(af); }
+    }
+    free(aq_buf);
+
     FILE *cf = fopen(ecfg, "w");
     if (!cf) { free(pack_txt); return; }
     for (char *ln = strtok(pack_txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
@@ -1540,6 +1552,8 @@ static void extract_all_packs_offline(void) {
         const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         off += (size_t)snprintf(ags_script + off, sizeof ags_script - off,
             "FailAt 21\n"
+            "Assign C: DH0:C\n"
+            "Path DH0:C ADD\n"
             "Echo \"[HybridOS] Szybki skan AGS (0..Z, bez ALL)...\"\n"
             "Echo \"# AGS.idx\" >OUT:index/AGS.idx\n");
         for (int i = 0; letters[i] && off < sizeof ags_script - 320; i++) {
@@ -1560,13 +1574,15 @@ static void extract_all_packs_offline(void) {
             "Echo \"[HybridOS] Szukam okladek dem AGS (-1.iff)...\"\n"
             "DH0:C/List \"DH2:AGS2/-  Demos - 0-Z.ags\" ALL FILES PAT=\"#?-1.iff\" LFORMAT=\"Copy *\"%%p%%n*\" COV: QUIET\" >RAM:cp_dem.sh\n"
             "Echo \"[HybridOS] Kopiuje okladki dem AGS do RAM...\"\n"
-            "Execute RAM:cp_dem.sh\n"
+            "DH0:C/Execute RAM:cp_dem.sh\n"
             "Echo \"[HybridOS] Szukam okladek gier AGS (-1.iff)...\"\n"
             "DH0:C/List \"DH2:AGS2/+  Games - 0-Z.ags\" ALL FILES PAT=\"#?-1.iff\" LFORMAT=\"Copy *\"%%p%%n*\" COV: QUIET\" >RAM:cp_gam.sh\n"
             "Echo \"[HybridOS] Kopiuje okladki gier AGS do RAM...\"\n"
-            "Execute RAM:cp_gam.sh\n"
+            "DH0:C/Execute RAM:cp_gam.sh\n"
             "Echo \"[HybridOS] [##########] 100%% AGS GOTOWE!\"\n"
-            "UAEQUIT\n");
+            "If EXISTS HBOOT0:AmiQuit\n"
+            "  HBOOT0:AmiQuit\n"
+            "EndIf\n");
     }
 
     snprintf(p, sizeof p, "%s/AGS/Amiga Game Selector.cfg", g_usb);
@@ -1582,12 +1598,16 @@ static void extract_all_packs_offline(void) {
         pcfgs[total] = "AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg";
         pscripts[total] =
             "FailAt 21\n"
+            "Assign C: DH0:C\n"
+            "Path DH0:C ADD\n"
             "Echo \"[HybridOS] [####------] 40% Szybki skan gier AMiNIMiga...\"\n"
             "DH0:C/List \"DH4:AGames\" DIRS LFORMAT=\"%n\tDH4:AGames/%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%n\" >OUT:index/AMiNIMiga.idx\n"
             "Echo \"[HybridOS] [########--] 85% Szybki skan dem AMiNIMiga...\"\n"
             "DH0:C/List \"DH5:WHD1:Demo\" DIRS LFORMAT=\"%n\tDH5:WHD1:Demo/%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%n\" >>OUT:index/AMiNIMiga.idx\n"
             "Echo \"[HybridOS] [##########] 100% AMiNIMiga GOTOWE!\"\n"
-            "UAEQUIT\n";
+            "If EXISTS HBOOT0:AmiQuit\n"
+            "  HBOOT0:AmiQuit\n"
+            "EndIf\n";
         total++;
     }
     snprintf(p, sizeof p, "%s/AmigaVision/AmigaVision.cfg", g_usb);
@@ -1596,12 +1616,16 @@ static void extract_all_packs_offline(void) {
         pcfgs[total] = "AmigaVision/AmigaVision.cfg";
         pscripts[total] =
             "FailAt 21\n"
+            "Assign C: DH0:C\n"
+            "Path DH0:C ADD\n"
             "Echo \"[HybridOS] [####------] 40% Szybki skan gier AmigaVision...\"\n"
             "DH0:C/List \"DH1:WHD/G\" DIRS LFORMAT=\"%n\tDH1:WHD/G/%n\tAmigaVision/AmigaVision.cfg\tG\t%n\" >OUT:index/AmigaVision.idx\n"
             "Echo \"[HybridOS] [########--] 85% Szybki skan dem AmigaVision...\"\n"
             "DH0:C/List \"DH1:WHD/D\" DIRS LFORMAT=\"%n\tDH1:WHD/D/%n\tAmigaVision/AmigaVision.cfg\tD\t%n\" >>OUT:index/AmigaVision.idx\n"
             "Echo \"[HybridOS] [##########] 100% AmigaVision GOTOWE!\"\n"
-            "UAEQUIT\n";
+            "If EXISTS HBOOT0:AmiQuit\n"
+            "  HBOOT0:AmiQuit\n"
+            "EndIf\n";
         total++;
     }
 
