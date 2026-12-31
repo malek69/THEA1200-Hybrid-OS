@@ -1388,44 +1388,143 @@ static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const
     video_init();
 }
 
+static void count_idx_stats(const char *idx_path, int *out_g, int *out_d) {
+    *out_g = 0; *out_d = 0;
+    FILE *f = fopen(idx_path, "r");
+    if (!f) return;
+    char ln[512];
+    while (fgets(ln, sizeof ln, f)) {
+        char *t1 = strchr(ln, '\t'); if (!t1) continue;
+        char *t2 = strchr(t1 + 1, '\t'); if (!t2) continue;
+        char *t3 = strchr(t2 + 1, '\t'); if (!t3) continue;
+        char c = t3[1];
+        if (c == 'D' || c == 'd') (*out_d)++;
+        else (*out_g)++;
+    }
+    fclose(f);
+}
+
+static int count_files_in_dir(const char *dir) {
+    DIR *d = opendir(dir);
+    if (!d) return 0;
+    int n = 0;
+    struct dirent *e;
+    while ((e = readdir(d))) if (e->d_name[0] != '.') n++;
+    closedir(d);
+    return n;
+}
+
+static void draw_extract_progress(int step, int total, const char *names[], int done_g[], int done_d[], int state[], int cov_n) {
+    fill_rect(0, 0, SCR_W, SCR_H, COL_BG);
+    fill_rect(120, 96, 1040, 528, COL_PANEL);
+    draw_border(120, 96, 1040, 528, 3, COL_CYAN);
+    int pct = total > 0 ? (step * 100) / total : 100;
+    char hdr[96];
+    snprintf(hdr, sizeof hdr, "EKSTRAKCJA PACZEK  (%d/%d)  %d%%", step, total, pct);
+    draw_text(168, 134, hdr, 3, COL_WHITE, 0);
+
+    /* Pasek postepu */
+    fill_rect(168, 194, 944, 34, COL_PANEL2);
+    draw_border(168, 194, 944, 34, 2, COL_BORDER);
+    int bar_w = (936 * pct) / 100;
+    if (bar_w > 0) fill_rect(172, 198, bar_w, 26, COL_CYAN_HI);
+
+    for (int i = 0; i < total; i++) {
+        int ry = 266 + i * 74;
+        fill_rect(168, ry, 944, 58, state[i] == 1 ? COL_PICK : COL_PANEL2);
+        const char *st_txt = state[i] == 2 ? "[OK]" : state[i] == 1 ? "[..]" : "[  ]";
+        uint32_t st_col = state[i] == 2 ? 0xFF4ADE80U : state[i] == 1 ? COL_WARN : COL_DIM;
+        draw_text(188, ry + 20, st_txt, 2, st_col, 0);
+        draw_text(256, ry + 20, names[i], 2, COL_WHITE, 260);
+        char info[120];
+        if (state[i] == 2) snprintf(info, sizeof info, "%d gier, %d dem", done_g[i], done_d[i]);
+        else if (state[i] == 1) snprintf(info, sizeof info, "Skanowanie przez Amiberry...");
+        else snprintf(info, sizeof info, "Oczekuje");
+        draw_text(520, ry + 20, info, 2, state[i] == 2 ? COL_CYAN_HI : COL_MUTED, 560);
+    }
+
+    char foot[128];
+    snprintf(foot, sizeof foot, "Okladki w HybridOS/covers/: %d plikow  |  Wszystko offline na THEA1200", cov_n);
+    draw_text(168, 558, foot, 2, COL_MUTED, 940);
+    present_fb();
+}
+
 static void extract_all_packs_offline(void) {
     if (!*g_usb) return;
-    int ran = 0;
+    const char *pnames[3], *pcfgs[3], *pscripts[3];
+    int total = 0;
     char p[512];
 
     snprintf(p, sizeof p, "%s/AGS/Amiga Game Selector.cfg", g_usb);
     if (!access(p, R_OK)) {
-        run_pack_extractor("AGS", "AGS/Amiga Game Selector.cfg",
+        pnames[total] = "AGS";
+        pcfgs[total] = "AGS/Amiga Game Selector.cfg";
+        pscripts[total] =
             "FailAt 21\n"
+            "Echo \"[HybridOS] Skanowanie gier AGS...\"\n"
             "DH0:C/List \"DH3:Game\" ALL DIRS LFORMAT=\"%n\t%p%n\tAGS/Amiga Game Selector.cfg\tG\t%n\" >OUT:index/AGS.idx\n"
+            "Echo \"[HybridOS] Skanowanie dem AGS...\"\n"
             "DH0:C/List \"DH3:Demo\" ALL DIRS LFORMAT=\"%n\t%p%n\tAGS/Amiga Game Selector.cfg\tD\t%n\" >>OUT:index/AGS.idx\n"
+            "Echo \"[HybridOS] Kopiowanie okladek dem AGS (IFF)...\"\n"
             "DH0:C/Copy \"DH2:AGS2/-  Demos - 0-Z.ags/#?/#?-1.iff\" OUT:covers/ QUIET\n"
+            "Echo \"[HybridOS] Kopiowanie okladek gier AGS (IFF)...\"\n"
             "DH0:C/Copy \"DH2:AGS2/+  Games - 0-Z.ags/#?/#?-1.iff\" OUT:covers/ QUIET\n"
-            "UAEQUIT\n");
-        ran++;
+            "Echo \"[HybridOS] AGS GOTOWE!\"\n"
+            "UAEQUIT\n";
+        total++;
     }
     snprintf(p, sizeof p, "%s/AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg", g_usb);
     if (!access(p, R_OK)) {
-        run_pack_extractor("AMiNIMiga", "AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg",
+        pnames[total] = "AMiNIMiga";
+        pcfgs[total] = "AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg";
+        pscripts[total] =
             "FailAt 21\n"
+            "Echo \"[HybridOS] Skanowanie gier AMiNIMiga...\"\n"
             "DH0:C/List \"DH4:AGames\" ALL DIRS LFORMAT=\"%n\t%p%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%n\" >OUT:index/AMiNIMiga.idx\n"
+            "Echo \"[HybridOS] Skanowanie dem AMiNIMiga...\"\n"
             "DH0:C/List \"DH5:WHD1:Demo\" ALL DIRS LFORMAT=\"%n\t%p%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%n\" >>OUT:index/AMiNIMiga.idx\n"
-            "UAEQUIT\n");
-        ran++;
+            "Echo \"[HybridOS] AMiNIMiga GOTOWE!\"\n"
+            "UAEQUIT\n";
+        total++;
     }
     snprintf(p, sizeof p, "%s/AmigaVision/AmigaVision.cfg", g_usb);
     if (!access(p, R_OK)) {
-        run_pack_extractor("AmigaVision", "AmigaVision/AmigaVision.cfg",
+        pnames[total] = "AmigaVision";
+        pcfgs[total] = "AmigaVision/AmigaVision.cfg";
+        pscripts[total] =
             "FailAt 21\n"
+            "Echo \"[HybridOS] Skanowanie gier AmigaVision...\"\n"
             "DH0:C/List \"DH1:WHD/G\" ALL DIRS LFORMAT=\"%n\t%p%n\tAmigaVision/AmigaVision.cfg\tG\t%n\" >OUT:index/AmigaVision.idx\n"
+            "Echo \"[HybridOS] Skanowanie dem AmigaVision...\"\n"
             "DH0:C/List \"DH1:WHD/D\" ALL DIRS LFORMAT=\"%n\t%p%n\tAmigaVision/AmigaVision.cfg\tD\t%n\" >>OUT:index/AmigaVision.idx\n"
-            "UAEQUIT\n");
-        ran++;
+            "Echo \"[HybridOS] AmigaVision GOTOWE!\"\n"
+            "UAEQUIT\n";
+        total++;
     }
 
+    if (!total) { show_toast("Nie znaleziono paczek AGS/AMiNIMiga/AmigaVision"); return; }
+
+    int done_g[3] = {0}, done_d[3] = {0}, state[3] = {0};
+    char cov_dir[512];
+    snprintf(cov_dir, sizeof cov_dir, "%s/HybridOS/covers", g_usb);
+
+    for (int i = 0; i < total; i++) {
+        state[i] = 1;
+        draw_extract_progress(i, total, pnames, done_g, done_d, state, count_files_in_dir(cov_dir));
+        SDL_Delay(600);
+        run_pack_extractor(pnames[i], pcfgs[i], pscripts[i]);
+        char idxp[512];
+        snprintf(idxp, sizeof idxp, "%s/HybridOS/index/%s.idx", g_usb, pnames[i]);
+        count_idx_stats(idxp, &done_g[i], &done_d[i]);
+        state[i] = 2;
+        draw_extract_progress(i + 1, total, pnames, done_g, done_d, state, count_files_in_dir(cov_dir));
+        SDL_Delay(700);
+    }
+
+    draw_extract_progress(total, total, pnames, done_g, done_d, state, count_files_in_dir(cov_dir));
+    SDL_Delay(1500);
     rescan_usb();
-    if (!ran) show_toast("Nie znaleziono paczek AGS/AMiNIMiga/AmigaVision");
-    else show_toast("Wyciagnieto dane z %d paczek! Razem: %d pozycji", ran, g_nall);
+    show_toast("Wyciagnieto %d paczek! Razem: %d pozycji", total, g_nall);
 }
 
 static void draw_menu_overlay(void) {
