@@ -19,7 +19,7 @@ USB=
 
 save_log() {
   for d in "$M"/usb*; do
-    [ -d "$d/HybridOS" ] && $b cp "$H/log.txt" "$d/HybridOS/hybridos_boot.log" 2>/dev/null
+    [ -d "$d/HybridOS" ] && $b cp "$H/log.txt" "$d/HybridOS/hybridos_boot.log" 2>/dev/null; [ -f "$H/log.txt" ] && $b cp "$H/log.txt" "$d/HybridOS/carousel.log" 2>/dev/null
   done
   $b sync
 }
@@ -80,14 +80,25 @@ if [ -f "$USB/HybridOS/covers_amiga.sqxz" ]; then
   $b mount -t squashfs -o loop,ro "$USB/HybridOS/covers_amiga.sqxz" /tmp/covers_amiga 2>/dev/null && say "covers_amiga.sqxz mounted" || true
 fi
 
-# 3. Uruchom własną karuzelę HybridOS v2 (32-bit armhf, malifb / OpenGL ES / THEGamepad)
+# 3. Uruchom własną karuzelę HybridOS v3 (32-bit armhf, malifb / OpenGL ES / THEGamepad)
+#    Kod wyjścia 77 = przełącz na 64-bitowy Linux Desktop & Settings, po wyjściu wróć do karuzeli.
 if [ -f "$USB/HybridOS/carousel/launcher" ]; then
   $b cp -f "$USB/HybridOS/carousel/"* "$H/" 2>/dev/null || true
   $b chmod 755 "$H/launcher" 2>/dev/null || true
-  say "start HybridOS v2 carousel (malifb + OpenGL ES)"
-  save_log
-  "$H/launcher" --here "$H" --mnt "$M" --menu "$menu"
-  say "HybridOS v2 carousel ended: $?"
+  while :; do
+    say "start HybridOS v3 carousel (malifb + OpenGL ES)"
+    save_log
+    "$H/launcher" --here "$H" --mnt "$M" --menu "$menu"
+    RC=$?
+    say "HybridOS v3 carousel ended: $RC"
+    if [ "$RC" = "77" ] && [ -f "$USB/HybridOS/run_fb_launcher.sh" ]; then
+      say "launch 64-bit Linux Desktop & Settings (run_fb_launcher.sh)"
+      save_log
+      $b sh "$USB/HybridOS/run_fb_launcher.sh" >/tmp/hybridos_wb.log 2>&1 || true
+      continue
+    fi
+    break
+  done
 else
   say "BLAD: brak HybridOS/carousel/launcher"
 fi
