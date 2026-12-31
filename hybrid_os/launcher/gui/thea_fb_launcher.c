@@ -50,13 +50,13 @@ typedef struct {
 } MenuItem;
 
 static const MenuItem MENU_ITEMS[MENU_COUNT] = {
-    { "GRY, DEMA I SYSTEMY",      "Przegladaj .hdf/.lha/.adf/.app/.sqxz na USB", VIEW_LAUNCHER },
+    { "AMIGA: GRY I DEMA",        "Tylko pliki .hdf/.lha/.adf/.iso/.cue/.chd",   VIEW_LAUNCHER },
+    { "AMIBERRY GUI (MALI-T720)", "Pelne GUI emulatora ze sprzetowym GPU",       VIEW_MENU },
     { "TEST CPU (1 + MULTICORE)", "Benchmark 1 rdzen vs 4 rdzenie + temp",       VIEW_CPU_BENCH },
     { "TEST PAMIECI RAM",         "Zapis i odczyt 32 MB w RAM (MB/s)",           VIEW_RAM_BENCH },
     { "TEST PREDKOSCI USB",       "Zapis i odczyt 16 MB na pendrive (MB/s)",     VIEW_USB_BENCH },
     { "TEST EKRANU (COPPER)",     "Plansza 1280x720 32bpp RGB i gradient",       VIEW_COLOR_TEST },
     { "DIAGNOSTYKA NA ZYWO",      "CPU%, RAM%, temp, jadro, Mali, glibc",        VIEW_DIAG },
-    { "ZASOBY USB I THEA1200",    "Pliki USB, wolne miejsce, partycje (ro)",     VIEW_USB },
     { "WYJSCIE (TIMEMACHINE)",    "Czysty powrot bez zapisu na pamiec eMMC",     VIEW_MENU },
 };
 
@@ -335,9 +335,11 @@ static void scan_dir_for_launch(const char *dir, const char *tag) {
     struct dirent *e;
     while ((e = readdir(d)) != NULL && g_entry_count < MAX_ITEMS) {
         if (e->d_name[0] == '.') continue;
+        if (strncasecmp(e->d_name, "thea1200_system", 15) == 0 ||
+            strncasecmp(e->d_name, "THEA1200_Hybrid_OS", 18) == 0) continue;
         bool ok = has_ext_ci(e->d_name, ".hdf") || has_ext_ci(e->d_name, ".lha") ||
-                  has_ext_ci(e->d_name, ".adf") || has_ext_ci(e->d_name, ".app") ||
-                  has_ext_ci(e->d_name, ".sqxz");
+                  has_ext_ci(e->d_name, ".adf") || has_ext_ci(e->d_name, ".iso") ||
+                  has_ext_ci(e->d_name, ".cue") || has_ext_ci(e->d_name, ".chd");
         if (!ok) continue;
         char full[384];
         struct stat st;
@@ -360,17 +362,16 @@ static void scan_all_launchables(void) {
     const char *slot = find_usb_slot();
     if (!slot) return;
     char dpath[320];
-    snprintf(dpath, sizeof(dpath), "%s/Demos", slot);         scan_dir_for_launch(dpath, "DEMO");
-    snprintf(dpath, sizeof(dpath), "%s/Games", slot);         scan_dir_for_launch(dpath, "GRA");
-    snprintf(dpath, sizeof(dpath), "%s/Programs", slot);      scan_dir_for_launch(dpath, "PROG");
-    snprintf(dpath, sizeof(dpath), "%s/HybridOS", slot);      scan_dir_for_launch(dpath, "SYS");
-    snprintf(dpath, sizeof(dpath), "%s/HybridOS/apps", slot); scan_dir_for_launch(dpath, "APP");
-    snprintf(dpath, sizeof(dpath), "%s/Pandory", slot);       scan_dir_for_launch(dpath, "EMU");
+    snprintf(dpath, sizeof(dpath), "%s/Demos", slot);    scan_dir_for_launch(dpath, "DEMO");
+    snprintf(dpath, sizeof(dpath), "%s/Games", slot);    scan_dir_for_launch(dpath, "GRA");
+    snprintf(dpath, sizeof(dpath), "%s/Programs", slot); scan_dir_for_launch(dpath, "PROG");
+    snprintf(dpath, sizeof(dpath), "%s/WHDLoad", slot);  scan_dir_for_launch(dpath, "WHD");
+    snprintf(dpath, sizeof(dpath), "%s/ADF", slot);      scan_dir_for_launch(dpath, "ADF");
 }
 
 static void draw_launcher_view(const FB *fb) {
     char buf[180];
-    draw_header(fb, "GRY, DEMA I SYSTEMY (USB)");
+    draw_header(fb, "AMIGA: GRY I DEMA (USB)");
     fb_bevel(fb, 48, 68, fb->w - 96, fb->h - 130, rgb(0, 51, 102));
 
     if (g_entry_count == 0) {
@@ -952,6 +953,10 @@ int main(void) {
                     } else if (ev.code == KEY_ENTER || ev.code == KEY_SPACE ||
                                ev.code == BTN_SOUTH || ev.code == BTN_START) {
                         if (selected == MENU_COUNT - 1) {
+                            running = false;
+                        } else if (selected == 1) {
+                            printf("THEA1200_ACTION=amiberry_gui\n");
+                            fflush(stdout);
                             running = false;
                         } else {
                             mode = MENU_ITEMS[selected].target;

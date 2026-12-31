@@ -91,6 +91,27 @@ while true; do
     fi
     ACTION="$(printf '%s\n' "$OUT" | awk -F= '/^THEA1200_ACTION=/ {print $2; exit}')"
     case "$ACTION" in
+        amiberry_gui)
+            RB="/tmp/real_rootfs_gui"
+            RB_MNT=0
+            if [ -b /dev/nandb ]; then
+                mkdir -p "$RB"
+                mount -t ext4 -o ro /dev/nandb "$RB" 2>/dev/null && RB_MNT=1 || true
+            fi
+            if [ "$RB_MNT" = "1" ] && [ -f "$RB/usr/bin/amiberry" ]; then
+                cp -f "$RB/usr/bin/amiberry" /tmp/amiberry_gui && chmod 755 /tmp/amiberry_gui
+                sync 2>/dev/null || true
+                echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+                HOME=/tmp nice -n -10 \
+                    "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
+                    /tmp/amiberry_gui
+                rm -f /tmp/amiberry_gui
+                umount "$RB" 2>/dev/null || true
+            else
+                echo "BLAD: brak dostepu do /dev/nandb (Amiberry GUI Mali-T720)"
+                sleep 2
+            fi
+            ;;
         tools)
             sh "$SCRIPT_DIR/linux_tools.sh"
             ;;
