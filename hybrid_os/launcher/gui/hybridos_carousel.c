@@ -1219,7 +1219,10 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
             if (v > pack_z3) pack_z3 = v;
         }
     }
-    if (!has_cpu)  fprintf(cf, "cpu_model=68020\n");
+    int is_060 = (it->name && strcasestr(it->name, "060")) ||
+                 (it->slave && strcasestr(it->slave, "060"));
+    if (is_060) fprintf(cf, "cpu_model=68060\n");
+    else if (!has_cpu) fprintf(cf, "cpu_model=68020\n");
     if (!has_chip) fprintf(cf, "chipmem_size=4\n");
     if (!has_fast) fprintf(cf, "fastmem_size=8\n");
 
@@ -1327,11 +1330,13 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         fprintf(cf, "joyport1=joy0\njoyport1mode=djoy\n");
     }
     fprintf(cf,
-        "cpu_speed=max\ncachesize=0\n"
+        "cpu_speed=max\ncachesize=%d\namiberry.force_jit=%s\n"
         "blitter_cycle_exact=false\nimmediate_blits=%s\nfast_copper=%s\n"
         "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
         "sound_output=normal\nsound_max_buff=8192\n"
         "filesystem2=ro,HBOOT0:HBOOT:%s,10\n",
+        is_060 ? 16384 : 0,
+        is_060 ? "true" : "false",
         !strcasecmp(db_blit, "IMMEDIATE") ? "true" : "false",
         !strcasecmp(db_fc, "TRUE") ? "true" : "false",
         boot_dir);
