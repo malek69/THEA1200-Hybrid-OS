@@ -92,6 +92,8 @@ esac
 # Generuj optymalny plik .uae (profil Mali-T720)
 cat > "$UAE" <<EOF
 use_gui=no
+amiberry.joyport_allow_quit=true
+amiberry.ignore_gui=no
 cpu_model=$CPU_MODEL
 cpu_24bit_addressing=false
 cpu_speed=max
@@ -109,6 +111,21 @@ gfx_width=720
 gfx_height=568
 gfx_linemode=double
 sound_output=normal
+joyport0mode=mousenowheel
+joyportname0=MOUSE0
+joyport1mode=cd32joy
+joyportname1=JOY0
+joyport1_amiberry_custom_none_dpup=Joy2 Up
+joyport1_amiberry_custom_none_dpdown=Joy2 Down
+joyport1_amiberry_custom_none_dpleft=Joy2 Left
+joyport1_amiberry_custom_none_dpright=Joy2 Right
+joyport1_amiberry_custom_none_a=Joy2 CD32 Red
+joyport1_amiberry_custom_none_b=Joy2 CD32 Blue
+joyport1_amiberry_custom_none_x=Joy2 CD32 Green
+joyport1_amiberry_custom_none_y=Joy2 CD32 Yellow
+joyport1_amiberry_custom_none_leftshoulder=Joy2 CD32 RWD
+joyport1_amiberry_custom_none_rightshoulder=Joy2 CD32 FFW
+joyport1_amiberry_custom_none_guide=Joy2 CD32 Play
 kickstart_rom_file=$KICK
 $DRIVE_LINE
 EOF
