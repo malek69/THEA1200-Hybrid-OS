@@ -691,6 +691,100 @@ static void rebuild_view(void) {
     }
 }
 
+/* ---------- Bezposredni start pojedynczego .slave z paczki PFS3/PDS3 ---------- */
+static int prepare_pack_slave(const Item *it, char *out_cfg) {
+    char *pack_txt = read_file_alloc(it->path, 256 << 10, NULL);
+    if (!pack_txt) { show_toast("Brak pliku .cfg paczki"); return 0; }
+
+    /* Wyznacz katalog paczki (dla wzglednych sciezek np. AmigaVision.rom) */
+    char pack_dir[512];
+    snprintf(pack_dir, sizeof pack_dir, "%s", it->path);
+    char *sl = strrchr(pack_dir, '/');
+    if (sl) *sl = 0;
+
+    /* Wyciągnij kickstart_rom_file z .cfg paczki, jesli istnieje */
+    char kick_line[512] = "";
+    char *kp = strstr(pack_txt, "kickstart_rom_file=");
+    if (kp) {
+        kp += strlen("kickstart_rom_file=");
+        char *ke = strpbrk(kp, "\r\n");
+        size_t kl = ke ? (size_t)(ke - kp) : strlen(kp);
+        if (kl > 0 && kl < sizeof kick_line - 1) {
+            memcpy(kick_line, kp, kl);
+            kick_line[kl] = 0;
+        }
+    }
+
+    /* Wyznacz katalog slave na AmigaDOS (np. DH3:Demo/V/Voyage) */
+    char slave_dir[512];
+    snprintf(slave_dir, sizeof slave_dir, "%s", it->slave);
+    char *ssl = strrchr(slave_dir, '/');
+    const char *slave_name = ssl ? ssl + 1 : it->slave;
+    if (ssl) *ssl = 0;
+
+    char boot_dir[512], s_dir[540], seq[580];
+    snprintf(boot_dir, sizeof boot_dir, "%s/pboot", g_here);
+    snprintf(s_dir, sizeof s_dir, "%s/S", boot_dir);
+    snprintf(seq, sizeof seq, "%s/Startup-Sequence", s_dir);
+    mkdir(g_here, 0755);
+    mkdir(boot_dir, 0755);
+    mkdir(s_dir, 0755);
+
+    FILE *sf = fopen(seq, "w");
+    if (!sf) { free(pack_txt); return 0; }
+    fprintf(sf,
+        "FailAt 21\n"
+        "Assign C: DH0:C\n"
+        "Path DH0:C ADD\n"
+        "If EXISTS DH0:System\n"
+        "  Path DH0:System ADD\n"
+        "EndIf\n"
+        "If EXISTS DH0:Libs\n"
+        "  Assign LIBS: DH0:Libs\n"
+        "EndIf\n"
+        "If EXISTS DH0:Devs\n"
+        "  Assign DEVS: DH0:Devs\n"
+        "EndIf\n"
+        "If EXISTS DH0:L\n"
+        "  Assign L: DH0:L\n"
+        "EndIf\n"
+        "Assign ENV: RAM:\n"
+        "Assign T: RAM:\n"
+        "CD \"%s\"\n"
+        "If EXISTS \"%s\"\n"
+        "  WHDLoad \"%s\" Preload\n"
+        "Else\n"
+        "  WHDLoad \"#?.slave\" Preload\n"
+        "EndIf\n",
+        slave_dir, slave_name, slave_name);
+    fclose(sf);
+
+    /* Zapisz game.cfg: przepisz dyski paczki + podmontuj nasz boot jako HBOOT0 */
+    FILE *cf = fopen(out_cfg, "w");
+    if (!cf) { free(pack_txt); return 0; }
+    for (char *ln = strtok(pack_txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
+        if (!strncmp(ln, "hardfile2=", 10) || !strncmp(ln, "filesystem2=", 12) ||
+            !strncmp(ln, "chipset=", 8) || !strncmp(ln, "chipmem_size=", 13) ||
+            !strncmp(ln, "fastmem_size=", 13) || !strncmp(ln, "z3mem_size=", 11) ||
+            !strncmp(ln, "cpu_model=", 10) || !strncmp(ln, "ntsc=", 5)) {
+            fprintf(cf, "%s\n", ln);
+        }
+    }
+    if (*kick_line) fprintf(cf, "kickstart_rom_file=%s\n", kick_line);
+    else fprintf(cf, "kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068.A1200\n");
+    fprintf(cf,
+        "cpu_speed=max\ncachesize=0\n"
+        "immediate_blits=true\nwaiting_blits=disabled\nfast_copper=true\n"
+        "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
+        "sound_output=normal\nsound_max_buff=8192\n"
+        "filesystem2=ro,HBOOT0:HBOOT:%s,10\n",
+        boot_dir);
+    fclose(cf);
+    free(pack_txt);
+    (void)pack_dir;
+    return 1;
+}
+
 /* ---------- Uruchamianie Amiberry ---------- */
 static void launch_item(const Item *it) {
     if (!it || !it->path) return;
@@ -731,13 +825,7 @@ static void launch_item(const Item *it) {
             "amiberry.joyport_allow_quit=true\nsound_output=normal\nsound_max_buff=8192\n", it->path);
         fclose(f);
     } else if (it->slave) {
-        char *txt = read_file_alloc(it->path, 256 << 10, NULL);
-        if (!txt) { show_toast("Brak pliku .cfg paczki"); return; }
-        FILE *f = fopen(cfg, "w");
-        if (!f) { free(txt); return; }
-        fputs(txt, f);
-        fclose(f);
-        free(txt);
+        if (!prepare_pack_slave(it, cfg)) return;
     } else {
         show_toast("Format .lha wymaga paczki WHDLoad");
         return;
