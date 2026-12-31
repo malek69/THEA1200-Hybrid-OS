@@ -401,8 +401,21 @@ static int video_init(void) {
     }
 
     SDL_GameControllerAddMappingsFromFile("/usr/share/manhattan/data/gamecontrollerdb.txt");
+    SDL_GameControllerAddMappingsFromFile("/tmp/mnt/usb0/gamecontrollerdb.txt");
     for (int i = 0; i < SDL_NumJoysticks(); i++) {
-        if (SDL_IsGameController(i)) { g_pad = SDL_GameControllerOpen(i); log_msg("pad: %s", SDL_JoystickNameForIndex(i)); break; }
+        if (SDL_IsGameController(i)) {
+            g_pad = SDL_GameControllerOpen(i);
+            log_msg("pad(GC %d): %s", i, SDL_JoystickNameForIndex(i));
+            break;
+        }
+    }
+    if (!g_pad && SDL_NumJoysticks() > 0) {
+        SDL_Joystick *j = SDL_JoystickOpen(0);
+        log_msg("pad(JOY 0 fallback): %s (%d buttons, %d axes, %d hats)",
+                SDL_JoystickNameForIndex(0),
+                j ? SDL_JoystickNumButtons(j) : 0,
+                j ? SDL_JoystickNumAxes(j) : 0,
+                j ? SDL_JoystickNumHats(j) : 0);
     }
     return 1;
 }
@@ -1251,7 +1264,9 @@ static void draw_main(void) {
         draw_badge(LIST_X + LIST_W - 72, y + 7, short_pk, on ? COL_WHITE : COL_PANEL2, on ? COL_PICK : COL_CYAN_HI, 2);
     }
     if (!g_nview) {
-        draw_text(LIST_X + 180, LIST_Y + 200, "Brak wynikow dla filtrow", 2, COL_WARN, 0);
+        draw_text(LIST_X + 120, LIST_Y + 170, "Brak wynikow / pusta lista paczek", 2, COL_WARN, 0);
+        draw_text(LIST_X + 90,  LIST_Y + 210, "Nacisnij START / MENU (lub F10):", 2, COL_CYAN_HI, 0);
+        draw_text(LIST_X + 90,  LIST_Y + 242, "-> Wyciagnij dane z paczek (offline)", 2, COL_WHITE, 0);
     }
 
     /* Prawy panel szczegolow */
@@ -1283,7 +1298,7 @@ static void draw_main(void) {
         draw_border(260, 646, 760, 44, 2, COL_WARN);
         draw_text(286, 661, g_msg, 2, COL_WARN, 710);
     } else {
-        draw_text(48, 658, "THEA1200 Hybrid OS v3 (MIT)   |   A: Start   |   MENU/START: Menu", 2, COL_DIM, 0);
+        draw_text(48, 658, "A:Start  Y:Ulub.  X:Szukaj  L/R:Zakladka  START/MENU:Filtry + Skanuj paczki", 2, COL_DIM, 0);
     }
 }
 
@@ -1416,29 +1431,29 @@ static void extract_all_packs_offline(void) {
 static void draw_menu_overlay(void) {
     static const char *const items[] = {
         "Filtry (dodaj / usun)",
+        "Wyciagnij dane z paczek (offline)",
+        "Odswiez USB / przebuduj dane",
         "Sortowanie",
         "Wyszukaj tekst",
-        "Odswiez USB / przebuduj dane",
-        "Wyciagnij dane z paczek (offline)",
         "Linux Desktop & Settings (64-bit)",
         "Wyjdz z Hybrid OS"
     };
     int n = 7, x = 280, y = 122, w = 720, h = 472;
     fill_rect(x, y, w, h, COL_PANEL);
     draw_border(x, y, w, h, 3, COL_CYAN);
-    draw_text(x + 32, y + 24, "MENU HYBRIDOS v3", 3, COL_WHITE, 0);
+    draw_text(x + 32, y + 24, "MENU HYBRIDOS v0.0.1", 3, COL_WHITE, 0);
     for (int i = 0; i < n; i++) {
         int ry = y + 86 + i * 48;
         int on = (i == g_menu_at);
         if (on) fill_rect(x + 20, ry, w - 40, 40, COL_PICK);
         draw_text(x + 36, ry + 12, items[i], 2, on ? COL_WHITE : COL_TEXT, 0);
-        if (i == 1) draw_text(x + w - 160, ry + 12, SORT_NAMES[g_sort], 2, COL_CYAN_HI, 0);
+        if (i == 3) draw_text(x + w - 160, ry + 12, SORT_NAMES[g_sort], 2, COL_CYAN_HI, 0);
         if (i == 0 && g_nfilters) {
             char b[24]; snprintf(b, sizeof b, "%d aktyw.", g_nfilters);
             draw_text(x + w - 160, ry + 12, b, 2, COL_CYAN_HI, 0);
         }
-        if (i == 3) draw_text(x + w - 90, ry + 12, "F5", 2, COL_MUTED, 0);
-        if (i == 4) draw_text(x + w - 90, ry + 12, "F10", 2, COL_MUTED, 0);
+        if (i == 1) draw_text(x + w - 90, ry + 12, "F10", 2, COL_WARN, 0);
+        if (i == 2) draw_text(x + w - 90, ry + 12, "F5", 2, COL_MUTED, 0);
     }
 }
 
@@ -1495,15 +1510,15 @@ static void handle_action(char act) {
         if (act == 'U') g_menu_at = (g_menu_at + 6) % 7;
         else if (act == 'D') g_menu_at = (g_menu_at + 1) % 7;
         else if (act == 'B' || act == 'M') g_page = PAGE_LIST;
-        else if ((act == 'L' || act == 'R') && g_menu_at == 1) {
+        else if ((act == 'L' || act == 'R') && g_menu_at == 3) {
             g_sort = (SortMode)((g_sort + (act == 'L' ? SORT_N - 1 : 1)) % SORT_N);
             rebuild_view();
         } else if (act == 'A') {
             if (g_menu_at == 0) g_page = PAGE_FILTERS;
-            else if (g_menu_at == 1) { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
-            else if (g_menu_at == 2) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
-            else if (g_menu_at == 3) { rescan_usb(); g_page = PAGE_LIST; }
-            else if (g_menu_at == 4) { extract_all_packs_offline(); g_page = PAGE_LIST; }
+            else if (g_menu_at == 1) { extract_all_packs_offline(); g_page = PAGE_LIST; }
+            else if (g_menu_at == 2) { rescan_usb(); g_page = PAGE_LIST; }
+            else if (g_menu_at == 3) { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
+            else if (g_menu_at == 4) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
             else if (g_menu_at == 5) { g_exit_code = 77; g_quit = 1; }
             else if (g_menu_at == 6) { g_exit_code = 0; g_quit = 1; }
         }
@@ -1594,6 +1609,42 @@ int main(int argc, char **argv) {
                     case SDL_CONTROLLER_BUTTON_GUIDE: act = 'M'; break;
                     default: break;
                 }
+            } else if (e.type == SDL_CONTROLLERAXISMOTION) {
+                static int last_ax_x, last_ax_y;
+                if (e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
+                    int nx = e.caxis.value < -16000 ? -1 : e.caxis.value > 16000 ? 1 : 0;
+                    if (nx != last_ax_x) { last_ax_x = nx; if (nx < 0) act = 'L'; else if (nx > 0) act = 'R'; }
+                } else if (e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) {
+                    int ny = e.caxis.value < -16000 ? -1 : e.caxis.value > 16000 ? 1 : 0;
+                    if (ny != last_ax_y) { last_ax_y = ny; if (ny < 0) act = 'U'; else if (ny > 0) act = 'D'; }
+                }
+            } else if (e.type == SDL_JOYHATMOTION) {
+                static uint8_t last_hat;
+                uint8_t h = e.jhat.value;
+                if (h != last_hat) {
+                    last_hat = h;
+                    if (h & SDL_HAT_UP) act = 'U';
+                    else if (h & SDL_HAT_DOWN) act = 'D';
+                    else if (h & SDL_HAT_LEFT) act = 'L';
+                    else if (h & SDL_HAT_RIGHT) act = 'R';
+                }
+            } else if (e.type == SDL_JOYAXISMOTION && !g_pad) {
+                static int last_jx, last_jy;
+                if (e.jaxis.axis == 0) {
+                    int nx = e.jaxis.value < -16000 ? -1 : e.jaxis.value > 16000 ? 1 : 0;
+                    if (nx != last_jx) { last_jx = nx; if (nx < 0) act = 'L'; else if (nx > 0) act = 'R'; }
+                } else if (e.jaxis.axis == 1) {
+                    int ny = e.jaxis.value < -16000 ? -1 : e.jaxis.value > 16000 ? 1 : 0;
+                    if (ny != last_jy) { last_jy = ny; if (ny < 0) act = 'U'; else if (ny > 0) act = 'D'; }
+                }
+            } else if (e.type == SDL_JOYBUTTONDOWN && !g_pad) {
+                if (e.jbutton.button == 0) act = 'A';
+                else if (e.jbutton.button == 1) act = 'B';
+                else if (e.jbutton.button == 2) act = 'X';
+                else if (e.jbutton.button == 3) act = 'Y';
+                else if (e.jbutton.button == 4) act = '[';
+                else if (e.jbutton.button == 5) act = ']';
+                else if (e.jbutton.button >= 6 && e.jbutton.button <= 9) act = 'M';
             }
             if (act) { handle_action(act); dirty = 1; }
             got = SDL_PollEvent(&e);
