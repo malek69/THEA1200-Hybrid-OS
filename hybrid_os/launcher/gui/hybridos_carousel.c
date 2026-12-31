@@ -102,7 +102,7 @@ typedef enum { T_WHD = 0, T_ADF, T_HDF } ItemType;
 typedef enum { C_GAME = 0, C_DEMO, C_APP } ItemCat;
 typedef enum { TAB_ALL = 0, TAB_FAV, TAB_GAMES, TAB_DEMOS, TAB_APPS, TAB_WHD, TAB_ADF, TAB_HDF, TAB_N } Tab;
 typedef enum { SORT_AZ = 0, SORT_ZA, SORT_YR_NEW, SORT_YR_OLD, SORT_PACK, SORT_N } SortMode;
-typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH } Page;
+typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH, PAGE_WELCOME } Page;
 
 typedef struct {
     char *name;
@@ -291,7 +291,7 @@ static int g_ncov;
 static Tab g_tab = TAB_ALL;
 static SortMode g_sort = SORT_AZ;
 static Page g_page = PAGE_LIST;
-static int g_sel, g_menu_at, g_fp_at;
+static int g_sel, g_menu_at, g_fp_at, g_wel_at;
 static char g_filters[MAX_FILTERS][24];
 static int g_nfilters;
 static char g_search[32];
@@ -1591,6 +1591,74 @@ static void draw_filters_overlay(void) {
     draw_text(x + 32, y + h - 42, "Krzyzak: Wybor   A: Dodaj/Usun   Y: Wyczysc   X: Szukaj   B: Powrot", 2, COL_MUTED, 0);
 }
 
+static void mark_setup_done(void) {
+    if (!*g_usb) return;
+    char p[512];
+    snprintf(p, sizeof p, "%s/HybridOS/setup_done.txt", g_usb);
+    FILE *f = fopen(p, "w");
+    if (f) { fprintf(f, "ok\n"); fclose(f); }
+}
+
+static int is_first_run(void) {
+    if (!*g_usb) return 0;
+    char p[512];
+    snprintf(p, sizeof p, "%s/HybridOS/setup_done.txt", g_usb);
+    if (!access(p, F_OK)) return 0;
+    char idir[512];
+    snprintf(idir, sizeof idir, "%s/HybridOS/index", g_usb);
+    DIR *d = opendir(idir);
+    if (!d) return 1;
+    int has_idx = 0;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        size_t n = strlen(e->d_name);
+        if (n > 4 && !strcasecmp(e->d_name + n - 4, ".idx")) { has_idx = 1; break; }
+    }
+    closedir(d);
+    return !has_idx;
+}
+
+static void draw_welcome_overlay(void) {
+    fill_rect(0, 0, SCR_W, SCR_H, COL_BG);
+    fill_rect(100, 64, 1080, 592, COL_PANEL);
+    draw_border(100, 64, 1080, 592, 3, COL_CYAN);
+    draw_text(148, 102, "THEA1200 HYBRID OS v0.0.1", 3, COL_WHITE, 0);
+    draw_text(148, 144, "Pierwsze uruchomienie — wykryte paczki na USB:", 2, COL_CYAN_HI, 0);
+
+    char p[512];
+    snprintf(p, sizeof p, "%s/AGS/Amiga Game Selector.cfg", g_usb); int h_ags = !access(p, R_OK);
+    snprintf(p, sizeof p, "%s/AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg", g_usb); int h_amm = !access(p, R_OK);
+    snprintf(p, sizeof p, "%s/AmigaVision/AmigaVision.cfg", g_usb); int h_av = !access(p, R_OK);
+    snprintf(p, sizeof p, "%s/THEA1200/whdboot/boot-data.zip", g_usb); int h_whd = !access(p, R_OK);
+
+    const char *pnames[4] = { "AGS (Amiga Game Selector)", "AMiNIMiga", "AmigaVision", "THEA1200 WHDLoad (Retro)" };
+    int pfound[4] = { h_ags, h_amm, h_av, h_whd };
+    for (int i = 0; i < 4; i++) {
+        int ry = 190 + i * 40;
+        draw_text(168, ry, pfound[i] ? "[OK]" : "[--]", 2, pfound[i] ? 0xFF4ADE80U : COL_DIM, 0);
+        draw_text(244, ry, pnames[i], 2, pfound[i] ? COL_WHITE : COL_MUTED, 520);
+        draw_text(780, ry, pfound[i] ? "wykryto" : "brak", 2, pfound[i] ? COL_CYAN_HI : COL_DIM, 200);
+    }
+
+    char loose[128];
+    snprintf(loose, sizeof loose, "Luzne pliki na USB: %d  |  Okladki: %d  |  Metadata: %d", g_nall, g_ncov, g_nmeta);
+    draw_text(148, 366, loose, 2, COL_MUTED, 980);
+
+    static const char *const btns[3] = {
+        "Wyciagnij dane i okladki z paczek (offline)",
+        "Odswiez USB i bazy danych",
+        "Przejdz do karuzeli (pomin teraz)"
+    };
+    for (int i = 0; i < 3; i++) {
+        int by = 418 + i * 58;
+        int on = (i == g_wel_at);
+        fill_rect(148, by, 984, 48, on ? COL_PICK : COL_PANEL2);
+        if (on) draw_border(148, by, 984, 48, 2, COL_WHITE);
+        draw_text(180, by + 16, btns[i], 2, on ? COL_WHITE : COL_TEXT, 920);
+    }
+    draw_text(148, 610, "Krzyzak: Wybor   |   A / Enter: Zatwierdz   |   Wszystko dziala offline na THEA1200", 2, COL_DIM, 980);
+}
+
 static void draw_search_overlay(void) {
     int x = 240, y = 240, w = 800, h = 220;
     fill_rect(x, y, w, h, COL_PANEL);
@@ -1632,6 +1700,15 @@ static void handle_action(char act) {
             else if (g_menu_at == 5) { g_exit_code = 77; g_quit = 1; }
             else if (g_menu_at == 6) { g_exit_code = 0; g_quit = 1; }
         }
+    } else if (g_page == PAGE_WELCOME) {
+        if (act == 'U') g_wel_at = (g_wel_at + 2) % 3;
+        else if (act == 'D') g_wel_at = (g_wel_at + 1) % 3;
+        else if (act == 'B') { mark_setup_done(); g_page = PAGE_LIST; }
+        else if (act == 'A') {
+            if (g_wel_at == 0) { extract_all_packs_offline(); mark_setup_done(); g_page = PAGE_LIST; }
+            else if (g_wel_at == 1) { rescan_usb(); mark_setup_done(); g_page = PAGE_LIST; }
+            else { mark_setup_done(); g_page = PAGE_LIST; }
+        }
     } else if (g_page == PAGE_FILTERS) {
         if (act == 'B' || act == 'M') g_page = PAGE_LIST;
         else if (act == 'L') g_fp_at = (g_fp_at + FP_N - 1) % FP_N;
@@ -1663,6 +1740,7 @@ int main(int argc, char **argv) {
 
     find_usb_and_load();
     rebuild_view();
+    if (is_first_run()) { g_wel_at = 0; g_page = PAGE_WELCOME; }
 
     int dirty = 1;
     while (!g_quit) {
@@ -1760,10 +1838,13 @@ int main(int argc, char **argv) {
             got = SDL_PollEvent(&e);
         }
         if (dirty || g_msg_until > SDL_GetTicks()) {
-            draw_main();
-            if (g_page == PAGE_MENU) draw_menu_overlay();
-            else if (g_page == PAGE_FILTERS) draw_filters_overlay();
-            else if (g_page == PAGE_SEARCH) draw_search_overlay();
+            if (g_page == PAGE_WELCOME) draw_welcome_overlay();
+            else {
+                draw_main();
+                if (g_page == PAGE_MENU) draw_menu_overlay();
+                else if (g_page == PAGE_FILTERS) draw_filters_overlay();
+                else if (g_page == PAGE_SEARCH) draw_search_overlay();
+            }
             present_fb();
             dirty = 0;
         }
