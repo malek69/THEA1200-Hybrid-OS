@@ -1555,12 +1555,14 @@ static void extract_all_packs_offline(void) {
                 ch, ch, ch, ch, ch, ch, ch);
         }
         off += (size_t)snprintf(ags_script + off, sizeof ags_script - off,
+            "Echo \"[HybridOS] Laduje Copy do RAM (10x szybciej)...\"\n"
+            "Resident DH0:C/Copy PURE\n"
             "Echo \"[HybridOS] Szukam okladek dem AGS (-1.iff)...\"\n"
-            "DH0:C/List \"DH2:AGS2/-  Demos - 0-Z.ags\" ALL FILES PAT=\"#?-1.iff\" LFORMAT=\"DH0:C/Copy *\"%%p%%n*\" COV: QUIET\" >RAM:cp_dem.sh\n"
+            "DH0:C/List \"DH2:AGS2/-  Demos - 0-Z.ags\" ALL FILES PAT=\"#?-1.iff\" LFORMAT=\"Copy *\"%%p%%n*\" COV: QUIET\" >RAM:cp_dem.sh\n"
             "Echo \"[HybridOS] Kopiuje okladki dem AGS do RAM...\"\n"
             "Execute RAM:cp_dem.sh\n"
             "Echo \"[HybridOS] Szukam okladek gier AGS (-1.iff)...\"\n"
-            "DH0:C/List \"DH2:AGS2/+  Games - 0-Z.ags\" ALL FILES PAT=\"#?-1.iff\" LFORMAT=\"DH0:C/Copy *\"%%p%%n*\" COV: QUIET\" >RAM:cp_gam.sh\n"
+            "DH0:C/List \"DH2:AGS2/+  Games - 0-Z.ags\" ALL FILES PAT=\"#?-1.iff\" LFORMAT=\"Copy *\"%%p%%n*\" COV: QUIET\" >RAM:cp_gam.sh\n"
             "Echo \"[HybridOS] Kopiuje okladki gier AGS do RAM...\"\n"
             "Execute RAM:cp_gam.sh\n"
             "Echo \"[HybridOS] [##########] 100%% AGS GOTOWE!\"\n"
@@ -1701,19 +1703,7 @@ static int is_first_run(void) {
     if (!*g_usb) return 0;
     char p[512];
     snprintf(p, sizeof p, "%s/HybridOS/setup_done.txt", g_usb);
-    if (!access(p, F_OK)) return 0;
-    char idir[512];
-    snprintf(idir, sizeof idir, "%s/HybridOS/index", g_usb);
-    DIR *d = opendir(idir);
-    if (!d) return 1;
-    int has_idx = 0;
-    struct dirent *e;
-    while ((e = readdir(d))) {
-        size_t n = strlen(e->d_name);
-        if (n > 4 && !strcasecmp(e->d_name + n - 4, ".idx")) { has_idx = 1; break; }
-    }
-    closedir(d);
-    return !has_idx;
+    return access(p, F_OK) != 0;
 }
 
 static void draw_welcome_overlay(void) {
