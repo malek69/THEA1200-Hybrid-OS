@@ -2,30 +2,27 @@
 
 [← Powrót do Home](Home.md)
 
-## Potwierdzone na żywym `THEA1200`
+## Potwierdzone na żywym `THEA1200` (`amiberry rc=0`)
 - `EGL/GLESv2 OK: 1280x720, Mali-T720` + pad `Retro Games LTD THEGamepad`.
 - Ekstraktor offline (`AGS`: `4 909`, `AMiNIMiga`: `1 459`, `AmigaVision`: `4 075`, `covers_ags.tar`: `4 251` okładek `.iff`).
-- Automatyczna podmiana `whdload_db.xml` z zachowaniem oryginału `whdload_db.xml.retro_orig`.
-- **Eon (The Black Lotus)** — pełny ekran, płynne działanie.
-- **Astral Frontier – Solaris (AGA PL)** — `16–24 FPS` (`TURBO 1800 MHz`, `56–57 °C`).
-- **9 Fingers**, **IK+ CD32** — uruchamiają się poprawnie.
+- Automatyczna podmiana `whdload_db.xml` z backupem `whdload_db.xml.retro_orig`.
+- **Aura3D Battle AGA** — śmiga (`rc=0`, `56–57 °C`) na profilu `--model A1200R310` + `cpu_model=68040` + `JIT`.
+- **Astral Frontier – Solaris (AGA PL)** — `16–24 FPS` (`rc=0`, `56–58 °C`).
+- **Eon (The Black Lotus)** — pełny ekran, płynnie (`rc=0`, `57–59 °C`).
+- **Desert Dream**, **Captured Dreams AGA**, **9 Fingers**, **IK+ CD32**, **LoveAGA (`AGS`)** — `rc=0`.
+- **Darkage BookInAir AGA**, **Loonies BendBlitter AGA**, **Mystic LupusAnimus AGA**, **Scoopex Stingray AGA** — `rc=0` (`58–59 °C`).
 
-## Do potwierdzenia (kandydat na `v0.0.2`)
-*(Najnowsza binarka `launcher` `134 KB` została już przekompilowana w `localhost/thea1200-builder:bookworm-armhf` i wgrana na `HYBRIDOS64` wraz z poprawionymi 13 plikami `.cfg` w `Demos/`.)*
-
-- Wygląd pigułek `X` / `MENU` pod górną belką na TV.
-- Brak komunikatu `Assign: Unknown command` przy starcie z AmigaDOS (`DH0:C/Assign`).
-- `Nah_Supersonic_AGA`, `Nah_Artillery_AGA`, `Mystic_LupusAnimus_AGA`, `Mystic_LupusReditus_AGA`, `VNom_Symbionyx_AGA` (`chipmem_size=4`, `kick40068_A4000.rom`, `z3mem_size=64`).
-- `Loonies_BendBlitter_AGA` (`kick40068_A1200.rom`, zdrowy nagłówek `DOS\1`).
-- `LastTrainToDanzigAGA` (`cpu_24bit_addressing=false`).
-- Mapowanie pada `CD32` (`GUIDE = Play`) na `IK+ CD32` i `Banshee`.
-
-## Planowane dalej
-- Zrzuty ekranu `1280×720` w `README.md` i opisie Release `v0.0.2`.
-- Opcjonalne wygładzone fonty TTF (`stb_truetype.h`, `MIT`).
-- Sprawdzenie kompletności `AMiNIMiga.idx`.
+## Znane ograniczenia / do potwierdzenia (`v0.0.2`)
+- **Commit `2182e38` (czeka na wgranie na `HYBRIDOS64`):** `cpu_model=68040 + JIT` zamiast `68060`, `kick40068.A1200` dla `AmigaVision`, `sound_max_buff=16384`.
+- **`Nah_Supersonic_AGA`**, **`TBL_Starstruck_AGA`**, **`TBL_Rift_AGA`** — wymagają usunięcia `cpu_model=68060` i zmiany `z3mem_size=64` → `32` w `Demos/*.cfg` oraz ponownego testu.
+- **`LastTrainToDanzigAGA`** — startuje (`rc=0`), zgłasza brak `expmem`.
+- **`BansheeAGA`** — test po odblokowaniu przycisku `guide` (wyjście z emulatora).
+- **`Fav`** — po zmianie na `source<TAB>name` w `favourites.txt` sprawdzenie braku duplikatów.
+- **Wygląd UI:** pigułki pod górną belką, nowe okna `FILTRY`, `MENU`, `WELCOME` oraz `SZUKAJ` (usuwanie pojedynczych chipów padem + `B = Gotowe`).
 
 ## Diagnostyka i logi na USB
 - **`HybridOS/hybridos_boot.log`** — start systemu, rozpakowanie `.gz`, podmiana `whdload_db.xml`.
-- **`HybridOS/carousel_stdout.log`** — `EGL/GLESv2`, wykryty pad, liczba okładek/metadanych, uruchamiane `.slave`/`.hdf`, temperatura `TURBO 1800 MHz`.
+- **`HybridOS/carousel_stdout.log`** — `EGL/GLESv2`, pad, liczba okładek/metadanych, **`launch: ... | model= | cfg=`**, **`amiberry rc=`**, temperatura `TURBO 1800 MHz`.
+- **`HybridOS/game_last.cfg`** — dokładna kopia ostatnio wygenerowanego `game.cfg`.
+- **`HybridOS/amiberry_last.log`** — `stdout`/`stderr` ostatniego uruchomienia `amiberry`.
 - **`HybridOS/packs_detected.txt`** — raport ostatniego skanu USB.

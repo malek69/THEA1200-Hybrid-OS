@@ -14,8 +14,9 @@ Obsługuje D-pad, osie analogowe, `HAT`, fallback `SDL_Joystick` oraz płynny `a
   - **`X`** — otwórz okno `SZUKAJ`
   - **`MENU` (`START`)** — otwórz Menu główne
 - **W oknie `SZUKAJ` (klawiatura ekranowa `QWERTY`):**
-  - Na górze wyświetlane są aktywne chipy filtrów i licznik wyników na żywo.
-  - Krzyżak — wybór klawisza • **`A`** — wpisz/kliknij • **`Y`** — usuń znak (lub ostatni filtr, gdy pole jest puste) • **`B`** — anuluj • **`MENU`** — zatwierdź i dodaj jako chipy `AND`.
+  - **Filtrowanie na żywo** — licznik `Wynikow: N` i lista w tle aktualizują się natychmiast po każdej literze.
+  - **Usuwanie pojedynczych chipów filtrów padem** — **`↑`** nad pierwszy rząd klawiatury (`1..0`) → **`←`/`→`** wybór chipa → **`A`** usuwa dokładnie ten chip.
+  - **`A`** wpisz znak / usuń chip • **`Y`** usuń znak • **`B`** `Gotowe` (zostawia znalezione wyniki jako filtry) • **`MENU`** `Dodaj`.
 - **W Panelu Filtrów (`MENU → Filtry`):**
   - Krzyżak — wybór kafelka (`Demo`, `Game`, `App`, `AGA`, `CD32`, `A500–A4000`, `80s–2020s`, `2023–2026`, `AGS`, `AMiNIMiga`, `AmigaVision`, `Demos`)
   - **`A`** — dodaj/usuń chip • **`Y`** — wyczyść wszystkie • **`X`** — wpisz tekst • **`B`** — gotowe.
@@ -32,9 +33,8 @@ Dla każdej gry z `PORT1=CD32` w `whdload_db.xml` lub `CD32` w nazwie/architektu
 | **`Y`** | `Joy2 CD32 Yellow` |
 | **`L`** (`leftshoulder`) | `Joy2 CD32 RWD` |
 | **`R`** (`rightshoulder`) | `Joy2 CD32 FFW` |
-| **`GUIDE`** | `Joy2 CD32 Play` |
 
-*(Dla zwykłych gier `djoy` obowiązuje standardowy profil `THEA1200`: `A`/`X` = Fire, `B` = Góra/Skok, `Y` = 2. przycisk, `L`/`R` = Lewo/Prawo.)*
+*(Przycisk **`GUIDE`** nie jest nadpisywany, aby zawsze działało wyjście z emulatora do karuzeli. Dla zwykłych gier `djoy` obowiązuje standardowy profil `THEA1200`: `A`/`X` = Fire, `B` = Góra/Skok, `Y` = 2. przycisk, `L`/`R` = Lewo/Prawo.)*
 
 ## Przykłady wyszukiwań (`X` / `F2`)
 - **`demo 2024`** • **`demo [PL]`** • **`demo [FI]`** • **`Top200`** • **`Spaceballs`** • **`Nah-Kolor`** • **`Banshee`**

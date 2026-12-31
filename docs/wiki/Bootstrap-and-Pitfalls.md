@@ -41,9 +41,12 @@
 | **`List ALL DIRS` na paczkach PFS3** | Wygląda jakby konsola zawisła na kilka minut. | Szybki skan po literach **`0..Z` bez `ALL`** z bieżącym paskiem postępu. |
 | **Brak `UAEQUIT` na czystym `HBOOT0:`** | Emulator nie zamyka się po ekstrakcji. | Kopiowanie i wywołanie **`HBOOT0:AmiQuit`**. |
 
-## 4. Pułapki `Redquark Amiberry-Lite` na `THEA1200`
-- **Nazwy Kickstartów:** podkreślenie **`_`** (`kick40068_A1200.rom`, `kick40068_A4000.rom`), nie kropka.
-- **`chipmem_size=16` (`8 MB` Chip):** kończy emulator **`kodem 1`** — poprawny standard AGA/A4000 to **`chipmem_size=4`** (`2 MB`).
-- **Brak `cpu_24bit_addressing=false`:** tryb `68EC020` ucina przestrzeń adresową do `16 MB` i ignoruje `z3mem_size=64` (`cant allocate expmem` / `not enough memory available`).
+## 4. Pułapki `Redquark Amiberry-Lite` na `THEA1200` (potwierdzone na żywym sprzęcie)
+- **Nazwy Kickstartów:** wyłącznie **kropka `.`** (`kick40068.A1200`), a nie podkreślenie `_`. Dla `CD32` używamy `kick40060.CD32` + `kick40060.CD32_EXT`.
+- **`--model A4000` w CLI:** zawsze zwraca **`rc=1`** — zawsze przekazujemy **`--model A1200R310`**.
+- **`cpu_model=68060`:** zwraca **`rc=1`** (potwierdzone na `TBL_Starstruck_AGA`) — używamy **`cpu_model=68040` + `cachesize=16384` + `amiberry.force_jit=true`**.
+- **`cpu_24bit_addressing=false`:** zwraca **`rc=1`** dla wszystkich pozycji w `--config-overlay`.
+- **`chipmem_size=16` (`8 MB` Chip):** kończy emulator **`kodem 1`** — poprawny standard AGA to **`chipmem_size=4`** (`2 MB`).
+- **`AmigaVision.rom`:** w części dem (np. `LoveAGA`) daje czarny ekran — ujednolicone na `kick40068.A1200`.
 - **Obraz `.hdf` typu RDB (`RDSK`):** wpisana na sztywno geometria `32,1,2,512` daje **`Not a DOS disk in device DH0`** — wymagane **`0,0,0,512`**.
-- **Przycisk `Play` na `THEGamepad`:** to **`guide`** (nie `start`), i trzeba ustawić `manhattan.joyport1_is_default=false`, inaczej domyślny profil nadpisuje mapowanie `CD32`.
+- **Przycisk `guide` w `CD32`:** nie nadpisuj `joyport1_amiberry_custom_none_guide=Joy2 CD32 Play`, bo blokuje wyjście z emulatora.

@@ -26,15 +26,22 @@ Plik **`.cfg`** o tej samej nazwie **obok** pliku `.hdf` ma **najwyższy prioryt
 Demos/MojeDemo.hdf
 Demos/MojeDemo.cfg
 ```
-Zalecane bezpieczne ustawienia bazowe dla dem `AGA`/`A4000`:
+Zalecane bezpieczne ustawienia bazowe dla dem `AGA`/`A4000` (potwierdzone na żywym `THEA1200`):
 ```ini
 chipset=aga
 chipmem_size=4
 fastmem_size=8
-z3mem_size=64
-cpu_24bit_addressing=false
-kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068_A4000.rom
+z3mem_size=32
+cpu_model=68040
+cpu_speed=max
+cachesize=16384
+amiberry.force_jit=true
+immediate_blits=true
+waiting_blits=disabled
+fast_copper=true
+sound_max_buff=16384
 ```
+*(Nie wpisuj `cpu_24bit_addressing=false`, `cpu_model=68060` ani `kick40068_A4000.rom` — powodują `amiberry rc=1`.)*
 
 ## 4. Własne opisy, rok, gatunek, wydawca/grupa (`metadata.db`)
 Dopisz linię do **`HybridOS/metadata.db`** (kolumny oddzielone tabulatorem `TAB`):
