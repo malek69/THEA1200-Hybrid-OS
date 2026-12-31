@@ -399,12 +399,17 @@ static void load_covers_dir(const char *dir) {
     while ((e = readdir(d)) && g_ncov < MAX_COVERS) {
         if (e->d_name[0] == '.') continue;
         const char *ext = strrchr(e->d_name, '.');
-        if (!ext || (strcasecmp(ext, ".png") && strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg"))) continue;
+        if (!ext || (strcasecmp(ext, ".png") && strcasecmp(ext, ".jpg") &&
+                     strcasecmp(ext, ".jpeg") && strcasecmp(ext, ".iff"))) continue;
         char stem[256];
         size_t slen = (size_t)(ext - e->d_name);
         if (slen >= sizeof stem) slen = sizeof stem - 1;
         memcpy(stem, e->d_name, slen);
         stem[slen] = 0;
+        /* Obetnij sufiksy AGS "-1", "-2", "-3" z nazw okladek */
+        if (slen > 2 && stem[slen - 2] == '-' && (stem[slen - 1] == '1' || stem[slen - 1] == '2' || stem[slen - 1] == '3')) {
+            stem[slen - 2] = 0;
+        }
         char k[64];
         norm_key(stem, k, sizeof k);
         if (strlen(k) < 2) continue;
@@ -621,7 +626,11 @@ static void find_usb_and_load(void) {
     load_metadata(g_usb);
     load_covers_dir("/tmp/covers_amiga");
     char alt_cov[512];
+    snprintf(alt_cov, sizeof alt_cov, "%s/HybridOS/covers", g_usb);
+    load_covers_dir(alt_cov);
     snprintf(alt_cov, sizeof alt_cov, "%s/Covers", g_usb);
+    load_covers_dir(alt_cov);
+    snprintf(alt_cov, sizeof alt_cov, "%s/AGS/SHARED", g_usb);
     load_covers_dir(alt_cov);
     scan_dir(g_usb, "Demos", C_DEMO);
     scan_dir(g_usb, "Games", C_GAME);
@@ -907,18 +916,132 @@ static void launch_item(const Item *it) {
     video_init();
 }
 
+/* ---------- Lekki natywny dekoder Amiga IFF/ILBM (1-8 bpp, ByteRun1, MIT) ---------- */
+static uint32_t be32(const uint8_t *p) {
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+}
+static uint16_t be16(const uint8_t *p) {
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+static uint32_t *decode_ilbm(const char *path, int *out_w, int *out_h) {
+    long len = 0;
+    uint8_t *data = (uint8_t *)read_file_alloc(path, 8 << 20, &len);
+    if (!data || len < 20 || memcmp(data, "FORM", 4) || memcmp(data + 8, "ILBM", 4)) {
+        free(data);
+        return NULL;
+    }
+    int w = 0, h = 0, nplanes = 0, comp = 0;
+    uint8_t pal[256][3];
+    memset(pal, 0, sizeof pal);
+    const uint8_t *body = NULL;
+    uint32_t body_len = 0;
+    long pos = 12;
+    while (pos + 8 <= len) {
+        const uint8_t *ck = data + pos;
+        uint32_t csz = be32(ck + 4);
+        pos += 8;
+        if (pos + (long)csz > len) break;
+        if (!memcmp(ck, "BMHD", 4) && csz >= 20) {
+            w = be16(data + pos);
+            h = be16(data + pos + 2);
+            nplanes = data[pos + 8];
+            comp = data[pos + 10];
+        } else if (!memcmp(ck, "CMAP", 4)) {
+            uint32_t nc = csz / 3;
+            if (nc > 256) nc = 256;
+            for (uint32_t i = 0; i < nc; i++) {
+                pal[i][0] = data[pos + i * 3];
+                pal[i][1] = data[pos + i * 3 + 1];
+                pal[i][2] = data[pos + i * 3 + 2];
+            }
+        } else if (!memcmp(ck, "BODY", 4)) {
+            body = data + pos;
+            body_len = csz;
+        }
+        pos += (long)csz + (csz & 1);
+    }
+    if (!body || w <= 0 || h <= 0 || w > 1280 || h > 1024 || nplanes < 1 || nplanes > 8) {
+        free(data);
+        return NULL;
+    }
+    int row_bytes = ((w + 15) / 16) * 2;
+    uint8_t *row_buf = malloc((size_t)row_bytes);
+    uint32_t *px = malloc((size_t)w * (size_t)h * 4);
+    if (!row_buf || !px) { free(row_buf); free(px); free(data); return NULL; }
+    memset(px, 0, (size_t)w * (size_t)h * 4);
+
+    uint32_t bp = 0;
+    for (int y = 0; y < h; y++) {
+        for (int p = 0; p < nplanes; p++) {
+            int out = 0;
+            if (comp == 0) {
+                if (bp + (uint32_t)row_bytes <= body_len) {
+                    memcpy(row_buf, body + bp, (size_t)row_bytes);
+                    bp += (uint32_t)row_bytes;
+                } else {
+                    memset(row_buf, 0, (size_t)row_bytes);
+                }
+            } else if (comp == 1) {
+                while (out < row_bytes && bp < body_len) {
+                    int8_t n = (int8_t)body[bp++];
+                    if (n >= 0) {
+                        int cnt = n + 1;
+                        while (cnt-- > 0 && out < row_bytes && bp < body_len) row_buf[out++] = body[bp++];
+                    } else if (n > -128) {
+                        int cnt = -n + 1;
+                        uint8_t v = bp < body_len ? body[bp++] : 0;
+                        while (cnt-- > 0 && out < row_bytes) row_buf[out++] = v;
+                    }
+                }
+                while (out < row_bytes) row_buf[out++] = 0;
+            }
+            for (int x = 0; x < w; x++) {
+                if (row_buf[x >> 3] & (0x80 >> (x & 7)))
+                    px[y * w + x] |= (uint32_t)(1U << p);
+            }
+        }
+    }
+    for (int i = 0; i < w * h; i++) {
+        uint8_t ci = (uint8_t)(px[i] & 0xFFU);
+        px[i] = 0xFF000000U | ((uint32_t)pal[ci][0] << 16) | ((uint32_t)pal[ci][1] << 8) | pal[ci][2];
+    }
+    free(row_buf);
+    free(data);
+    *out_w = w;
+    *out_h = h;
+    return px;
+}
+
 /* ---------- Rysowanie ekranow ---------- */
 static void load_selected_cover(const Item *it) {
     if (g_pic_item == it) return;
     g_pic_item = it;
     free(g_pic_px); g_pic_px = NULL; g_pic_w = g_pic_h = 0;
-#ifdef HAVE_STB_IMAGE
     if (!it || !it->cover) return;
+
+    const char *ext = strrchr(it->cover, '.');
+    int dw = 384, dh = 240;
+    if (ext && !strcasecmp(ext, ".iff")) {
+        int w = 0, h = 0;
+        uint32_t *im = decode_ilbm(it->cover, &w, &h);
+        if (!im || w <= 0 || h <= 0) { free(im); return; }
+        g_pic_px = malloc((size_t)dw * (size_t)dh * 4);
+        if (!g_pic_px) { free(im); return; }
+        for (int j = 0; j < dh; j++) {
+            int sy = j * h / dh;
+            for (int i = 0; i < dw; i++) g_pic_px[j * dw + i] = im[sy * w + (i * w / dw)];
+        }
+        g_pic_w = dw; g_pic_h = dh;
+        free(im);
+        return;
+    }
+#ifdef HAVE_STB_IMAGE
     int w = 0, h = 0, n = 0;
     unsigned char *im = stbi_load(it->cover, &w, &h, &n, 4);
     if (!im || w <= 0 || h <= 0) { if (im) stbi_image_free(im); return; }
-    int dw = 384, dh = 240;
     g_pic_px = malloc((size_t)dw * (size_t)dh * 4);
+    if (!g_pic_px) { stbi_image_free(im); return; }
     for (int j = 0; j < dh; j++) {
         int sy = j * h / dh;
         for (int i = 0; i < dw; i++) {
@@ -929,8 +1052,6 @@ static void load_selected_cover(const Item *it) {
     }
     g_pic_w = dw; g_pic_h = dh;
     stbi_image_free(im);
-#else
-    (void)it;
 #endif
 }
 
