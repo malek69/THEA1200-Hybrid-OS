@@ -917,6 +917,11 @@ static void find_usb_and_load(void) {
     }
     if (!*g_usb) { log_msg("Nie znaleziono USB z HybridOS/"); return; }
     log_msg("USB: %s", g_usb);
+    {
+        char em[512]; snprintf(em, sizeof em, "%s/HybridOS/emu_mode.txt", g_usb);
+        char *et = read_file_alloc(em, 64, NULL);
+        if (et) { g_use_full_emu = (strstr(et, "full") != NULL); free(et); }
+    }
     load_metadata(g_usb);
     load_covers_dir("/tmp/covers_amiga");
     char tar_cov[512];
@@ -1709,6 +1714,12 @@ static void draw_main(void) {
     int sx = cx - 10 - sw;
     fill_rrect(sx, 17, sw, 32, 14, COL_PICK);
     draw_text(sx + 11, 26, SORT_NAMES[g_sort], 2, COL_WHITE, 0);
+    if (g_use_full_emu) {
+        int ew = text_w("FULL", 2) + 22;
+        int ex = sx - 10 - ew;
+        fill_rrect(ex, 17, ew, 32, 14, COL_BTN_A);
+        draw_text(ex + 11, 26, "FULL", 2, COL_WHITE, 0);
+    }
 
     /* Pasek aktywnych filtrow */
     int fx = 48, fy = 82;
@@ -2385,6 +2396,10 @@ static void handle_action(char act) {
             rebuild_view();
         } else if ((act == 'L' || act == 'R') && g_menu_at == 5) {
             g_use_full_emu = !g_use_full_emu;
+            if (*g_usb) {
+                char em[512]; snprintf(em, sizeof em, "%s/HybridOS/emu_mode.txt", g_usb);
+                FILE *ef = fopen(em, "w"); if (ef) { fprintf(ef, "%s\n", g_use_full_emu ? "full" : "stock"); fclose(ef); }
+            }
             show_toast("Emulator: %s", g_use_full_emu ? "FULL (USB armhf)" : "STOCK (THEA1200)");
         } else if (act == 'A') {
             if (g_menu_at == 0) g_page = PAGE_FILTERS;
@@ -2394,6 +2409,10 @@ static void handle_action(char act) {
             else if (g_menu_at == 4) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
             else if (g_menu_at == 5) {
                 g_use_full_emu = !g_use_full_emu;
+                if (*g_usb) {
+                    char em[512]; snprintf(em, sizeof em, "%s/HybridOS/emu_mode.txt", g_usb);
+                    FILE *ef = fopen(em, "w"); if (ef) { fprintf(ef, "%s\n", g_use_full_emu ? "full" : "stock"); fclose(ef); }
+                }
                 show_toast("Emulator: %s", g_use_full_emu ? "FULL (USB armhf)" : "STOCK (THEA1200)");
             }
             else if (g_menu_at == 6) { g_exit_code = 77; g_quit = 1; }
