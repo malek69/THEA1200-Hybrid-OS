@@ -1542,7 +1542,8 @@ int main(int argc, char **argv) {
     int dirty = 1;
     while (!g_quit) {
         SDL_Event e;
-        while (SDL_PollEvent(&e)) {
+        int got = SDL_WaitEventTimeout(&e, g_msg_until > SDL_GetTicks() ? 50 : 120);
+        while (got) {
             char act = 0;
             if (e.type == SDL_QUIT) g_quit = 1;
             else if (e.type == SDL_CONTROLLERDEVICEADDED && !g_pad) g_pad = SDL_GameControllerOpen(e.cdevice.which);
@@ -1595,6 +1596,7 @@ int main(int argc, char **argv) {
                 }
             }
             if (act) { handle_action(act); dirty = 1; }
+            got = SDL_PollEvent(&e);
         }
         if (dirty || g_msg_until > SDL_GetTicks()) {
             draw_main();
@@ -1604,7 +1606,6 @@ int main(int argc, char **argv) {
             present_fb();
             dirty = 0;
         }
-        SDL_Delay(16);
     }
 
     video_shutdown();

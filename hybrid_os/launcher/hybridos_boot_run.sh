@@ -70,6 +70,16 @@ if [ -f "$USB/HybridOS/fast_boot_opt.sh" ]; then
   say "HybridOS v3 fast_boot_opt applied (no OSD daemon)"
 fi
 
+# Auto-podmiana whdload_db.xml na nowsza wersje z HybridOS/whdload_db.xml.bak (z bezpiecznym backupem oryginalu Retro)
+RETRO_DB="$USB/THEA1200/whdboot/game-data/whdload_db.xml"
+HYB_DB="$USB/HybridOS/whdload_db.xml.bak"
+if [ -f "$RETRO_DB" ] && [ -f "$HYB_DB" ]; then
+  if [ ! -f "${RETRO_DB}.retro_orig" ]; then
+    $b cp -f "$RETRO_DB" "${RETRO_DB}.retro_orig" 2>/dev/null || true
+    $b cp -f "$HYB_DB" "$RETRO_DB" 2>/dev/null && say "whdload_db.xml upgraded (backup: whdload_db.xml.retro_orig)" || true
+  fi
+fi
+
 if [ -f "$USB/HybridOS/covers_amiga.sqxz" ]; then
   $b mkdir -p /tmp/covers_amiga 2>/dev/null || true
   if $b mount -t squashfs -o loop,ro "$USB/HybridOS/covers_amiga.sqxz" /tmp/covers_amiga 2>/dev/null; then
