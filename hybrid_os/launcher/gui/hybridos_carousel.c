@@ -759,6 +759,7 @@ static void save_scan_report(void) {
 
 static void rescan_usb(void);
 
+static int count_files_in_dir(const char *dir);
 static void find_usb_and_load(void) {
     const char *env_usb = getenv("HYBRIDOS_USB");
     if (env_usb && !access(env_usb, R_OK)) {
@@ -779,6 +780,18 @@ static void find_usb_and_load(void) {
     log_msg("USB: %s", g_usb);
     load_metadata(g_usb);
     load_covers_dir("/tmp/covers_amiga");
+    load_covers_dir("/tmp/hyb_cov_tmp");
+    char tar_cov[512];
+    snprintf(tar_cov, sizeof tar_cov, "%s/HybridOS/covers_ags.tar", g_usb);
+    if (!access(tar_cov, R_OK)) {
+        mkdir("/tmp/hyb_cov_tmp", 0755);
+        if (count_files_in_dir("/tmp/hyb_cov_tmp") == 0) {
+            char cmd[640];
+            snprintf(cmd, sizeof cmd, "tar -xf \"%s\" -C /tmp/hyb_cov_tmp 2>/dev/null", tar_cov);
+            int rc = system(cmd); (void)rc;
+        }
+        load_covers_dir("/tmp/hyb_cov_tmp");
+    }
     char alt_cov[512];
     snprintf(alt_cov, sizeof alt_cov, "%s/HybridOS/covers", g_usb);
     load_covers_dir(alt_cov);
@@ -1327,18 +1340,20 @@ static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const
     char *pack_txt = read_file_alloc(cfg_src, 256 << 10, NULL);
     if (!pack_txt) return;
 
-    char eboot[512], esdir[540], eseq[580], ecfg[512], idx_dir[512], cov_dir[512];
+    char eboot[512], esdir[540], eseq[580], ecfg[512], idx_dir[512], cov_dir[512], ram_cov[128];
     snprintf(eboot, sizeof eboot, "%s/eboot", g_here);
     snprintf(esdir, sizeof esdir, "%s/S", eboot);
     snprintf(eseq, sizeof eseq, "%s/Startup-Sequence", esdir);
     snprintf(ecfg, sizeof ecfg, "%s/extract.cfg", g_here);
     snprintf(idx_dir, sizeof idx_dir, "%s/HybridOS/index", g_usb);
     snprintf(cov_dir, sizeof cov_dir, "%s/HybridOS/covers", g_usb);
+    snprintf(ram_cov, sizeof ram_cov, "/tmp/hyb_cov_tmp");
     mkdir(g_here, 0755);
     mkdir(eboot, 0755);
     mkdir(esdir, 0755);
     mkdir(idx_dir, 0755);
     mkdir(cov_dir, 0755);
+    mkdir(ram_cov, 0755);
 
     FILE *sf = fopen(eseq, "w");
     if (!sf) { free(pack_txt); return; }
@@ -1369,8 +1384,9 @@ static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const
         "kickstart_rom_file=%s\n"
         "cpu_speed=max\ncachesize=0\n"
         "filesystem2=ro,HBOOT0:HBOOT:%s,10\n"
-        "filesystem2=rw,HOUT0:OUT:%s/HybridOS,0\n",
-        kick_path, eboot, g_usb);
+        "filesystem2=rw,HOUT0:OUT:%s/HybridOS,0\n"
+        "filesystem2=rw,HCOV0:COV:%s,0\n",
+        kick_path, eboot, g_usb, ram_cov);
     fclose(cf);
     free(pack_txt);
 
@@ -1472,15 +1488,15 @@ static void extract_all_packs_offline(void) {
         pcfgs[total] = "AGS/Amiga Game Selector.cfg";
         pscripts[total] =
             "FailAt 21\n"
-            "Echo \"[HybridOS] Skanowanie gier AGS...\"\n"
+            "Echo \"[HybridOS] [##--------] 20% Skanowanie gier AGS...\"\n"
             "DH0:C/List \"DH3:Game\" ALL DIRS LFORMAT=\"%n\t%p%n\tAGS/Amiga Game Selector.cfg\tG\t%n\" >OUT:index/AGS.idx\n"
-            "Echo \"[HybridOS] Skanowanie dem AGS...\"\n"
+            "Echo \"[HybridOS] [####------] 40% Skanowanie dem AGS...\"\n"
             "DH0:C/List \"DH3:Demo\" ALL DIRS LFORMAT=\"%n\t%p%n\tAGS/Amiga Game Selector.cfg\tD\t%n\" >>OUT:index/AGS.idx\n"
-            "Echo \"[HybridOS] Kopiowanie okladek dem AGS (IFF)...\"\n"
-            "DH0:C/Copy \"DH2:AGS2/-  Demos - 0-Z.ags/#?/#?-1.iff\" OUT:covers/ QUIET\n"
-            "Echo \"[HybridOS] Kopiowanie okladek gier AGS (IFF)...\"\n"
-            "DH0:C/Copy \"DH2:AGS2/+  Games - 0-Z.ags/#?/#?-1.iff\" OUT:covers/ QUIET\n"
-            "Echo \"[HybridOS] AGS GOTOWE!\"\n"
+            "Echo \"[HybridOS] [######----] 60% Kopiowanie okladek dem AGS do RAM...\"\n"
+            "DH0:C/Copy \"DH2:AGS2/-  Demos - 0-Z.ags/#?/#?-1.iff\" COV: QUIET\n"
+            "Echo \"[HybridOS] [########--] 85% Kopiowanie okladek gier AGS do RAM...\"\n"
+            "DH0:C/Copy \"DH2:AGS2/+  Games - 0-Z.ags/#?/#?-1.iff\" COV: QUIET\n"
+            "Echo \"[HybridOS] [##########] 100% AGS GOTOWE!\"\n"
             "UAEQUIT\n";
         total++;
     }
@@ -1490,11 +1506,11 @@ static void extract_all_packs_offline(void) {
         pcfgs[total] = "AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg";
         pscripts[total] =
             "FailAt 21\n"
-            "Echo \"[HybridOS] Skanowanie gier AMiNIMiga...\"\n"
+            "Echo \"[HybridOS] [####------] 40% Skanowanie gier AMiNIMiga...\"\n"
             "DH0:C/List \"DH4:AGames\" ALL DIRS LFORMAT=\"%n\t%p%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%n\" >OUT:index/AMiNIMiga.idx\n"
-            "Echo \"[HybridOS] Skanowanie dem AMiNIMiga...\"\n"
+            "Echo \"[HybridOS] [########--] 85% Skanowanie dem AMiNIMiga...\"\n"
             "DH0:C/List \"DH5:WHD1:Demo\" ALL DIRS LFORMAT=\"%n\t%p%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%n\" >>OUT:index/AMiNIMiga.idx\n"
-            "Echo \"[HybridOS] AMiNIMiga GOTOWE!\"\n"
+            "Echo \"[HybridOS] [##########] 100% AMiNIMiga GOTOWE!\"\n"
             "UAEQUIT\n";
         total++;
     }
@@ -1504,11 +1520,11 @@ static void extract_all_packs_offline(void) {
         pcfgs[total] = "AmigaVision/AmigaVision.cfg";
         pscripts[total] =
             "FailAt 21\n"
-            "Echo \"[HybridOS] Skanowanie gier AmigaVision...\"\n"
+            "Echo \"[HybridOS] [####------] 40% Skanowanie gier AmigaVision...\"\n"
             "DH0:C/List \"DH1:WHD/G\" ALL DIRS LFORMAT=\"%n\t%p%n\tAmigaVision/AmigaVision.cfg\tG\t%n\" >OUT:index/AmigaVision.idx\n"
-            "Echo \"[HybridOS] Skanowanie dem AmigaVision...\"\n"
+            "Echo \"[HybridOS] [########--] 85% Skanowanie dem AmigaVision...\"\n"
             "DH0:C/List \"DH1:WHD/D\" ALL DIRS LFORMAT=\"%n\t%p%n\tAmigaVision/AmigaVision.cfg\tD\t%n\" >>OUT:index/AmigaVision.idx\n"
-            "Echo \"[HybridOS] AmigaVision GOTOWE!\"\n"
+            "Echo \"[HybridOS] [##########] 100% AmigaVision GOTOWE!\"\n"
             "UAEQUIT\n";
         total++;
     }
@@ -1532,7 +1548,15 @@ static void extract_all_packs_offline(void) {
         SDL_Delay(700);
     }
 
-    draw_extract_progress(total, total, pnames, done_g, done_d, state, count_files_in_dir(cov_dir));
+    /* Pakuj okladki z RAM (/tmp/hyb_cov_tmp) JEDNYM ciaglym zapisem do covers_ags.tar */
+    if (count_files_in_dir("/tmp/hyb_cov_tmp") > 0) {
+        char tcmd[640];
+        snprintf(tcmd, sizeof tcmd, "tar -cf \"%s/HybridOS/covers_ags.tar\" -C /tmp/hyb_cov_tmp . 2>/dev/null", g_usb);
+        log_msg("pakowanie okladek do covers_ags.tar...");
+        int rc = system(tcmd); (void)rc;
+    }
+
+    draw_extract_progress(total, total, pnames, done_g, done_d, state, count_files_in_dir("/tmp/hyb_cov_tmp"));
     SDL_Delay(1500);
     rescan_usb();
     show_toast("Wyciagnieto %d paczek! Razem: %d pozycji", total, g_nall);
