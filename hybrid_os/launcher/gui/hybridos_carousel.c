@@ -950,12 +950,20 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         }
     }
 
-    /* Wyznacz katalog slave na AmigaDOS (np. DH3:Demo/V/Voyage) */
+    /* Wyznacz katalog slave na AmigaDOS:
+       - jesli konczy sie na ".slave", rozdziel na katalog i plik
+       - jesli to sam katalog (z indeksu 0..Z), wyszukaj prawdziwy #?.slave w srodku! */
     char slave_dir[512];
+    char slave_name[160] = "";
     snprintf(slave_dir, sizeof slave_dir, "%s", it->slave);
-    char *ssl = strrchr(slave_dir, '/');
-    const char *slave_name = ssl ? ssl + 1 : it->slave;
-    if (ssl) *ssl = 0;
+    size_t slen = strlen(slave_dir);
+    if (slen > 6 && !strcasecmp(slave_dir + slen - 6, ".slave")) {
+        char *ssl = strrchr(slave_dir, '/');
+        if (ssl) {
+            snprintf(slave_name, sizeof slave_name, "%s", ssl + 1);
+            *ssl = 0;
+        }
+    }
 
     char boot_dir[512], s_dir[540], seq[580];
     snprintf(boot_dir, sizeof boot_dir, "%s/pboot", g_here);
@@ -985,13 +993,22 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         "EndIf\n"
         "Assign ENV: RAM:\n"
         "Assign T: RAM:\n"
-        "CD \"%s\"\n"
-        "If EXISTS \"%s\"\n"
-        "  WHDLoad \"%s\" Preload\n"
-        "Else\n"
-        "  WHDLoad \"#?.slave\" Preload\n"
-        "EndIf\n",
-        slave_dir, slave_name, slave_name);
+        "CD \"%s\"\n",
+        slave_dir);
+    if (*slave_name) {
+        fprintf(sf,
+            "If EXISTS \"%s\"\n"
+            "  WHDLoad \"%s\" Preload\n"
+            "Else\n"
+            "  DH0:C/List PAT=\"#?.slave\" FILES LFORMAT=\"WHDLoad *\"%%n*\" Preload\" >RAM:run_slv.sh\n"
+            "  DH0:C/Execute RAM:run_slv.sh\n"
+            "EndIf\n",
+            slave_name, slave_name);
+    } else {
+        fprintf(sf,
+            "DH0:C/List PAT=\"#?.slave\" FILES LFORMAT=\"WHDLoad *\"%%n*\" Preload\" >RAM:run_slv.sh\n"
+            "DH0:C/Execute RAM:run_slv.sh\n");
+    }
     fclose(sf);
 
     /* Zapisz game.cfg: przepisz dyski paczki + podmontuj nasz boot jako HBOOT0 */
