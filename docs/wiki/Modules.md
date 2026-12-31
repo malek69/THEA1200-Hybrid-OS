@@ -9,10 +9,6 @@
 |---|---|
 | `gui/hybridos_carousel.c` | Główna karuzela `32-bit armhf` (`EGL/GLESv2`, `100% MIT`): lista, okładki, filtry `AND`, klawiatura `SZUKAJ`, ekstraktor offline, uruchamianie `Amiberry-Lite`. |
 | `gui/stb_image.h` | Jednopikowy dekoder PNG/JPEG/BMP (`MIT` / Public Domain). |
-| `gui/fbshot.c` | Narzędzie do zrzutów ekranu z framebuffer (diagnostyka). |
-| `gui/libthea_fb_present.c` | Pomocniczy blitter fbdev. |
-| `gui/thea_fb_launcher.c` / `thea_launcher.c` | Wcześniejsze wersje launchera (fbdev / CLI). |
-| `gui/thea_osd_daemon.c` | Opcjonalny daemon OSD (wyłączany w karuzeli, aby nie kolidował z `malifb`). |
 | `hybridos_boot_run.sh` | Główny skrypt startowy na USB (`HybridOS/boot/run.sh`). |
 | `hybridos_boot_start.sh` | Etap inicjalizacji startu z dyskietki `.adf`. |
 | `hybridos_starter.c` | Własny boot-starter `m68k` (`MIT`). |
