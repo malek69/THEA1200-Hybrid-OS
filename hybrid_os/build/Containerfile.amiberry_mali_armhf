@@ -1,9 +1,11 @@
 # Kontener cross-build pod Amiberry-Lite 5.9.7 (32-bit armhf + Mali-T720)
-FROM docker.io/library/debian:bookworm
+FROM docker.io/library/ubuntu:20.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN dpkg --add-architecture armhf \
+ && sed -i "s|http://archive.ubuntu.com/ubuntu|http://archive.ubuntu.com/ubuntu|g; s|^deb http://archive|deb [arch=amd64] http://archive|g; s|^deb http://security|deb [arch=amd64] http://security|g" /etc/apt/sources.list \
+ && printf "deb [arch=armhf] http://ports.ubuntu.com focal main restricted universe multiverse\ndeb [arch=armhf] http://ports.ubuntu.com focal-updates main restricted universe multiverse\ndeb [arch=armhf] http://ports.ubuntu.com focal-security main restricted universe multiverse\n" > /etc/apt/sources.list.d/armhf.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
       build-essential \
@@ -12,6 +14,8 @@ RUN dpkg --add-architecture armhf \
       ninja-build \
       pkg-config \
       ca-certificates \
+      git \
+      libmpeg2-4-dev:armhf \
       libsdl2-dev:armhf \
       libsdl2-image-dev:armhf \
       libsdl2-ttf-dev:armhf \

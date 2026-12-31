@@ -17,13 +17,13 @@
    - ładuje dynamicznie `libEGL.so` i `libGLESv2.so` (`Mali-T720`),
    - otwiera `THEGamepad` (`gamecontrollerdb.txt` + fallback `SDL_Joystick`),
    - wczytuje `metadata.db`, indeksy `HybridOS/index/*.idx` (jeśli dana paczka istnieje) oraz okładki z `/tmp/covers_amiga`, `covers_ags.tar`, `Covers/`, `HybridOS/covers/`,
-   - przy wyjściu kodem **`77`** `run.sh` przełącza się na opcjonalny **Linux 64-bit (`aarch64`)**, przy **`0`** wraca do menu konsoli.
+   - pętla `while :;` w `run.sh` obsługuje wyjście z karuzeli: kod **`0`** przerywa pętlę (trap `EXIT` wznawia fabryczne menu `THEA1200` i zapisuje `hybridos_boot.log`), a kod **`77`** uruchamia `run_fb_launcher.sh` (opcjonalny **Linux 64-bit `aarch64`**) i wraca do karuzeli.
 
 ## 2. Pułapki starego Linuxa (`3.10.65`) i sprzętu `THEA1200`
 
 | Pułapka | Objaw | Rozwiązanie w projekcie |
 |---|---|---|
-| **Stare jądro `Linux 3.10.65`** | Nowsze biblioteki i syscalle (np. `clone3`, `statx`, zbyt nowe `glibc`) potrafią wywalać binarki. | Cross-kompilacja `armhf` w dedykowanym kontenerze (`localhost/thea1200-builder:bookworm-armhf`) i weryfikacja `readelf -V` (`MAX GLIBC: GLIBC_2.34`). Dla 64-bit desktopu używamy Bullseye (`glibc 2.31`). |
+| **Stare jądro `Linux 3.10.65`** | Nowsze biblioteki i syscalle (np. `clone3`, `statx`, zbyt nowe `glibc`) potrafią wywalać binarki. | Cross-kompilacja `armhf` i `aarch64` pod **`glibc <= 2.31`** (`ubuntu:20.04` = dokładnie `glibc 2.31` jak na `THEA1200` lub `debian:buster` = `glibc 2.28`) i weryfikacja `readelf -V` (binarki z `GLIBC_2.34` kończą się błędem **`rc=127`**). |
 | **`libmalifb.so` jest 32-bitowa** | Próba uruchamiania Amiberry `64-bit aarch64` kończy się software renderingiem (`~3 FPS`). | Do Amigi i karuzeli używamy wyłącznie **`32-bit armhf`** z bezpośrednim `EGL/GLESv2`. `64-bit` służy tylko do opcjonalnego desktopu/dev/media. |
 | **`SDL_CreateRenderer` na `malifb`** | Natychmiastowy **`SIGSEGV (139)`**. | Własny backend `dlopen("libEGL.so")` + `dlopen("libGLESv2.so")` z `fbdev_window` (`1280×720`). |
 | **Demon OSD na `malifb`** | Migotanie, konflikt dostępu do bufora ekranu. | Zatrzymanie OSD w `HybridOS/boot/run.sh` przed startem karuzeli. |
