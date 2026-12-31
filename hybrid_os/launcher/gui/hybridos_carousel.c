@@ -1,0 +1,1048 @@
+/* ============================================================================
+ * THEA1200 Hybrid OS v3 — natywna karuzela (100% autorski kod, licencja MIT)
+ * ============================================================================
+ * ZERO kodu z Amiga Game Manager (AGM), ZERO GPLv3, ZERO zaleznosci poza SDL2.
+ *
+ * Kompilacja (armhf THEA1200):
+ *   arm-linux-gnueabihf-gcc -O2 -Wall -I/usr/include/SDL2 \
+ *     -o hybridos_carousel hybridos_carousel.c -lSDL2 -lm -lpthread -lrt
+ *
+ * Kod wyjscia:
+ *   0  — wyjscie do systemu THEA1200
+ *   77 — przelacz na 64-bitowy Linux Desktop & Settings (petla w boot/run.sh)
+ * ============================================================================
+ */
+
+#define _GNU_SOURCE
+#include <SDL.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <glob.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#ifdef HAVE_STB_IMAGE
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#include "stb_image.h"
+#endif
+
+#define SCR_W       1280
+#define SCR_H       720
+#define MAX_ITEMS   32768
+#define MAX_FILTERS 8
+#define MAX_META    32768
+#define MAX_COVERS  16384
+#define LIST_ROWS   12
+#define ROW_H       40
+#define LIST_X      48
+#define LIST_Y      128
+#define LIST_W      752
+#define FP_COLS     6
+
+/* Paleta HybridOS v3 (styl AGS / Amiga Cyan) */
+#define COL_BG      0xFF0A0F1EU
+#define COL_PANEL   0xFF11182CU
+#define COL_PANEL2  0xFF17213AU
+#define COL_BORDER  0xFF283757U
+#define COL_CYAN    0xFF00B4D8U
+#define COL_CYAN_HI 0xFF00E5FFU
+#define COL_TEXT    0xFFE5ECF6U
+#define COL_MUTED   0xFF94A3B8U
+#define COL_DIM     0xFF64748BU
+#define COL_WHITE   0xFFFFFFFFU
+#define COL_WARN    0xFFFFD166U
+#define COL_RED     0xFF7F1D1DU
+#define COL_PICK    0xFF0284C7U
+
+/* Minimalny font bitmapowy 5x7 (ASCII 32..126, czysta tabela MIT) */
+static const uint8_t FONT5X7[95][5] = {
+    {0x00,0x00,0x00,0x00,0x00},{0x00,0x00,0x5F,0x00,0x00},{0x00,0x07,0x00,0x07,0x00},{0x14,0x7F,0x14,0x7F,0x14},
+    {0x24,0x2A,0x7F,0x2A,0x12},{0x23,0x13,0x08,0x64,0x62},{0x36,0x49,0x55,0x22,0x50},{0x00,0x05,0x03,0x00,0x00},
+    {0x00,0x1C,0x22,0x41,0x00},{0x00,0x41,0x22,0x1C,0x00},{0x14,0x08,0x3E,0x08,0x14},{0x08,0x08,0x3E,0x08,0x08},
+    {0x00,0x50,0x30,0x00,0x00},{0x08,0x08,0x08,0x08,0x08},{0x00,0x60,0x60,0x00,0x00},{0x20,0x10,0x08,0x04,0x02},
+    {0x3E,0x51,0x49,0x45,0x3E},{0x00,0x42,0x7F,0x40,0x00},{0x42,0x61,0x51,0x49,0x46},{0x21,0x41,0x45,0x4B,0x31},
+    {0x18,0x14,0x12,0x7F,0x10},{0x27,0x45,0x45,0x45,0x39},{0x3C,0x4A,0x49,0x49,0x30},{0x01,0x71,0x09,0x05,0x03},
+    {0x36,0x49,0x49,0x49,0x36},{0x06,0x49,0x49,0x29,0x1E},{0x00,0x36,0x36,0x00,0x00},{0x00,0x56,0x36,0x00,0x00},
+    {0x08,0x14,0x22,0x41,0x00},{0x14,0x14,0x14,0x14,0x14},{0x00,0x41,0x22,0x14,0x08},{0x02,0x01,0x51,0x09,0x06},
+    {0x32,0x49,0x79,0x41,0x3E},{0x7E,0x11,0x11,0x11,0x7E},{0x7F,0x49,0x49,0x49,0x36},{0x3E,0x41,0x41,0x41,0x22},
+    {0x7F,0x41,0x41,0x22,0x1C},{0x7F,0x49,0x49,0x49,0x41},{0x7F,0x09,0x09,0x09,0x01},{0x3E,0x41,0x49,0x49,0x7A},
+    {0x7F,0x08,0x08,0x08,0x7F},{0x00,0x41,0x7F,0x41,0x00},{0x20,0x40,0x41,0x3F,0x01},{0x7F,0x08,0x14,0x22,0x41},
+    {0x7F,0x40,0x40,0x40,0x40},{0x7F,0x02,0x0C,0x02,0x7F},{0x7F,0x04,0x08,0x10,0x7F},{0x3E,0x41,0x41,0x41,0x3E},
+    {0x7F,0x09,0x09,0x09,0x06},{0x3E,0x41,0x51,0x21,0x5E},{0x7F,0x09,0x19,0x29,0x46},{0x46,0x49,0x49,0x49,0x31},
+    {0x01,0x01,0x7F,0x01,0x01},{0x3F,0x40,0x40,0x40,0x3F},{0x1F,0x20,0x40,0x20,0x1F},{0x3F,0x40,0x38,0x40,0x3F},
+    {0x63,0x14,0x08,0x14,0x63},{0x07,0x08,0x70,0x08,0x07},{0x61,0x51,0x49,0x45,0x43},{0x00,0x7F,0x41,0x41,0x00},
+    {0x02,0x04,0x08,0x10,0x20},{0x00,0x41,0x41,0x7F,0x00},{0x04,0x02,0x01,0x02,0x04},{0x40,0x40,0x40,0x40,0x40},
+    {0x00,0x01,0x02,0x04,0x00},{0x20,0x54,0x54,0x54,0x78},{0x7F,0x48,0x44,0x44,0x38},{0x38,0x44,0x44,0x44,0x20},
+    {0x38,0x44,0x44,0x48,0x7F},{0x38,0x54,0x54,0x54,0x18},{0x08,0x7E,0x09,0x01,0x02},{0x0C,0x52,0x52,0x52,0x3E},
+    {0x7F,0x08,0x04,0x04,0x78},{0x00,0x44,0x7D,0x40,0x00},{0x20,0x40,0x44,0x3D,0x00},{0x7F,0x10,0x28,0x44,0x00},
+    {0x00,0x41,0x7F,0x40,0x00},{0x7C,0x04,0x18,0x04,0x78},{0x7C,0x08,0x04,0x04,0x78},{0x38,0x44,0x44,0x44,0x38},
+    {0x7C,0x14,0x14,0x14,0x08},{0x08,0x14,0x14,0x18,0x7C},{0x7C,0x08,0x04,0x04,0x08},{0x48,0x54,0x54,0x54,0x20},
+    {0x04,0x3F,0x44,0x40,0x20},{0x3C,0x40,0x40,0x20,0x7C},{0x1C,0x20,0x40,0x20,0x1C},{0x3C,0x40,0x30,0x40,0x3C},
+    {0x44,0x28,0x10,0x28,0x44},{0x0C,0x50,0x50,0x50,0x3C},{0x44,0x64,0x54,0x4C,0x44},{0x00,0x08,0x36,0x41,0x00},
+    {0x00,0x00,0x7F,0x00,0x00},{0x00,0x41,0x36,0x08,0x00},{0x08,0x04,0x08,0x10,0x08}
+};
+
+typedef enum { T_WHD = 0, T_ADF, T_HDF } ItemType;
+typedef enum { C_GAME = 0, C_DEMO, C_APP } ItemCat;
+typedef enum { TAB_ALL = 0, TAB_FAV, TAB_GAMES, TAB_DEMOS, TAB_APPS, TAB_WHD, TAB_ADF, TAB_HDF, TAB_N } Tab;
+typedef enum { SORT_AZ = 0, SORT_ZA, SORT_YR_NEW, SORT_YR_OLD, SORT_PACK, SORT_N } SortMode;
+typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH } Page;
+
+typedef struct {
+    char *name;
+    char *file;
+    char *path;        /* pelna sciezka do .hdf / .adf / .lha / pack .cfg */
+    char *slave;       /* dla paczek PFS3/PDS3 */
+    char *source;      /* AGS / AMiNIMiga / AmigaVision / Demos / USB */
+    char *arch;        /* A500 / A600 / A1200 / A4000 / CD32 */
+    char *genre;
+    char *pub;
+    char *about;
+    char *cover;
+    int year;
+    int type;          /* ItemType */
+    int cat;           /* ItemCat */
+    int fav;
+} Item;
+
+typedef struct { char *key, *year, *genre, *pub, *about; } MetaRec;
+typedef struct { char *key, *path; } CoverRec;
+
+static const char *const TAB_NAMES[TAB_N] = { "All", "Fav", "Games", "Demos", "Apps", "WHD", "ADF", "HDF" };
+static const char *const SORT_NAMES[SORT_N] = { "A-Z", "Z-A", "Year v", "Year ^", "Pack" };
+static const char *const FP_TAGS[] = {
+    "Demo", "Game", "App", "AGA", "CD32", "A500",
+    "A600", "A1200", "A4000", "80s", "90s", "2000s",
+    "2010s", "2020s", "2023", "2024", "2025", "2026",
+    "AGS", "AMiNIMiga", "AmigaVision", "Demos", "Clear", "Done"
+};
+enum { FP_N = (int)(sizeof FP_TAGS / sizeof FP_TAGS[0]) };
+
+static const char *g_here = "/tmp/hybridos_car";
+static const char *g_mnt = "/tmp/mnt";
+static char g_usb[256];
+static char g_msg[160];
+static uint32_t g_msg_until;
+
+static uint32_t g_fb[SCR_W * SCR_H];
+static SDL_Window *g_win;
+static SDL_Renderer *g_ren;
+static SDL_Texture *g_tex;
+static SDL_GameController *g_pad;
+
+static Item *g_all[MAX_ITEMS];
+static int g_nall;
+static Item *g_view[MAX_ITEMS];
+static int g_nview;
+
+static MetaRec *g_meta;
+static int g_nmeta;
+static char *g_meta_buf;
+
+static CoverRec *g_cov;
+static int g_ncov;
+
+static Tab g_tab = TAB_ALL;
+static SortMode g_sort = SORT_AZ;
+static Page g_page = PAGE_LIST;
+static int g_sel, g_menu_at, g_fp_at;
+static char g_filters[MAX_FILTERS][24];
+static int g_nfilters;
+static char g_search[32];
+static int g_search_len;
+static int g_exit_code;
+static int g_quit;
+
+/* Podglad okładki aktualnie wybranego tytułu */
+static const Item *g_pic_item;
+static uint32_t *g_pic_px;
+static int g_pic_w, g_pic_h;
+
+static void log_msg(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    fprintf(stderr, "\n");
+    va_end(ap);
+    fflush(stderr);
+}
+
+static void show_toast(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(g_msg, sizeof g_msg, fmt, ap);
+    va_end(ap);
+    g_msg_until = SDL_GetTicks() + 3000;
+}
+
+static void norm_key(const char *s, char *out, size_t cap) {
+    size_t j = 0;
+    int skip = 0;
+    for (; s && *s && j + 1 < cap; s++) {
+        if (*s == '(' || *s == '[') { skip++; continue; }
+        if (*s == ')' || *s == ']') { if (skip) skip--; continue; }
+        if (skip) continue;
+        if (isalnum((unsigned char)*s)) out[j++] = (char)tolower((unsigned char)*s);
+    }
+    out[j] = 0;
+}
+
+static int extract_year(const char *s) {
+    if (!s) return 0;
+    for (const char *p = s; p[0] && p[1] && p[2] && p[3]; p++) {
+        if (isdigit((unsigned char)p[0]) && isdigit((unsigned char)p[1]) &&
+            isdigit((unsigned char)p[2]) && isdigit((unsigned char)p[3])) {
+            int y = (p[0]-'0')*1000 + (p[1]-'0')*100 + (p[2]-'0')*10 + (p[3]-'0');
+            if (y >= 1984 && y <= 2026) return y;
+        }
+    }
+    return 0;
+}
+
+static char *read_file_alloc(const char *path, long max_bytes, long *out_len) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (sz < 0 || (max_bytes > 0 && sz > max_bytes)) { fclose(f); return NULL; }
+    char *buf = malloc((size_t)sz + 1);
+    if (!buf) { fclose(f); return NULL; }
+    long rd = (long)fread(buf, 1, (size_t)sz, f);
+    fclose(f);
+    buf[rd] = 0;
+    if (out_len) *out_len = rd;
+    return buf;
+}
+
+static void write_sysfs(const char *path, const char *val) {
+    int fd = open(path, O_WRONLY);
+    if (fd >= 0) { ssize_t r = write(fd, val, strlen(val)); (void)r; close(fd); }
+}
+
+static void set_cpu_turbo(int on) {
+    if (on) {
+        write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor", "performance\n");
+        write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq", "1800000\n");
+    } else {
+        write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq", "1488000\n");
+        write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor", "ondemand\n");
+    }
+}
+
+/* ---------- Rysowanie na buforze 1280x720 ARGB ---------- */
+static void fill_rect(int x, int y, int w, int h, uint32_t col) {
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > SCR_W) w = SCR_W - x;
+    if (y + h > SCR_H) h = SCR_H - y;
+    for (int j = y; j < y + h; j++) {
+        uint32_t *row = g_fb + j * SCR_W + x;
+        for (int i = 0; i < w; i++) row[i] = col;
+    }
+}
+
+static void draw_border(int x, int y, int w, int h, int t, uint32_t col) {
+    fill_rect(x, y, w, t, col);
+    fill_rect(x, y + h - t, w, t, col);
+    fill_rect(x, y, t, h, col);
+    fill_rect(x + w - t, y, t, h, col);
+}
+
+static void draw_char(int x, int y, char c, int sc, uint32_t col) {
+    if (c < 32 || c > 126) c = '?';
+    const uint8_t *g = FONT5X7[(unsigned char)c - 32];
+    for (int i = 0; i < 5; i++) {
+        uint8_t bits = g[i];
+        for (int j = 0; j < 7; j++) {
+            if (bits & (1 << j)) fill_rect(x + i * sc, y + j * sc, sc, sc, col);
+        }
+    }
+}
+
+static int text_w(const char *s, int sc) {
+    return s ? (int)strlen(s) * 6 * sc : 0;
+}
+
+static void draw_text(int x, int y, const char *s, int sc, uint32_t col, int max_w) {
+    if (!s) return;
+    int cx = x;
+    for (; *s; s++) {
+        if (max_w > 0 && cx + 6 * sc > x + max_w) break;
+        draw_char(cx, y, *s, sc, col);
+        cx += 6 * sc;
+    }
+}
+
+static void draw_badge(int x, int y, const char *txt, uint32_t bg, uint32_t fg, int sc) {
+    int tw = text_w(txt, sc);
+    int w = tw + 16;
+    int h = 7 * sc + 10;
+    fill_rect(x, y, w, h, bg);
+    draw_text(x + 8, y + 5, txt, sc, fg, 0);
+}
+
+/* ---------- Baza metadata.db i indeks okładek ---------- */
+static int meta_cmp(const void *a, const void *b) {
+    return strcmp(((const MetaRec *)a)->key, ((const MetaRec *)b)->key);
+}
+
+static void load_metadata(const char *usb) {
+    char p[512];
+    snprintf(p, sizeof p, "%s/HybridOS/metadata.db", usb);
+    long len = 0;
+    g_meta_buf = read_file_alloc(p, 16 << 20, &len);
+    if (!g_meta_buf) return;
+    g_meta = calloc(MAX_META, sizeof(MetaRec));
+    for (char *ln = strtok(g_meta_buf, "\r\n"); ln && g_nmeta < MAX_META; ln = strtok(NULL, "\r\n")) {
+        char *k = ln;
+        char *y = strchr(k, '\t'); if (!y) continue; *y++ = 0;
+        char *gr = strchr(y, '\t'); if (!gr) continue; *gr++ = 0;
+        char *pb = strchr(gr, '\t'); if (!pb) continue; *pb++ = 0;
+        char *ab = strchr(pb, '\t'); if (!ab) continue; *ab++ = 0;
+        if (!*k) continue;
+        g_meta[g_nmeta++] = (MetaRec){ k, y, gr, pb, ab };
+    }
+    if (g_nmeta > 1) qsort(g_meta, (size_t)g_nmeta, sizeof(MetaRec), meta_cmp);
+    log_msg("metadata.db: %d wpisow", g_nmeta);
+}
+
+static void apply_metadata(Item *it) {
+    if (!g_nmeta || !it) return;
+    char k[64];
+    norm_key(it->name, k, sizeof k);
+    MetaRec q = { k };
+    MetaRec *m = strlen(k) >= 2 ? bsearch(&q, g_meta, (size_t)g_nmeta, sizeof(MetaRec), meta_cmp) : NULL;
+    if (!m && it->file) {
+        norm_key(it->file, k, sizeof k);
+        m = strlen(k) >= 2 ? bsearch(&q, g_meta, (size_t)g_nmeta, sizeof(MetaRec), meta_cmp) : NULL;
+    }
+    if (!m) return;
+    if (!it->year && m->year[0]) it->year = atoi(m->year);
+    if (!it->genre && m->genre[0]) it->genre = strdup(m->genre);
+    if (!it->pub && m->pub[0]) it->pub = strdup(m->pub);
+    if (!it->about && m->about[0]) it->about = strdup(m->about);
+    if (m->genre[0] && strcasestr(m->genre, "AGA") && (!it->arch || !strcasecmp(it->arch, "A500"))) {
+        free(it->arch);
+        it->arch = strdup("A1200");
+    }
+}
+
+static int cov_cmp(const void *a, const void *b) {
+    return strcmp(((const CoverRec *)a)->key, ((const CoverRec *)b)->key);
+}
+
+static void load_covers_dir(const char *dir) {
+    DIR *d = opendir(dir);
+    if (!d) return;
+    if (!g_cov) g_cov = calloc(MAX_COVERS, sizeof(CoverRec));
+    struct dirent *e;
+    while ((e = readdir(d)) && g_ncov < MAX_COVERS) {
+        if (e->d_name[0] == '.') continue;
+        const char *ext = strrchr(e->d_name, '.');
+        if (!ext || (strcasecmp(ext, ".png") && strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg"))) continue;
+        char stem[256];
+        size_t slen = (size_t)(ext - e->d_name);
+        if (slen >= sizeof stem) slen = sizeof stem - 1;
+        memcpy(stem, e->d_name, slen);
+        stem[slen] = 0;
+        char k[64];
+        norm_key(stem, k, sizeof k);
+        if (strlen(k) < 2) continue;
+        char full[512];
+        snprintf(full, sizeof full, "%s/%s", dir, e->d_name);
+        g_cov[g_ncov].key = strdup(k);
+        g_cov[g_ncov].path = strdup(full);
+        g_ncov++;
+    }
+    closedir(d);
+    if (g_ncov > 1) qsort(g_cov, (size_t)g_ncov, sizeof(CoverRec), cov_cmp);
+    log_msg("okladki (%s): %d kluczy", dir, g_ncov);
+}
+
+static char *find_cover(const char *name) {
+    if (!g_ncov || !name) return NULL;
+    char k[64];
+    norm_key(name, k, sizeof k);
+    if (strlen(k) < 2) return NULL;
+    CoverRec q = { k };
+    CoverRec *hit = bsearch(&q, g_cov, (size_t)g_ncov, sizeof(CoverRec), cov_cmp);
+    return hit ? strdup(hit->path) : NULL;
+}
+
+/* ---------- Skanowanie USB i indeksow *.idx ---------- */
+static void add_item(Item *it) {
+    if (g_nall >= MAX_ITEMS) { free(it); return; }
+    if (!it->year) it->year = extract_year(it->name);
+    if (!it->arch) {
+        if (strcasestr(it->name, "CD32")) it->arch = strdup("CD32");
+        else if (strcasestr(it->name, "AGA") || it->type == T_HDF) it->arch = strdup("A1200");
+        else it->arch = strdup("A500");
+    }
+    apply_metadata(it);
+    it->cover = find_cover(it->name);
+    if (!it->cover && it->file) it->cover = find_cover(it->file);
+    g_all[g_nall++] = it;
+}
+
+static void load_pack_indices(const char *usb) {
+    char idir[512];
+    snprintf(idir, sizeof idir, "%s/HybridOS/index", usb);
+    DIR *d = opendir(idir);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        size_t n = strlen(e->d_name);
+        if (n < 5 || strcasecmp(e->d_name + n - 4, ".idx")) continue;
+        char pack[128];
+        snprintf(pack, sizeof pack, "%.*s", (int)(n - 4), e->d_name);
+        char pdir[512];
+        snprintf(pdir, sizeof pdir, "%s/%s", usb, pack);
+        struct stat st;
+        if (stat(pdir, &st) || !S_ISDIR(st.st_mode)) continue;
+
+        char ipath[512];
+        snprintf(ipath, sizeof ipath, "%s/%s", idir, e->d_name);
+        char *txt = read_file_alloc(ipath, 8 << 20, NULL);
+        if (!txt) continue;
+        int added = 0;
+        for (char *ln = strtok(txt, "\r\n"); ln && g_nall < MAX_ITEMS; ln = strtok(NULL, "\r\n")) {
+            if (!*ln || *ln == '#') continue;
+            char *name = ln;
+            char *slave = strchr(name, '\t'); if (!slave) continue; *slave++ = 0;
+            char *pcfg = strchr(slave, '\t'); if (!pcfg) continue; *pcfg++ = 0;
+            char *cat = strchr(pcfg, '\t'); if (cat) *cat++ = 0;
+            char *stem = cat ? strchr(cat, '\t') : NULL; if (stem) *stem++ = 0;
+            char full_cfg[512];
+            snprintf(full_cfg, sizeof full_cfg, "%s/%s", usb, pcfg);
+            if (access(full_cfg, R_OK)) continue;
+            Item *it = calloc(1, sizeof(Item));
+            it->name = strdup(name);
+            it->file = strdup(stem && *stem ? stem : name);
+            it->path = strdup(full_cfg);
+            it->slave = strdup(slave);
+            it->source = strdup(pack);
+            it->type = T_WHD;
+            it->cat = (cat && (*cat == 'D' || *cat == 'd')) ? C_DEMO :
+                      (cat && (*cat == 'P' || *cat == 'p')) ? C_APP : C_GAME;
+            add_item(it);
+            added++;
+        }
+        free(txt);
+        log_msg("paczka %s: +%d pozycji", pack, added);
+    }
+    closedir(d);
+}
+
+static void scan_dir(const char *usb, const char *sub, int def_cat) {
+    char dpath[512];
+    snprintf(dpath, sizeof dpath, "%s/%s", usb, sub);
+    DIR *d = opendir(dpath);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d)) && g_nall < MAX_ITEMS) {
+        if (e->d_name[0] == '.') continue;
+        const char *ext = strrchr(e->d_name, '.');
+        if (!ext) continue;
+        int t = -1;
+        if (!strcasecmp(ext, ".hdf")) t = T_HDF;
+        else if (!strcasecmp(ext, ".adf")) t = T_ADF;
+        else if (!strcasecmp(ext, ".lha")) t = T_WHD;
+        if (t < 0) continue;
+        Item *it = calloc(1, sizeof(Item));
+        size_t slen = (size_t)(ext - e->d_name);
+        char stem[256];
+        if (slen >= sizeof stem) slen = sizeof stem - 1;
+        memcpy(stem, e->d_name, slen);
+        stem[slen] = 0;
+        it->name = strdup(stem);
+        it->file = strdup(stem);
+        char full[512];
+        snprintf(full, sizeof full, "%s/%s", dpath, e->d_name);
+        it->path = strdup(full);
+        it->source = strdup(sub);
+        it->type = t;
+        it->cat = def_cat;
+        add_item(it);
+    }
+    closedir(d);
+}
+
+static void load_favourites(void) {
+    if (!*g_usb) return;
+    char p[512];
+    snprintf(p, sizeof p, "%s/HybridOS/favourites.txt", g_usb);
+    char *txt = read_file_alloc(p, 1 << 20, NULL);
+    if (!txt) return;
+    for (char *ln = strtok(txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
+        for (int i = 0; i < g_nall; i++) {
+            if (!strcmp(g_all[i]->name, ln)) g_all[i]->fav = 1;
+        }
+    }
+    free(txt);
+}
+
+static void save_favourites(void) {
+    if (!*g_usb) return;
+    char p[512];
+    snprintf(p, sizeof p, "%s/HybridOS/favourites.txt", g_usb);
+    FILE *f = fopen(p, "w");
+    if (!f) return;
+    for (int i = 0; i < g_nall; i++) {
+        if (g_all[i]->fav) fprintf(f, "%s\n", g_all[i]->name);
+    }
+    fclose(f);
+}
+
+static void find_usb_and_load(void) {
+    const char *env_usb = getenv("HYBRIDOS_USB");
+    if (env_usb && !access(env_usb, R_OK)) {
+        snprintf(g_usb, sizeof g_usb, "%s", env_usb);
+    } else {
+        for (int u = 0; u < 4; u++) {
+            char cand[256], test[300];
+            snprintf(cand, sizeof cand, "%s/usb%d", g_mnt, u);
+            snprintf(test, sizeof test, "%s/HybridOS", cand);
+            struct stat st;
+            if (!stat(test, &st) && S_ISDIR(st.st_mode)) {
+                snprintf(g_usb, sizeof g_usb, "%s", cand);
+                break;
+            }
+        }
+    }
+    if (!*g_usb) { log_msg("Nie znaleziono USB z HybridOS/"); return; }
+    log_msg("USB: %s", g_usb);
+    load_metadata(g_usb);
+    load_covers_dir("/tmp/covers_amiga");
+    scan_dir(g_usb, "Demos", C_DEMO);
+    scan_dir(g_usb, "Games", C_GAME);
+    scan_dir(g_usb, "WHDLoad", C_GAME);
+    scan_dir(g_usb, "ADF", C_GAME);
+    scan_dir(g_usb, "Programs", C_APP);
+    load_pack_indices(g_usb);
+    load_favourites();
+    log_msg("Razem wczytano: %d pozycji", g_nall);
+}
+
+/* ---------- Wielokrotne filtry (AND) i sortowanie ---------- */
+static int has_filter(const char *tag) {
+    for (int i = 0; i < g_nfilters; i++) if (!strcasecmp(g_filters[i], tag)) return 1;
+    return 0;
+}
+
+static void toggle_filter(const char *tag) {
+    for (int i = 0; i < g_nfilters; i++) {
+        if (!strcasecmp(g_filters[i], tag)) {
+            for (int j = i; j < g_nfilters - 1; j++) strcpy(g_filters[j], g_filters[j + 1]);
+            g_nfilters--;
+            return;
+        }
+    }
+    if (g_nfilters < MAX_FILTERS) snprintf(g_filters[g_nfilters++], sizeof g_filters[0], "%s", tag);
+}
+
+static void add_search_tokens(const char *text) {
+    char buf[64];
+    snprintf(buf, sizeof buf, "%s", text);
+    for (char *tok = strtok(buf, " \t,;+"); tok; tok = strtok(NULL, " \t,;+")) {
+        if (*tok && !has_filter(tok) && g_nfilters < MAX_FILTERS)
+            snprintf(g_filters[g_nfilters++], sizeof g_filters[0], "%s", tok);
+    }
+}
+
+static int match_tag(const Item *it, const char *tag) {
+    if (!strcasecmp(tag, "demo")) return it->cat == C_DEMO;
+    if (!strcasecmp(tag, "demos")) return it->cat == C_DEMO || (it->source && !strcasecmp(it->source, "Demos"));
+    if (!strcasecmp(tag, "game") || !strcasecmp(tag, "games")) return it->cat == C_GAME;
+    if (!strcasecmp(tag, "app") || !strcasecmp(tag, "apps")) return it->cat == C_APP;
+    if (!strcasecmp(tag, "80s")) return it->year >= 1980 && it->year <= 1989;
+    if (!strcasecmp(tag, "90s")) return it->year >= 1990 && it->year <= 1999;
+    if (!strcasecmp(tag, "2000s")) return it->year >= 2000 && it->year <= 2009;
+    if (!strcasecmp(tag, "2010s")) return it->year >= 2010 && it->year <= 2019;
+    if (!strcasecmp(tag, "2020s")) return it->year >= 2020;
+    if (!strcasecmp(tag, "A500") || !strcasecmp(tag, "A600") || !strcasecmp(tag, "A1200") ||
+        !strcasecmp(tag, "A4000") || !strcasecmp(tag, "CD32"))
+        return it->arch && !strcasecmp(it->arch, tag);
+    if (!strcasecmp(tag, "AGA"))
+        return (it->arch && (!strcasecmp(it->arch, "A1200") || !strcasecmp(it->arch, "A4000") || !strcasecmp(it->arch, "CD32"))) ||
+               (it->genre && strcasestr(it->genre, "AGA")) || strcasestr(it->name, "AGA");
+    if (!strcasecmp(tag, "AGS") || !strcasecmp(tag, "AMiNIMiga") || !strcasecmp(tag, "AmigaVision"))
+        return it->source && !strcasecmp(it->source, tag);
+    if (strlen(tag) == 4 && isdigit((unsigned char)tag[0]) && isdigit((unsigned char)tag[1]) &&
+        isdigit((unsigned char)tag[2]) && isdigit((unsigned char)tag[3])) {
+        int y = atoi(tag);
+        return it->year == y || strstr(it->name, tag) != NULL;
+    }
+    return strcasestr(it->name, tag) ||
+           (it->pub && strcasestr(it->pub, tag)) ||
+           (it->genre && strcasestr(it->genre, tag)) ||
+           (it->source && strcasestr(it->source, tag));
+}
+
+static int item_cmp(const void *a, const void *b) {
+    const Item *x = *(const Item *const *)a;
+    const Item *y = *(const Item *const *)b;
+    if (g_sort == SORT_ZA) return strcasecmp(y->name, x->name);
+    if (g_sort == SORT_YR_NEW) {
+        if (x->year != y->year) return (y->year ? y->year : 0) - (x->year ? x->year : 0);
+        return strcasecmp(x->name, y->name);
+    }
+    if (g_sort == SORT_YR_OLD) {
+        int ax = x->year ? x->year : 9999;
+        int ay = y->year ? y->year : 9999;
+        if (ax != ay) return ax - ay;
+        return strcasecmp(x->name, y->name);
+    }
+    if (g_sort == SORT_PACK) {
+        int c = strcasecmp(x->source ? x->source : "", y->source ? y->source : "");
+        return c ? c : strcasecmp(x->name, y->name);
+    }
+    return strcasecmp(x->name, y->name);
+}
+
+static void rebuild_view(void) {
+    const Item *keep = g_nview > 0 && g_sel < g_nview ? g_view[g_sel] : NULL;
+    g_nview = 0;
+    for (int i = 0; i < g_nall; i++) {
+        Item *it = g_all[i];
+        if (g_tab == TAB_FAV && !it->fav) continue;
+        if (g_tab == TAB_GAMES && it->cat != C_GAME) continue;
+        if (g_tab == TAB_DEMOS && it->cat != C_DEMO) continue;
+        if (g_tab == TAB_APPS && it->cat != C_APP) continue;
+        if (g_tab == TAB_WHD && it->type != T_WHD) continue;
+        if (g_tab == TAB_ADF && it->type != T_ADF) continue;
+        if (g_tab == TAB_HDF && it->type != T_HDF) continue;
+        int ok = 1;
+        for (int f = 0; f < g_nfilters; f++) {
+            if (!match_tag(it, g_filters[f])) { ok = 0; break; }
+        }
+        if (ok) g_view[g_nview++] = it;
+    }
+    if (g_nview > 1) qsort(g_view, (size_t)g_nview, sizeof(Item *), item_cmp);
+    g_sel = 0;
+    if (keep) {
+        for (int i = 0; i < g_nview; i++) if (g_view[i] == keep) { g_sel = i; break; }
+    }
+}
+
+/* ---------- Uruchamianie Amiberry ---------- */
+static void launch_item(const Item *it) {
+    if (!it || !it->path) return;
+    char cfg[512];
+    snprintf(cfg, sizeof cfg, "%s/game.cfg", g_here);
+    mkdir(g_here, 0755);
+
+    const char *model = (it->type == T_ADF && (!it->arch || strcasecmp(it->arch, "A1200"))) ? "A500R130" : "A1200R310";
+    if (it->type == T_HDF) {
+        size_t plen = strlen(it->path);
+        char side[512];
+        snprintf(side, sizeof side, "%.*s.cfg", (int)(plen > 4 ? plen - 4 : plen), it->path);
+        char *txt = read_file_alloc(side, 256 << 10, NULL);
+        if (txt) {
+            if (strstr(txt, "cpu_model=68060") || strstr(txt, "cpu_model=68040") || strstr(txt, "manhattan.amiga_model=A4000"))
+                model = "A4000";
+            FILE *f = fopen(cfg, "w");
+            if (f) { fputs(txt, f); fclose(f); }
+            free(txt);
+        } else {
+            FILE *f = fopen(cfg, "w");
+            if (!f) return;
+            fprintf(f,
+                "kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068.A1200\n"
+                "chipset=aga\nchipmem_size=4\nfastmem_size=8\nz3mem_size=32\n"
+                "cpu_model=68020\ncpu_speed=max\ncachesize=0\n"
+                "immediate_blits=true\nwaiting_blits=disabled\nfast_copper=true\n"
+                "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
+                "sound_output=normal\nsound_max_buff=8192\n"
+                "hardfile2=rw,DH0:%s,32,1,2,512,0,,uae0\n", it->path);
+            fclose(f);
+        }
+    } else if (it->type == T_ADF) {
+        FILE *f = fopen(cfg, "w");
+        if (!f) return;
+        fprintf(f,
+            "floppy0=%s\nfloppy0type=0\ngfx_linemode=none\namiberry.gfx_auto_crop=true\n"
+            "amiberry.joyport_allow_quit=true\nsound_output=normal\nsound_max_buff=8192\n", it->path);
+        fclose(f);
+    } else if (it->slave) {
+        char *txt = read_file_alloc(it->path, 256 << 10, NULL);
+        if (!txt) { show_toast("Brak pliku .cfg paczki"); return; }
+        FILE *f = fopen(cfg, "w");
+        if (!f) { free(txt); return; }
+        fputs(txt, f);
+        fclose(f);
+        free(txt);
+    } else {
+        show_toast("Format .lha wymaga paczki WHDLoad");
+        return;
+    }
+
+    char *arg[] = {
+        "/usr/bin/amiberry", "-G", "-ssoe",
+        "-controllerdb", "/usr/share/manhattan/data/gamecontrollerdb.txt",
+        "-s", "amiberry.gfx_scale=dynamicfit",
+        "-s", "amiberry.ignore_gui=yes",
+        "--model", (char *)model,
+        "--config-overlay", cfg,
+        "-s", "amiberry.allow_escape_quit_reset=yes",
+        "-s", "amiberry.quit_key_hold_time=0",
+        "-s", "amiberry.joyport_allow_quit=yes",
+        NULL
+    };
+
+    if (g_tex) SDL_DestroyTexture(g_tex), g_tex = NULL;
+    if (g_ren) SDL_DestroyRenderer(g_ren), g_ren = NULL;
+    if (g_win) SDL_DestroyWindow(g_win), g_win = NULL;
+
+    sync();
+    write_sysfs("/proc/sys/vm/drop_caches", "3\n");
+    set_cpu_turbo(1);
+    pid_t pid = fork();
+    if (pid == 0) {
+        setpriority(PRIO_PROCESS, 0, -10);
+        execv("/usr/bin/amiberry", arg);
+        _exit(127);
+    }
+    int st = 0;
+    if (pid > 0) while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+    set_cpu_turbo(0);
+    if ((st >> 8) != 0) show_toast("Emulator zakonczony kodem %d", st >> 8);
+
+    g_win = SDL_CreateWindow("THEA1200 Hybrid OS v3", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SCR_W, SCR_H, 0);
+    g_ren = SDL_CreateRenderer(g_win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCR_W, SCR_H);
+}
+
+/* ---------- Rysowanie ekranow ---------- */
+static void load_selected_cover(const Item *it) {
+    if (g_pic_item == it) return;
+    g_pic_item = it;
+    free(g_pic_px); g_pic_px = NULL; g_pic_w = g_pic_h = 0;
+#ifdef HAVE_STB_IMAGE
+    if (!it || !it->cover) return;
+    int w = 0, h = 0, n = 0;
+    unsigned char *im = stbi_load(it->cover, &w, &h, &n, 4);
+    if (!im || w <= 0 || h <= 0) { if (im) stbi_image_free(im); return; }
+    int dw = 384, dh = 240;
+    g_pic_px = malloc((size_t)dw * (size_t)dh * 4);
+    for (int j = 0; j < dh; j++) {
+        int sy = j * h / dh;
+        for (int i = 0; i < dw; i++) {
+            int sx = i * w / dw;
+            unsigned char *p = im + (sy * w + sx) * 4;
+            g_pic_px[j * dw + i] = 0xFF000000U | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
+        }
+    }
+    g_pic_w = dw; g_pic_h = dh;
+    stbi_image_free(im);
+#else
+    (void)it;
+#endif
+}
+
+static void draw_main(void) {
+    fill_rect(0, 0, SCR_W, SCR_H, COL_BG);
+    /* Pasek zakladek */
+    fill_rect(0, 0, SCR_W, 68, COL_PANEL);
+    int tx = 48;
+    for (int i = 0; i < TAB_N; i++) {
+        int on = (i == (int)g_tab);
+        int w = text_w(TAB_NAMES[i], 2);
+        draw_text(tx, 24, TAB_NAMES[i], 2, on ? COL_WHITE : COL_MUTED, 0);
+        if (on) fill_rect(tx, 48, w, 4, COL_CYAN_HI);
+        tx += w + 28;
+    }
+    char stat[64];
+    snprintf(stat, sizeof stat, "%d/%d  %s", g_nview ? g_sel + 1 : 0, g_nview, SORT_NAMES[g_sort]);
+    draw_text(SCR_W - 48 - text_w(stat, 2), 24, stat, 2, COL_CYAN_HI, 0);
+
+    /* Pasek aktywnych filtrow */
+    int fx = 48, fy = 80;
+    if (g_nfilters) {
+        draw_text(fx, fy + 6, "Filtry:", 2, COL_MUTED, 0); fx += 96;
+        for (int i = 0; i < g_nfilters && fx < 1080; i++) {
+            char b[32]; snprintf(b, sizeof b, "%s x", g_filters[i]);
+            draw_badge(fx, fy, b, COL_PICK, COL_WHITE, 2);
+            fx += text_w(b, 2) + 24;
+        }
+    } else {
+        draw_text(fx, fy + 6, "L/R:Zakladka  Lewo/Prawo:Strona  X:Szukaj  Y:Ulubione  MENU/F8:Filtry", 2, COL_DIM, 1180);
+    }
+
+    /* Lista */
+    fill_rect(LIST_X - 8, LIST_Y - 8, LIST_W + 16, LIST_ROWS * ROW_H + 16, COL_PANEL);
+    int first = g_sel - LIST_ROWS / 2;
+    if (first > g_nview - LIST_ROWS) first = g_nview - LIST_ROWS;
+    if (first < 0) first = 0;
+    for (int r = 0; r < LIST_ROWS && first + r < g_nview; r++) {
+        int idx = first + r;
+        const Item *it = g_view[idx];
+        int y = LIST_Y + r * ROW_H;
+        int on = (idx == g_sel);
+        if (on) fill_rect(LIST_X, y, LIST_W, ROW_H - 2, COL_PICK);
+        if (it->fav) draw_text(LIST_X + 8, y + 12, "*", 2, COL_WARN, 0);
+        draw_text(LIST_X + 28, y + 12, it->name, 2, on ? COL_WHITE : COL_TEXT, 430);
+        char mc[40] = "";
+        if (it->year && it->arch) snprintf(mc, sizeof mc, "%d %s", it->year, it->arch);
+        else if (it->year) snprintf(mc, sizeof mc, "%d", it->year);
+        else if (it->arch) snprintf(mc, sizeof mc, "%s", it->arch);
+        draw_text(LIST_X + 474, y + 12, mc, 2, on ? COL_WHITE : COL_CYAN_HI, 150);
+        const char *pk = it->source ? it->source : "";
+        const char *short_pk = !strcasecmp(pk, "AMiNIMiga") ? "AMM" :
+                               !strcasecmp(pk, "AmigaVision") ? "AV" :
+                               !strcasecmp(pk, "AGS") ? "AGS" :
+                               it->type == T_HDF ? "HDF" : it->type == T_ADF ? "ADF" : "WHD";
+        draw_badge(LIST_X + LIST_W - 72, y + 7, short_pk, on ? COL_WHITE : COL_PANEL2, on ? COL_PICK : COL_CYAN_HI, 2);
+    }
+    if (!g_nview) {
+        draw_text(LIST_X + 180, LIST_Y + 200, "Brak wynikow dla filtrow", 2, COL_WARN, 0);
+    }
+
+    /* Prawy panel szczegolow */
+    int rx = 824, rw = 408;
+    fill_rect(rx, LIST_Y - 8, rw, LIST_ROWS * ROW_H + 16, COL_PANEL);
+    if (g_nview > 0) {
+        const Item *cur = g_view[g_sel];
+        load_selected_cover(cur);
+        fill_rect(rx + 12, LIST_Y + 4, 384, 240, COL_PANEL2);
+        if (g_pic_px && g_pic_w == 384 && g_pic_h == 240) {
+            for (int j = 0; j < 240; j++) memcpy(g_fb + (LIST_Y + 4 + j) * SCR_W + rx + 12, g_pic_px + j * 384, 384 * 4);
+        } else {
+            draw_text(rx + 92, LIST_Y + 114, "Brak okladki PNG", 2, COL_DIM, 0);
+        }
+        draw_text(rx + 14, LIST_Y + 260, cur->name, 2, COL_WHITE, 380);
+        char info[120];
+        snprintf(info, sizeof info, "%s | %s | %d", cur->arch ? cur->arch : "A500", cur->source ? cur->source : "USB", cur->year);
+        draw_text(rx + 14, LIST_Y + 292, info, 2, COL_CYAN_HI, 380);
+        if (cur->pub && *cur->pub) draw_text(rx + 14, LIST_Y + 320, cur->pub, 2, COL_WARN, 380);
+        if (cur->genre && *cur->genre) draw_text(rx + 14, LIST_Y + 346, cur->genre, 2, COL_MUTED, 380);
+        if (cur->about && *cur->about) {
+            draw_text(rx + 14, LIST_Y + 382, cur->about, 2, COL_TEXT, 380);
+            if (strlen(cur->about) > 31) draw_text(rx + 14, LIST_Y + 404, cur->about + 31, 2, COL_TEXT, 380);
+        }
+    }
+
+    if (g_msg_until > SDL_GetTicks()) {
+        fill_rect(260, 646, 760, 44, COL_PANEL2);
+        draw_border(260, 646, 760, 44, 2, COL_WARN);
+        draw_text(286, 661, g_msg, 2, COL_WARN, 710);
+    } else {
+        draw_text(48, 658, "THEA1200 Hybrid OS v3 (MIT)   |   A: Start   |   MENU/START: Menu", 2, COL_DIM, 0);
+    }
+}
+
+static void draw_menu_overlay(void) {
+    static const char *const items[] = {
+        "Filtry (dodaj / usun)",
+        "Sortowanie",
+        "Wyszukaj tekst",
+        "Linux Desktop & Settings (64-bit)",
+        "Wyjdz z Hybrid OS"
+    };
+    int n = 5, x = 320, y = 170, w = 640, h = 360;
+    fill_rect(x, y, w, h, COL_PANEL);
+    draw_border(x, y, w, h, 3, COL_CYAN);
+    draw_text(x + 32, y + 24, "MENU HYBRIDOS v3", 3, COL_WHITE, 0);
+    for (int i = 0; i < n; i++) {
+        int ry = y + 86 + i * 48;
+        int on = (i == g_menu_at);
+        if (on) fill_rect(x + 20, ry, w - 40, 40, COL_PICK);
+        draw_text(x + 36, ry + 12, items[i], 2, on ? COL_WHITE : COL_TEXT, 0);
+        if (i == 1) draw_text(x + w - 160, ry + 12, SORT_NAMES[g_sort], 2, COL_CYAN_HI, 0);
+        if (i == 0 && g_nfilters) {
+            char b[24]; snprintf(b, sizeof b, "%d aktyw.", g_nfilters);
+            draw_text(x + w - 160, ry + 12, b, 2, COL_CYAN_HI, 0);
+        }
+    }
+}
+
+static void draw_filters_overlay(void) {
+    int x = 140, y = 96, w = 1000, h = 528;
+    fill_rect(x, y, w, h, COL_PANEL);
+    draw_border(x, y, w, h, 3, COL_CYAN);
+    draw_text(x + 32, y + 24, "FILTRY (AND)", 3, COL_WHITE, 0);
+    char cnt[48]; snprintf(cnt, sizeof cnt, "Wynikow: %d", g_nview);
+    draw_text(x + w - 32 - text_w(cnt, 2), y + 32, cnt, 2, COL_CYAN_HI, 0);
+
+    int cw = 148, ch = 64, gx = x + 32, gy = y + 104, gap = 12;
+    for (int i = 0; i < FP_N; i++) {
+        int col = i % FP_COLS, row = i / FP_COLS;
+        int tx = gx + col * (cw + gap), ty = gy + row * (ch + gap);
+        int is_clear = !strcasecmp(FP_TAGS[i], "Clear");
+        int is_done = !strcasecmp(FP_TAGS[i], "Done");
+        int active = !is_clear && !is_done && has_filter(FP_TAGS[i]);
+        uint32_t bg = is_clear ? COL_RED : is_done ? 0xFF0F766EU : active ? COL_PICK : COL_PANEL2;
+        if (i == g_fp_at) fill_rect(tx - 3, ty - 3, cw + 6, ch + 6, COL_WHITE);
+        fill_rect(tx, ty, cw, ch, bg);
+        const char *lbl = is_clear ? "WYCZYSC" : is_done ? "GOTOWE" : FP_TAGS[i];
+        draw_text(tx + (cw - text_w(lbl, 2)) / 2, ty + 24, lbl, 2, COL_WHITE, 0);
+    }
+    draw_text(x + 32, y + h - 42, "Krzyzak: Wybor   A: Dodaj/Usun   Y: Wyczysc   X: Szukaj   B: Powrot", 2, COL_MUTED, 0);
+}
+
+static void draw_search_overlay(void) {
+    int x = 240, y = 240, w = 800, h = 220;
+    fill_rect(x, y, w, h, COL_PANEL);
+    draw_border(x, y, w, h, 3, COL_CYAN);
+    draw_text(x + 32, y + 28, "SZUKAJ / DODAJ FILTR (np. demo 2024)", 2, COL_CYAN_HI, 0);
+    fill_rect(x + 32, y + 84, w - 64, 52, COL_PANEL2);
+    char shown[40]; snprintf(shown, sizeof shown, "%s_", g_search);
+    draw_text(x + 48, y + 100, shown, 3, COL_WHITE, 0);
+    draw_text(x + 32, y + 164, "Enter: Dodaj jako chipy   Backspace: Usun   Esc: Anuluj", 2, COL_MUTED, 0);
+}
+
+static void handle_action(char act) {
+    if (g_page == PAGE_LIST) {
+        if (act == 'U' && g_sel > 0) g_sel--;
+        else if (act == 'D' && g_sel + 1 < g_nview) g_sel++;
+        else if (act == 'L') g_sel = g_sel > LIST_ROWS ? g_sel - LIST_ROWS : 0;
+        else if (act == 'R') g_sel = g_sel + LIST_ROWS < g_nview ? g_sel + LIST_ROWS : (g_nview ? g_nview - 1 : 0);
+        else if (act == '[') { g_tab = (Tab)((g_tab + TAB_N - 1) % TAB_N); rebuild_view(); }
+        else if (act == ']') { g_tab = (Tab)((g_tab + 1) % TAB_N); rebuild_view(); }
+        else if (act == 'Y' && g_nview > 0) { g_view[g_sel]->fav = !g_view[g_sel]->fav; save_favourites(); rebuild_view(); }
+        else if (act == 'X') { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
+        else if (act == 'F') g_page = PAGE_FILTERS;
+        else if (act == 'S') { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
+        else if (act == 'M') g_page = PAGE_MENU;
+        else if (act == 'A' && g_nview > 0) launch_item(g_view[g_sel]);
+    } else if (g_page == PAGE_MENU) {
+        if (act == 'U') g_menu_at = (g_menu_at + 4) % 5;
+        else if (act == 'D') g_menu_at = (g_menu_at + 1) % 5;
+        else if (act == 'B' || act == 'M') g_page = PAGE_LIST;
+        else if ((act == 'L' || act == 'R') && g_menu_at == 1) {
+            g_sort = (SortMode)((g_sort + (act == 'L' ? SORT_N - 1 : 1)) % SORT_N);
+            rebuild_view();
+        } else if (act == 'A') {
+            if (g_menu_at == 0) g_page = PAGE_FILTERS;
+            else if (g_menu_at == 1) { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
+            else if (g_menu_at == 2) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
+            else if (g_menu_at == 3) { g_exit_code = 77; g_quit = 1; }
+            else if (g_menu_at == 4) { g_exit_code = 0; g_quit = 1; }
+        }
+    } else if (g_page == PAGE_FILTERS) {
+        if (act == 'B' || act == 'M') g_page = PAGE_LIST;
+        else if (act == 'L') g_fp_at = (g_fp_at + FP_N - 1) % FP_N;
+        else if (act == 'R') g_fp_at = (g_fp_at + 1) % FP_N;
+        else if (act == 'U') g_fp_at = (g_fp_at + FP_N - FP_COLS) % FP_N;
+        else if (act == 'D') g_fp_at = (g_fp_at + FP_COLS) % FP_N;
+        else if (act == 'Y') { g_nfilters = 0; rebuild_view(); }
+        else if (act == 'X') { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
+        else if (act == 'A') {
+            if (!strcasecmp(FP_TAGS[g_fp_at], "Clear")) { g_nfilters = 0; rebuild_view(); }
+            else if (!strcasecmp(FP_TAGS[g_fp_at], "Done")) g_page = PAGE_LIST;
+            else { toggle_filter(FP_TAGS[g_fp_at]); rebuild_view(); }
+        }
+    }
+}
+
+int main(int argc, char **argv) {
+    for (int i = 1; i + 1 < argc; i++) {
+        if (!strcmp(argv[i], "--here")) g_here = argv[++i];
+        else if (!strcmp(argv[i], "--mnt")) g_mnt = argv[++i];
+    }
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) {
+        log_msg("SDL_Init blad: %s", SDL_GetError());
+        return 1;
+    }
+    SDL_GameControllerAddMappingsFromFile("/usr/share/manhattan/data/gamecontrollerdb.txt");
+    g_win = SDL_CreateWindow("THEA1200 Hybrid OS v3", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SCR_W, SCR_H, 0);
+    g_ren = SDL_CreateRenderer(g_win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCR_W, SCR_H);
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        if (SDL_IsGameController(i)) { g_pad = SDL_GameControllerOpen(i); break; }
+    }
+
+    find_usb_and_load();
+    rebuild_view();
+
+    int dirty = 1;
+    while (!g_quit) {
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            char act = 0;
+            if (e.type == SDL_QUIT) g_quit = 1;
+            else if (e.type == SDL_CONTROLLERDEVICEADDED && !g_pad) g_pad = SDL_GameControllerOpen(e.cdevice.which);
+            else if (e.type == SDL_TEXTINPUT && g_page == PAGE_SEARCH) {
+                for (const char *s = e.text.text; *s && g_search_len + 1 < (int)sizeof g_search; s++) {
+                    if (*s >= 32 && *s <= 126) g_search[g_search_len++] = *s;
+                }
+                g_search[g_search_len] = 0;
+                dirty = 1;
+            } else if (e.type == SDL_KEYDOWN) {
+                SDL_Keycode k = e.key.keysym.sym;
+                if (g_page == PAGE_SEARCH) {
+                    if (k == SDLK_ESCAPE) g_page = PAGE_LIST;
+                    else if (k == SDLK_BACKSPACE && g_search_len > 0) g_search[--g_search_len] = 0;
+                    else if (k == SDLK_RETURN) { add_search_tokens(g_search); rebuild_view(); g_page = PAGE_LIST; }
+                    dirty = 1;
+                } else {
+                    if (k == SDLK_UP) act = 'U';
+                    else if (k == SDLK_DOWN) act = 'D';
+                    else if (k == SDLK_LEFT || k == SDLK_PAGEUP) act = 'L';
+                    else if (k == SDLK_RIGHT || k == SDLK_PAGEDOWN) act = 'R';
+                    else if (k == SDLK_RETURN || k == SDLK_SPACE) act = 'A';
+                    else if (k == SDLK_ESCAPE) act = 'B';
+                    else if (k == SDLK_TAB) act = (e.key.keysym.mod & KMOD_SHIFT) ? '[' : ']';
+                    else if (k == SDLK_F1) act = 'Y';
+                    else if (k == SDLK_F2) act = 'X';
+                    else if (k == SDLK_F4) act = 'S';
+                    else if (k == SDLK_F8) act = 'F';
+                    else if (k == SDLK_F9) { if (g_nfilters) g_nfilters--; rebuild_view(); dirty = 1; }
+                    else if (k == SDLK_m) act = 'M';
+                }
+            } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+                switch (e.cbutton.button) {
+                    case SDL_CONTROLLER_BUTTON_DPAD_UP: act = 'U'; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: act = 'D'; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: act = 'L'; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: act = 'R'; break;
+                    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: act = '['; break;
+                    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: act = ']'; break;
+                    case SDL_CONTROLLER_BUTTON_A: act = 'A'; break;
+                    case SDL_CONTROLLER_BUTTON_B: act = 'B'; break;
+                    case SDL_CONTROLLER_BUTTON_Y: act = 'Y'; break;
+                    case SDL_CONTROLLER_BUTTON_X: act = 'X'; break;
+                    case SDL_CONTROLLER_BUTTON_START:
+                    case SDL_CONTROLLER_BUTTON_BACK:
+                    case SDL_CONTROLLER_BUTTON_GUIDE: act = 'M'; break;
+                    default: break;
+                }
+            }
+            if (act) { handle_action(act); dirty = 1; }
+        }
+        if (dirty || g_msg_until > SDL_GetTicks()) {
+            draw_main();
+            if (g_page == PAGE_MENU) draw_menu_overlay();
+            else if (g_page == PAGE_FILTERS) draw_filters_overlay();
+            else if (g_page == PAGE_SEARCH) draw_search_overlay();
+            SDL_UpdateTexture(g_tex, NULL, g_fb, SCR_W * 4);
+            SDL_RenderClear(g_ren);
+            SDL_RenderCopy(g_ren, g_tex, NULL, NULL);
+            SDL_RenderPresent(g_ren);
+            dirty = 0;
+        }
+        SDL_Delay(16);
+    }
+
+    if (g_pad) SDL_GameControllerClose(g_pad);
+    if (g_tex) SDL_DestroyTexture(g_tex);
+    if (g_ren) SDL_DestroyRenderer(g_ren);
+    if (g_win) SDL_DestroyWindow(g_win);
+    SDL_Quit();
+    return g_exit_code;
+}
