@@ -1594,44 +1594,73 @@ static void extract_all_packs_offline(void) {
         pscripts[total] = ags_script;
         total++;
     }
+    /* Generator szybkiego skryptu AMiNIMiga: iteracja po literach 0..Z */
+    static char amm_script[16384];
+    {
+        size_t off = 0;
+        const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        off += (size_t)snprintf(amm_script + off, sizeof amm_script - off,
+            "FailAt 21\nAssign C: DH0:C\nPath DH0:C ADD\nAssign T: RAM:\nAssign ENV: RAM:\n"
+            "Echo \"[HybridOS] Szybki skan AMiNIMiga (0..Z)...\"\n"
+            "Echo \"# AMiNIMiga.idx\" >OUT:index/AMiNIMiga.idx\n");
+        for (int i = 0; letters[i] && off < sizeof amm_script - 420; i++) {
+            char ch = letters[i];
+            off += (size_t)snprintf(amm_script + off, sizeof amm_script - off,
+                "Echo \"[AMiNIMiga] Litera %c...\"\n"
+                "If EXISTS DH4:AGames/%c\n"
+                "  DH0:C/List DH4:AGames/%c DIRS LFORMAT=\"%%n\tDH4:AGames/%c/%%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%%n\" >>OUT:index/AMiNIMiga.idx\n"
+                "EndIf\n"
+                "If EXISTS DH5:WHD1:Demo/%c\n"
+                "  DH0:C/List DH5:WHD1:Demo/%c DIRS LFORMAT=\"%%n\tDH5:WHD1:Demo/%c/%%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%%n\" >>OUT:index/AMiNIMiga.idx\n"
+                "EndIf\n"
+                "If EXISTS DH5:Game/%c\n"
+                "  DH0:C/List DH5:Game/%c DIRS LFORMAT=\"%%n\tDH5:Game/%c/%%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%%n\" >>OUT:index/AMiNIMiga.idx\n"
+                "EndIf\n",
+                ch, ch, ch, ch, ch, ch, ch, ch, ch, ch);
+        }
+        off += (size_t)snprintf(amm_script + off, sizeof amm_script - off,
+            "Echo \"[HybridOS] [##########] 100%% AMiNIMiga GOTOWE!\"\n"
+            "If EXISTS HBOOT0:AmiQuit\n  HBOOT0:AmiQuit\nEndIf\n");
+    }
+
+    /* Generator szybkiego skryptu AmigaVision: iteracja po literach 0..Z */
+    static char av_script[16384];
+    {
+        size_t off = 0;
+        const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        off += (size_t)snprintf(av_script + off, sizeof av_script - off,
+            "FailAt 21\nAssign C: DH0:C\nPath DH0:C ADD\nAssign T: RAM:\nAssign ENV: RAM:\n"
+            "Echo \"[HybridOS] Szybki skan AmigaVision (0..Z)...\"\n"
+            "Echo \"# AmigaVision.idx\" >OUT:index/AmigaVision.idx\n");
+        for (int i = 0; letters[i] && off < sizeof av_script - 320; i++) {
+            char ch = letters[i];
+            off += (size_t)snprintf(av_script + off, sizeof av_script - off,
+                "Echo \"[AmigaVision] Litera %c...\"\n"
+                "If EXISTS DH1:WHD/G/%c\n"
+                "  DH0:C/List DH1:WHD/G/%c DIRS LFORMAT=\"%%n\tDH1:WHD/G/%c/%%n\tAmigaVision/AmigaVision.cfg\tG\t%%n\" >>OUT:index/AmigaVision.idx\n"
+                "EndIf\n"
+                "If EXISTS DH1:WHD/D/%c\n"
+                "  DH0:C/List DH1:WHD/D/%c DIRS LFORMAT=\"%%n\tDH1:WHD/D/%c/%%n\tAmigaVision/AmigaVision.cfg\tD\t%%n\" >>OUT:index/AmigaVision.idx\n"
+                "EndIf\n",
+                ch, ch, ch, ch, ch, ch, ch);
+        }
+        off += (size_t)snprintf(av_script + off, sizeof av_script - off,
+            "Echo \"[HybridOS] [##########] 100%% AmigaVision GOTOWE!\"\n"
+            "If EXISTS HBOOT0:AmiQuit\n  HBOOT0:AmiQuit\nEndIf\n");
+    }
+
     snprintf(p, sizeof p, "%s/AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg", g_usb);
     if (!access(p, R_OK)) {
         pnames[total] = "AMiNIMiga";
         pcfgs[total] = "AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg";
-        pscripts[total] =
-            "FailAt 21\n"
-            "Assign C: DH0:C\n"
-            "Path DH0:C ADD\n"
-            "Assign T: RAM:\n"
-            "Assign ENV: RAM:\n"
-            "Echo \"[HybridOS] [####------] 40% Szybki skan gier AMiNIMiga...\"\n"
-            "DH0:C/List \"DH4:AGames\" DIRS LFORMAT=\"%n\tDH4:AGames/%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%n\" >OUT:index/AMiNIMiga.idx\n"
-            "Echo \"[HybridOS] [########--] 85% Szybki skan dem AMiNIMiga...\"\n"
-            "DH0:C/List \"DH5:WHD1:Demo\" DIRS LFORMAT=\"%n\tDH5:WHD1:Demo/%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%n\" >>OUT:index/AMiNIMiga.idx\n"
-            "Echo \"[HybridOS] [##########] 100% AMiNIMiga GOTOWE!\"\n"
-            "If EXISTS HBOOT0:AmiQuit\n"
-            "  HBOOT0:AmiQuit\n"
-            "EndIf\n";
+        pscripts[total] = amm_script;
         total++;
     }
     snprintf(p, sizeof p, "%s/AmigaVision/AmigaVision.cfg", g_usb);
     if (!access(p, R_OK)) {
         pnames[total] = "AmigaVision";
         pcfgs[total] = "AmigaVision/AmigaVision.cfg";
-        pscripts[total] =
-            "FailAt 21\n"
-            "Assign C: DH0:C\n"
-            "Path DH0:C ADD\n"
-            "Assign T: RAM:\n"
-            "Assign ENV: RAM:\n"
-            "Echo \"[HybridOS] [####------] 40% Szybki skan gier AmigaVision...\"\n"
-            "DH0:C/List \"DH1:WHD/G\" DIRS LFORMAT=\"%n\tDH1:WHD/G/%n\tAmigaVision/AmigaVision.cfg\tG\t%n\" >OUT:index/AmigaVision.idx\n"
-            "Echo \"[HybridOS] [########--] 85% Szybki skan dem AmigaVision...\"\n"
-            "DH0:C/List \"DH1:WHD/D\" DIRS LFORMAT=\"%n\tDH1:WHD/D/%n\tAmigaVision/AmigaVision.cfg\tD\t%n\" >>OUT:index/AmigaVision.idx\n"
-            "Echo \"[HybridOS] [##########] 100% AmigaVision GOTOWE!\"\n"
-            "If EXISTS HBOOT0:AmiQuit\n"
-            "  HBOOT0:AmiQuit\n"
-            "EndIf\n";
+        pscripts[total] = av_script;
         total++;
     }
 
@@ -1643,14 +1672,14 @@ static void extract_all_packs_offline(void) {
 
     for (int i = 0; i < total; i++) {
         state[i] = 1;
-        draw_extract_progress(i, total, pnames, done_g, done_d, state, count_files_in_dir(cov_dir));
+        draw_extract_progress(i, total, pnames, done_g, done_d, state, count_files_in_dir("/tmp/hyb_cov_tmp"));
         SDL_Delay(600);
         run_pack_extractor(pnames[i], pcfgs[i], pscripts[i]);
         char idxp[512];
         snprintf(idxp, sizeof idxp, "%s/HybridOS/index/%s.idx", g_usb, pnames[i]);
         count_idx_stats(idxp, &done_g[i], &done_d[i]);
         state[i] = 2;
-        draw_extract_progress(i + 1, total, pnames, done_g, done_d, state, count_files_in_dir(cov_dir));
+        draw_extract_progress(i + 1, total, pnames, done_g, done_d, state, count_files_in_dir("/tmp/hyb_cov_tmp"));
         SDL_Delay(700);
     }
 
