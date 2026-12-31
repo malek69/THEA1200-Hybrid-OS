@@ -157,11 +157,21 @@ Dla gier z `PORT1=CD32` w `whdload_db.xml` lub `CD32` w nazwie/architekturze ust
 
 ## 6. Opcjonalne pakiety 64-bitowego Linuxa (`aarch64`)
 
-Do samej Amigi **nie są potrzebne** (Wi-Fi, BT i pady obsługuje jądro `Linux 3.10.65`). Do pobrania opcjonalnie z GitHub Releases:
-- `thea_desktop_a53.sqxz` (~`30 MB`) — lekki pulpit
-- `thea_dev_a53.sqxz` (~`51 MB`) — narzędzia deweloperskie
-- `thea_media_a53.sqxz` (~`177 MB`) — kodeki i multimedia
-- `thea_amiberry8_a53.sqxz` (~`19 MB`) — Amiberry 8 (64-bit)
+Do samej Amigi **nie są potrzebne** (Wi-Fi, BT i pady obsługuje jądro `Linux 3.10.65`, więc działają też z `32-bit armhf`). Każdy obraz to moduł **SquashFS 4.0 (`xz`)** uruchamiany **z USB bez zapisów na eMMC** (`TimeMachine`), montowany w trybie tylko do odczytu (`ro`).
+
+Przełączanie z karuzeli: **`MENU → Linux Desktop & Settings (64-bit)`** (karuzela kończy się kodem **`77`**, a `HybridOS/boot/run.sh` uruchamia dostępny moduł Linuxa).
+
+| Plik `.sqxz` | Rozmiar | Baza | Zawartość i zastosowanie |
+|---|---|---|---|
+| **`thea1200_os.sqxz`** | `~1,7 MB` | `aarch64` | Minimalny bazowy userland (`busybox_aarch64`, skrypty startowe) pod moduły 64-bit. |
+| **`thea_desktop_a53.sqxz`** | `~30 MB` | Debian Bullseye `arm64` (`glibc 2.31`) | Ultralekki pulpit graficzny: **`Xorg`** (`fbdev` `/dev/fb0` `1280×720@32bpp`), **`JWM`** (`~2 MB` RAM), przeglądarki **`Dillo`** i **`Links2`**, **`mc`**, **`htop`**, **`nano`**, **`xterm`**. |
+| **`thea_dev_a53.sqxz`** | `~51 MB` | Debian Bookworm `arm64` (`glibc 2.36`) | Zestaw narzędzi CLI/dev: **`btop`**, **`micro`**, **`neovim`**, **`tmux`**, **`git`**, **`openssh-client`**, **`curl`**, **`jq`**, **`ripgrep`**, **`fd`**, **`fzf`**, **`bat`**, **`python3`**. |
+| **`thea_media_a53.sqxz`** | `~177 MB` | Debian Bookworm `arm64` (`glibc 2.36`) | Pełniejszy pulpit + multimedia: **`Xorg`**, **`JWM`**, **`pcmanfm`**, **`geany`**, **`netsurf-gtk`**, **`feh`**, **`mpv`**, **`openmpt123`** (moduły Amigi `.mod`/`.xm`/`.it`), **`x11vnc`**, **`mc`**, **`htop`**, **`nano`**. |
+| **`thea_amiberry8_a53.sqxz`** | `~19 MB` | `aarch64` | Opcjonalny, eksperymentalny **Amiberry 8 (64-bit)** (software — znacznie wolniejszy od wbudowanego `32-bit armhf` z `malifb`). |
+| **`thea_amiberry_a53.sqxz`** | `~9,7 MB` | `aarch64` | Starszy wariant Amiberry 64-bit do testów porównawczych. |
+
+> **Dlaczego do grania na Amidze używamy `32-bit armhf`, a nie `64-bit aarch64`?**
+> Natywny **`Redquark Amiberry-Lite`** (`armhf`) i nasza karuzela korzystają ze sprzętowego **`libmalifb.so` + `Mali-T720`** (pełny FPS i mały RAM). Obrazy `64-bit` służą jako opcjonalny desktop, terminal deweloperski, odtwarzacz multimediów/modów i środowisko testowe.
 
 ---
 
