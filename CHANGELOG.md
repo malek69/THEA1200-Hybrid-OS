@@ -4,12 +4,13 @@ Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja:
 
 ## [Unreleased] — kandydat na `0.0.2`
 ### Do przekompilowania (`armhf`) i przetestowania na żywym `THEA1200`
-- **Pamięć Zorro III (`cpu_24bit_addressing=false`):** odblokowanie `64 MB` Z3 RAM w `prepare_pack_slave()` i domyślnym profilu `.hdf` (naprawa `cant allocate expmem` / `not enough memory available`).
-- **AmigaDOS (`DH0:C/Assign`):** jawne wywołania `DH0:C/Assign`, `DH0:C/Path`, `DH0:C/MakeDir` z `>NIL:` oraz `RAM:T` / `RAM:ENV` (naprawa `Assign: Unknown command`).
-- **Auto-detekcja RDB (`RDSK`) dla `.hdf` bez `.cfg`:** `0,0,0,512` dla obrazów RDB, `32,1,2,512` dla zwykłej partycji + pewne ścieżki Kickstartów (`kick40068_A1200.rom` / `kick40068_A4000.rom`).
-- **Jawne mapowanie pada `CD32 → THEGamepad`:** `manhattan.joyport1_is_default=false`, `A=Red`, `B=Blue`, `X=Green`, `Y=Yellow`, `L=RWD`, `R=FFW`, `GUIDE=Play`.
-- **UI:** pigułki `X`/`MENU` pod górną belką, ukrycie roku `0` w panelu szczegółów, poprawki znaków i stopki kreatora pierwszego uruchomienia.
-- **Dokumentacja:** konsolidacja wszystkich plików do jednego [docs/WIKI.md](docs/WIKI.md), usunięcie przestarzałych plików `docs/*.md` i katalogu `docs/pandory_ref/`.
+- **Złoty profil `Redquark Amiberry-Lite`:** zawsze `--model A1200R310`, `chipmem_size=4`, `cpu_model=68040 + JIT` (`cachesize=16384`) zamiast niedziałających `--model A4000`, `cpu_model=68060` i `cpu_24bit_addressing=false`.
+- **AmigaDOS (`DH0:C/Assign`):** jawne wywołania `DH0:C/Assign`, `DH0:C/Path`, `If EXISTS DH0:C/MakeDir` z `>NIL:` oraz `RAM:T` / `RAM:ENV` (naprawa `Assign: Unknown command`).
+- **Auto-detekcja RDB (`RDSK`) dla `.hdf`:** `0,0,0,512` dla obrazów RDB, `32,1,2,512` dla zwykłej partycji + auto-dopisywanie brakującego `hardfile2=`.
+- **Ujednolicenie paczek i audio:** `kick40068.A1200` (także dla `AmigaVision`), `kick40060.CD32` + `kick40060.CD32_EXT` dla `CD32`, `sound_max_buff=16384`.
+- **Jawne mapowanie pada `CD32 → THEGamepad`:** `manhattan.joyport1_is_default=false`, `A=Red`, `B=Blue`, `X=Green`, `Y=Yellow`, `L=RWD`, `R=FFW` (bez blokowania `GUIDE` = wyjście z emulatora).
+- **UI & `SZUKAJ`:** pigułki `X`/`MENU` pod górną belką, redesign okien `FILTRY`, `MENU` i `WELCOME`, filtrowanie na żywo po każdej literze, usuwanie pojedynczych chipów filtrów padem (`↑ → ←/→ → A`), `B = Gotowe` (zostawia wyniki), `favourites.txt` z `source<TAB>name` (bez duplikatów).
+- **Sprzątanie repo i dokumentacja:** modułowe [docs/wiki/](docs/wiki/Home.md) (10 stron + `Home.md`), usunięte stare `docs/*.md`, `docs/pandory_ref/`, `Quake Aura3D` (`engine/`, `src/`, `run_quake.sh`) i archiwalne pliki C z `gui/`.
 
 ## [0.0.1] — 2026-12-31 (prerelease, 100% MIT)
 - Czysta licencja **`MIT`** w całym repozytorium (zero kodu `AGM`/`GPLv3`, zero ROM-ów, zero paczek gier).

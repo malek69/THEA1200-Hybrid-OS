@@ -44,8 +44,8 @@ Media Access (THEA1200)
 |---|---|---|
 | **1** | `<nazwa>.cfg` obok `.hdf` | Przepisywane **1:1** (np. dema `A4000`/`68040`). |
 | **2** | `whdload_db.xml` (`11 454` gier) | `CHIPSET`, `PORT0`/`PORT1` (`CD32`/`JOY`), `BLITTER`, `FAST_COPPER`, `NTSC`, `Z3_RAM`. |
-| **3** | Paczka `.cfg` (`AGS`/`AMiNIMiga`/`AmigaVision`) | Dyski `hardfile2=` / `filesystem2=`, `cpu_model`, **`cpu_24bit_addressing=false`**, `z3mem_size=64`, pełne mapowanie pada `CD32`. |
-| **4** | Fallback `.hdf` (bez `.cfg`) | Auto-detekcja **RDB (`RDSK` → `0,0,0,512`, inaczej `32,1,2,512`)**, `chipmem_size=4`, `fastmem_size=8`, `z3mem_size=64`, **`cpu_24bit_addressing=false`**. |
+| **3** | Paczka `.cfg` (`AGS`/`AMiNIMiga`/`AmigaVision`) | Dyski `hardfile2=` / `filesystem2=`, `cpu_model` (`68040+JIT` dla `060`), `kick40068.A1200` (dla `CD32`: `kick40060.CD32` + `_EXT` + pad bez blokowania `guide`), `sound_max_buff=16384`. |
+| **4** | Fallback `.hdf` (bez `.cfg`) | Auto-detekcja **RDB (`RDSK` → `0,0,0,512`, inaczej `32,1,2,512`)**, `chipmem_size=4`, `fastmem_size=8`, `z3mem_size=64`, `kick40068.A1200`. |
 | **5** | `HybridOS/metadata.db` (`13 254` wpisów) | Rok (`11 623` z rokiem), gatunek, wydawca/grupa, kraj `[PL]`/`[DE]`/`[FI]`…, `Top200`, opis. |
 
 ## Wydajność i termika
