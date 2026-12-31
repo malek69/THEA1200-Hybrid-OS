@@ -1190,14 +1190,81 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         char usbk[512]; snprintf(usbk, sizeof usbk, "%s/THEA1200/Kickstarts/kick40068.A1200", g_usb);
         if (!access(usbk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", usbk);
     }
-    log_msg("launch slave %s (kick=%s, ram=8C+8F+64Z3)", it->slave, kick_path);
+    /* Opcjonalnie odczytaj profil gry z whdload_db.xml (11 454 gier Amiberry) */
+    char db_cs[16] = "", db_p0[16] = "", db_p1[16] = "", db_ntsc[16] = "", db_blit[16] = "", db_fc[16] = "";
+    int db_z3 = 0, db_loaded = 0;
+    char db_path[512];
+    snprintf(db_path, sizeof db_path, "%s/THEA1200/whdboot/game-data/whdload_db.xml", g_usb);
+    if (access(db_path, R_OK)) snprintf(db_path, sizeof db_path, "%s/HybridOS/whdload_db.xml.bak", g_usb);
+    FILE *dbf = fopen(db_path, "r");
+    if (dbf) {
+        char want_k[64], want_kb[64], line[512];
+        norm_key(it->name, want_k, sizeof want_k);
+        norm_key_base(it->name, want_kb, sizeof want_kb);
+        int matched = 0, in_hw = 0;
+        while (fgets(line, sizeof line, dbf)) {
+            if (strstr(line, "<game ")) {
+                char *fp = strstr(line, "filename=\"");
+                matched = 0; in_hw = 0;
+                if (fp) {
+                    fp += 10;
+                    char *fe = strchr(fp, '"');
+                    if (fe) {
+                        char fn[160], fk[64], fkb[64];
+                        size_t fl = (size_t)(fe - fp);
+                        if (fl >= sizeof fn) fl = sizeof fn - 1;
+                        memcpy(fn, fp, fl); fn[fl] = 0;
+                        norm_key(fn, fk, sizeof fk);
+                        norm_key_base(fn, fkb, sizeof fkb);
+                        if ((want_k[0] && !strcmp(fk, want_k)) ||
+                            (strlen(want_kb) >= 3 && !strcmp(fkb, want_kb))) {
+                            matched = 1;
+                        }
+                    }
+                }
+            } else if (matched && strstr(line, "<hardware>")) {
+                in_hw = 1;
+            } else if (matched && in_hw && strstr(line, "</hardware>")) {
+                db_loaded = 1;
+                break;
+            } else if (matched && in_hw) {
+                char *eq = strchr(line, '=');
+                if (eq) {
+                    *eq = 0;
+                    char *k = line; while (*k == ' ' || *k == '\t') k++;
+                    char *v = eq + 1; char *ve = strpbrk(v, "\r\n"); if (ve) *ve = 0;
+                    if (!strcasecmp(k, "CHIPSET")) snprintf(db_cs, sizeof db_cs, "%s", v);
+                    else if (!strcasecmp(k, "PORT0")) snprintf(db_p0, sizeof db_p0, "%s", v);
+                    else if (!strcasecmp(k, "PORT1")) snprintf(db_p1, sizeof db_p1, "%s", v);
+                    else if (!strcasecmp(k, "NTSC")) snprintf(db_ntsc, sizeof db_ntsc, "%s", v);
+                    else if (!strcasecmp(k, "BLITTER")) snprintf(db_blit, sizeof db_blit, "%s", v);
+                    else if (!strcasecmp(k, "FAST_COPPER")) snprintf(db_fc, sizeof db_fc, "%s", v);
+                    else if (!strcasecmp(k, "Z3_RAM")) db_z3 = atoi(v);
+                }
+            }
+        }
+        fclose(dbf);
+    }
+
+    int z3_final = db_z3 > 64 ? db_z3 : 64;
+    const char *cs_final = *db_cs ? db_cs : "aga";
+    log_msg("launch slave %s (db=%d cs=%s p0=%s p1=%s kick=%s ram=8C+8F+%dZ3)",
+            it->slave, db_loaded, cs_final, *db_p0 ? db_p0 : "-", *db_p1 ? db_p1 : "-", kick_path, z3_final);
     fprintf(cf, "kickstart_rom_file=%s\n", kick_path);
+    fprintf(cf, "chipset=%s\nz3mem_size=%d\n",
+            !strcasecmp(cs_final, "AGA") ? "aga" : !strcasecmp(cs_final, "ECS") ? "ecs_agnus" : "aga", z3_final);
+    if (!strcasecmp(db_ntsc, "TRUE")) fprintf(cf, "ntsc=true\n");
+    if (!strcasecmp(db_p0, "CD32")) fprintf(cf, "joyport0mode=cd32joy\n");
+    if (!strcasecmp(db_p1, "CD32")) fprintf(cf, "joyport1=joy0\njoyport1mode=cd32joy\n");
+    else if (!strcasecmp(db_p1, "JOY")) fprintf(cf, "joyport1=joy0\njoyport1mode=djoy\n");
     fprintf(cf,
         "cpu_speed=max\ncachesize=0\n"
-        "blitter_cycle_exact=false\nimmediate_blits=false\nfast_copper=false\n"
+        "blitter_cycle_exact=false\nimmediate_blits=%s\nfast_copper=%s\n"
         "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
         "sound_output=normal\nsound_max_buff=8192\n"
         "filesystem2=ro,HBOOT0:HBOOT:%s,10\n",
+        !strcasecmp(db_blit, "IMMEDIATE") ? "true" : "false",
+        !strcasecmp(db_fc, "TRUE") ? "true" : "false",
         boot_dir);
     fclose(cf);
     free(pack_txt);
