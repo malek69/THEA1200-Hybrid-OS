@@ -101,6 +101,7 @@ run_mali() {
     MAX_M="$M0"
     HOME=/tmp nice -n -10 \
         "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
+        ${PRELOAD_FLAG:-} \
         "$BIN" -f "$UAE" -G >"$OUTLOG" 2>&1 &
     PID=$!
     ALIVE=0
@@ -132,15 +133,19 @@ run_mali() {
 echo "=== THEA1200 Mali-T720 Head-to-Head ($(date 2>/dev/null || echo brak)) ===" > "$LOG"
 echo "test,freq_khz,alive_s,max_s,exit_code,ram_start_mb,ram_peak_mb,temp_start_c,temp_end_c" > "$CSV"
 
-# 1. Stock 5.8.10 (1488 MHz)
+# 1. Stock 5.8.10 (1488 MHz) i TURBO (1800 MHz)
+PRELOAD_FLAG=""
 cp -f "$RB/usr/bin/amiberry" /tmp/ami_stock_bin && chmod 755 /tmp/ami_stock_bin
 run_mali "STOCK_5810_1488" /tmp/ami_stock_bin 1488000
+if grep -q 1800000 "$CPUFREQ/scaling_available_frequencies" 2>/dev/null; then
+    run_mali "STOCK_5810_TURBO_1800" /tmp/ami_stock_bin 1800000
+fi
 
-# 2. Nasz Amiberry-Lite 5.9.7 armhf NEON + Mali-T720 (1488 MHz)
+# 2. Nasz Amiberry-Lite 5.9.7 armhf NEON + wymuszony preload libmalifb.so.1.1
 if [ -f "$USB/HybridOS/amiberry_lite_mali_armhf" ]; then
+    PRELOAD_FLAG="--preload $RB/usr/lib/libmalifb.so.1.1"
     cp -f "$USB/HybridOS/amiberry_lite_mali_armhf" /tmp/ami_mali_bin && chmod 755 /tmp/ami_mali_bin
     run_mali "NEW_597_MALI_1488" /tmp/ami_mali_bin 1488000
-    # 3. Nasz Amiberry-Lite 5.9.7 armhf NEON + Mali-T720 (TURBO 1800 MHz)
     if grep -q 1800000 "$CPUFREQ/scaling_available_frequencies" 2>/dev/null; then
         run_mali "NEW_597_MALI_TURBO_1800" /tmp/ami_mali_bin 1800000
     fi
