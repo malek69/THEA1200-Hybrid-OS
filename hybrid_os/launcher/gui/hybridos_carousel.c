@@ -1556,11 +1556,11 @@ static void draw_extract_progress(int step, int total, const char *names[], int 
     present_fb();
 }
 
+static int find_first_cfg(const char *usb, const char *pack_dir, char *out_rel, size_t cap);
 static void extract_all_packs_offline(void) {
     if (!*g_usb) return;
     const char *pnames[3], *pcfgs[3], *pscripts[3];
     int total = 0;
-    char p[512];
 
     /* Generator szybkiego skryptu AGS: bez ALL, iteracja po literach 0..Z (sekundy zamiast minut!) */
     static char ags_script[16384];
@@ -1604,10 +1604,13 @@ static void extract_all_packs_offline(void) {
             "EndIf\n");
     }
 
-    snprintf(p, sizeof p, "%s/AGS/Amiga Game Selector.cfg", g_usb);
-    if (!access(p, R_OK)) {
+    static char rel_ags[256], rel_amm[256], rel_av[256];
+    int has_ags = find_first_cfg(g_usb, "AGS", rel_ags, sizeof rel_ags) || find_first_cfg(g_usb, "MegaAGS", rel_ags, sizeof rel_ags);
+    int has_amm = find_first_cfg(g_usb, "AMiNIMiga", rel_amm, sizeof rel_amm);
+    int has_av  = find_first_cfg(g_usb, "AmigaVision", rel_av, sizeof rel_av);
+    if (has_ags) {
         pnames[total] = "AGS";
-        pcfgs[total] = "AGS/Amiga Game Selector.cfg";
+        pcfgs[total] = rel_ags;
         pscripts[total] = ags_script;
         total++;
     }
@@ -1666,17 +1669,15 @@ static void extract_all_packs_offline(void) {
             "If EXISTS HBOOT0:AmiQuit\n  HBOOT0:AmiQuit\nEndIf\n");
     }
 
-    snprintf(p, sizeof p, "%s/AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg", g_usb);
-    if (!access(p, R_OK)) {
+    if (has_amm) {
         pnames[total] = "AMiNIMiga";
-        pcfgs[total] = "AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg";
+        pcfgs[total] = rel_amm;
         pscripts[total] = amm_script;
         total++;
     }
-    snprintf(p, sizeof p, "%s/AmigaVision/AmigaVision.cfg", g_usb);
-    if (!access(p, R_OK)) {
+    if (has_av) {
         pnames[total] = "AmigaVision";
-        pcfgs[total] = "AmigaVision/AmigaVision.cfg";
+        pcfgs[total] = rel_av;
         pscripts[total] = av_script;
         total++;
     }
@@ -1793,6 +1794,26 @@ static int is_first_run(void) {
     return access(p, F_OK) != 0;
 }
 
+/* Szuka pierwszego pliku *.cfg w katalogu paczki (obsluguje rozne wersje AGS/MegaAGS/AMiNIMiga/AmigaVision) */
+static int find_first_cfg(const char *usb, const char *pack_dir, char *out_rel, size_t cap) {
+    char full[512];
+    snprintf(full, sizeof full, "%s/%s", usb, pack_dir);
+    DIR *d = opendir(full);
+    if (!d) return 0;
+    struct dirent *e;
+    int found = 0;
+    while ((e = readdir(d))) {
+        size_t n = strlen(e->d_name);
+        if (n > 4 && !strcasecmp(e->d_name + n - 4, ".cfg")) {
+            snprintf(out_rel, cap, "%s/%s", pack_dir, e->d_name);
+            found = 1;
+            break;
+        }
+    }
+    closedir(d);
+    return found;
+}
+
 static void draw_welcome_overlay(void) {
     fill_rect(0, 0, SCR_W, SCR_H, COL_BG);
     fill_rect(100, 64, 1080, 592, COL_PANEL);
@@ -1801,9 +1822,10 @@ static void draw_welcome_overlay(void) {
     draw_text(148, 144, "Pierwsze uruchomienie — wykryte paczki na USB:", 2, COL_CYAN_HI, 0);
 
     char p[512];
-    snprintf(p, sizeof p, "%s/AGS/Amiga Game Selector.cfg", g_usb); int h_ags = !access(p, R_OK);
-    snprintf(p, sizeof p, "%s/AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg", g_usb); int h_amm = !access(p, R_OK);
-    snprintf(p, sizeof p, "%s/AmigaVision/AmigaVision.cfg", g_usb); int h_av = !access(p, R_OK);
+    char cfg_ags[256] = "", cfg_amm[256] = "", cfg_av[256] = "";
+    int h_ags = find_first_cfg(g_usb, "AGS", cfg_ags, sizeof cfg_ags) || find_first_cfg(g_usb, "MegaAGS", cfg_ags, sizeof cfg_ags);
+    int h_amm = find_first_cfg(g_usb, "AMiNIMiga", cfg_amm, sizeof cfg_amm);
+    int h_av  = find_first_cfg(g_usb, "AmigaVision", cfg_av, sizeof cfg_av);
     snprintf(p, sizeof p, "%s/THEA1200/whdboot/boot-data.zip", g_usb); int h_whd = !access(p, R_OK);
 
     const char *pnames[4] = { "AGS (Amiga Game Selector)", "AMiNIMiga", "AmigaVision", "THEA1200 WHDLoad (Retro)" };
