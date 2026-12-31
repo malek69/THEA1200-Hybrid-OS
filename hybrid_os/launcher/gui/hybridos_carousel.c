@@ -1132,14 +1132,24 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         "  DH0:C/Assign C: DH0:C >NIL:\n"
         "  DH0:C/Path DH0:C ADD >NIL:\n"
         "EndIf\n"
-        "If NOT EXISTS RAM:T\n"
-        "  DH0:C/MakeDir RAM:T >NIL:\n"
+        "If EXISTS DH0:C/MakeDir\n"
+        "  If NOT EXISTS RAM:T\n"
+        "    DH0:C/MakeDir RAM:T >NIL:\n"
+        "  EndIf\n"
+        "  If NOT EXISTS RAM:ENV\n"
+        "    DH0:C/MakeDir RAM:ENV >NIL:\n"
+        "  EndIf\n"
         "EndIf\n"
-        "If NOT EXISTS RAM:ENV\n"
-        "  DH0:C/MakeDir RAM:ENV >NIL:\n"
+        "If EXISTS RAM:ENV\n"
+        "  DH0:C/Assign ENV: RAM:ENV >NIL:\n"
+        "Else\n"
+        "  DH0:C/Assign ENV: RAM: >NIL:\n"
         "EndIf\n"
-        "DH0:C/Assign ENV: RAM:ENV >NIL:\n"
-        "DH0:C/Assign T: RAM:T >NIL:\n"
+        "If EXISTS RAM:T\n"
+        "  DH0:C/Assign T: RAM:T >NIL:\n"
+        "Else\n"
+        "  DH0:C/Assign T: RAM: >NIL:\n"
+        "EndIf\n"
         "If EXISTS DH0:System\n"
         "  DH0:C/Path DH0:System ADD >NIL:\n"
         "EndIf\n"
@@ -1293,8 +1303,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
             "joyport1_amiberry_custom_none_x=Joy2 CD32 Green\n"
             "joyport1_amiberry_custom_none_y=Joy2 CD32 Yellow\n"
             "joyport1_amiberry_custom_none_leftshoulder=Joy2 CD32 RWD\n"
-            "joyport1_amiberry_custom_none_rightshoulder=Joy2 CD32 FFW\n"
-            "joyport1_amiberry_custom_none_guide=Joy2 CD32 Play\n");
+            "joyport1_amiberry_custom_none_rightshoulder=Joy2 CD32 FFW\n");
     } else if (!strcasecmp(db_p1, "JOY")) {
         fprintf(cf, "joyport1=joy0\njoyport1mode=djoy\n");
     }
@@ -1328,6 +1337,8 @@ static void launch_item(const Item *it) {
         snprintf(side, sizeof side, "%.*s.cfg", (int)(plen > 4 ? plen - 4 : plen), it->path);
         char *txt = read_file_alloc(side, 256 << 10, NULL);
         if (txt) {
+            if (strstr(txt, "cpu_model=68060") || strstr(txt, "cpu_model=68040") || strstr(txt, "manhattan.amiga_model=A4000"))
+                model = "A4000";
             int has_hf = (strstr(txt, "hardfile2=") != NULL);
             FILE *f = fopen(cfg, "w");
             if (f) {
