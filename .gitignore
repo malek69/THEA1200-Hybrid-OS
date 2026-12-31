@@ -45,5 +45,7 @@ hybrid_os/launcher/gui/thea_launcher_aarch64
 hybrid_os/launcher/gui/thea_fb_launcher_aarch64
 hybrid_os/launcher/gui/fbshot_aarch64
 hybrid_os/launcher/gui/thea_osd_daemon_aarch64
+AGM Data/
+Amiga Game Manager.*
 *.core
 wget-log*
