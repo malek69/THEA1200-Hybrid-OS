@@ -70,6 +70,14 @@ if [ -f "$USB/HybridOS/fast_boot_opt.sh" ]; then
   say "HybridOS v3 fast_boot_opt applied (no OSD daemon)"
 fi
 
+# Rozpakuj skompresowane bazy przy pierwszym uruchomieniu (jesli obecne .gz)
+if [ -f "$USB/HybridOS/metadata.db.gz" ] && [ ! -f "$USB/HybridOS/metadata.db" ]; then
+  $b gunzip -c "$USB/HybridOS/metadata.db.gz" > "$USB/HybridOS/metadata.db" 2>/dev/null && say "metadata.db unpacked" || true
+fi
+if [ -f "$USB/HybridOS/whdload_db.xml.gz" ] && [ ! -f "$USB/HybridOS/whdload_db.xml.bak" ]; then
+  $b gunzip -c "$USB/HybridOS/whdload_db.xml.gz" > "$USB/HybridOS/whdload_db.xml.bak" 2>/dev/null && say "whdload_db.xml.bak unpacked" || true
+fi
+
 # Auto-podmiana whdload_db.xml na nowsza wersje z HybridOS/whdload_db.xml.bak (z bezpiecznym backupem oryginalu Retro)
 RETRO_DB="$USB/THEA1200/whdboot/game-data/whdload_db.xml"
 HYB_DB="$USB/HybridOS/whdload_db.xml.bak"
