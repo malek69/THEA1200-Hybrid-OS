@@ -2209,14 +2209,17 @@ static void draw_search_overlay(void) {
     char cnt[48]; snprintf(cnt, sizeof cnt, "Wynikow: %d", g_nview);
     draw_text(x + w - 36 - text_w(cnt, 2), y + 22, cnt, 2, COL_WHITE, 0);
 
-    /* Pasek aktywnych filtrow zintegrowany z oknem SZUKAJ */
+    /* Pasek aktywnych filtrow zintegrowany z oknem SZUKAJ (nawigacja padem: U nad klawiatura, A usuwa chip) */
     int fx = x + 36, fy = y + 54;
     if (g_nfilters) {
         draw_text(fx, fy + 6, "Aktywne:", 2, COL_MUTED, 0); fx += 108;
         for (int i = 0; i < g_nfilters && fx < x + w - 120; i++) {
+            int on_chip = (g_osk_at == -(i + 1));
             char b[32]; snprintf(b, sizeof b, "%s x", g_filters[i]);
-            draw_badge(fx, fy, b, COL_PICK_HI, COL_WHITE, 2);
-            fx += text_w(b, 2) + 26;
+            int cw = text_w(b, 2) + 18;
+            if (on_chip) fill_rrect(fx - 3, fy - 3, cw + 6, 30 + 6, 10, COL_WHITE);
+            draw_badge(fx, fy, b, on_chip ? COL_RED : COL_PICK_HI, COL_WHITE, 2);
+            fx += cw + 10;
         }
     } else {
         draw_text(fx, fy + 6, "Aktywne: brak  (wpisz np. DEMO 2024 lub [PL] i nacisnij MENU)", 2, COL_DIM, w - 80);
@@ -2308,29 +2311,52 @@ static void handle_action(char act) {
             rebuild_view();
         }
         else if (act == 'L') {
-            if (g_osk_at < OSK_ALPHA) {
+            if (g_osk_at < 0) {
+                int ci = -g_osk_at - 1;
+                ci = (ci + g_nfilters - 1) % g_nfilters;
+                g_osk_at = -(ci + 1);
+            } else if (g_osk_at < OSK_ALPHA) {
                 int r = g_osk_at / OSK_COLS, c = g_osk_at % OSK_COLS;
                 g_osk_at = r * OSK_COLS + (c + OSK_COLS - 1) % OSK_COLS;
             } else {
                 g_osk_at = OSK_ALPHA + ((g_osk_at - OSK_ALPHA) + 3) % 4;
             }
         } else if (act == 'R') {
-            if (g_osk_at < OSK_ALPHA) {
+            if (g_osk_at < 0) {
+                int ci = -g_osk_at - 1;
+                ci = (ci + 1) % g_nfilters;
+                g_osk_at = -(ci + 1);
+            } else if (g_osk_at < OSK_ALPHA) {
                 int r = g_osk_at / OSK_COLS, c = g_osk_at % OSK_COLS;
                 g_osk_at = r * OSK_COLS + (c + 1) % OSK_COLS;
             } else {
                 g_osk_at = OSK_ALPHA + ((g_osk_at - OSK_ALPHA) + 1) % 4;
             }
         } else if (act == 'U') {
-            if (g_osk_at >= OSK_ALPHA) g_osk_at = (OSK_ROWS - 1) * OSK_COLS + (g_osk_at - OSK_ALPHA) * 2 + 1;
+            if (g_osk_at < 0) g_osk_at = OSK_ALPHA + 3;
+            else if (g_osk_at >= OSK_ALPHA) g_osk_at = (OSK_ROWS - 1) * OSK_COLS + (g_osk_at - OSK_ALPHA) * 2 + 1;
             else if (g_osk_at >= OSK_COLS) g_osk_at -= OSK_COLS;
+            else if (g_nfilters > 0) g_osk_at = -1;
             else g_osk_at = OSK_ALPHA + 3;
         } else if (act == 'D') {
-            if (g_osk_at >= OSK_ALPHA) g_osk_at = (g_osk_at - OSK_ALPHA) * 2;
+            if (g_osk_at < 0) g_osk_at = 0;
+            else if (g_osk_at >= OSK_ALPHA) g_osk_at = (g_osk_at - OSK_ALPHA) * 2;
             else if (g_osk_at + OSK_COLS < OSK_ALPHA) g_osk_at += OSK_COLS;
             else g_osk_at = OSK_ALPHA + ((g_osk_at % OSK_COLS) * 4) / OSK_COLS;
         } else if (act == 'A') {
-            if (g_osk_at < OSK_ALPHA) {
+            if (g_osk_at < 0) {
+                int ci = -g_osk_at - 1;
+                if (ci >= 0 && ci < g_nfilters) {
+                    for (int k = ci; k < g_nfilters - 1; k++)
+                        strcpy(g_filters[k], g_filters[k + 1]);
+                    g_nfilters--;
+                    if (g_nfilters == 0) g_osk_at = 0;
+                    else if (ci >= g_nfilters) g_osk_at = -g_nfilters;
+                    rebuild_view();
+                } else {
+                    g_osk_at = 0;
+                }
+            } else if (g_osk_at < OSK_ALPHA) {
                 if (g_search_len + 1 < (int)sizeof g_search) {
                     g_search[g_search_len++] = OSK_KEYS[g_osk_at][0];
                     g_search[g_search_len] = 0;
