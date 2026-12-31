@@ -17,6 +17,9 @@
 # Dane chronione prawem autorskim i zrzuty użytkownika
 releases/
 data/
+backups/
+dump_*/
+nand*.img
 thea1200_sysinfo.txt
 *.sav
 *.log
