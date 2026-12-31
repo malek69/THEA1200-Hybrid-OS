@@ -1684,17 +1684,28 @@ static void extract_all_packs_offline(void) {
     }
 
     /* Pakuj okladki z RAM (/tmp/hyb_cov_tmp) JEDNYM ciaglym zapisem do covers_ags.tar */
-    if (count_files_in_dir("/tmp/hyb_cov_tmp") > 0) {
+    int cov_ram = count_files_in_dir("/tmp/hyb_cov_tmp");
+    if (cov_ram > 0) {
+        fill_rect(168, 548, 944, 48, COL_PICK);
+        char pmsg[128];
+        snprintf(pmsg, sizeof pmsg, "Pakowanie %d okladek do covers_ags.tar (prosze czekac)...", cov_ram);
+        draw_text(188, 564, pmsg, 2, COL_WHITE, 900);
+        present_fb();
+
         char tcmd[640];
         snprintf(tcmd, sizeof tcmd, "tar -cf \"%s/HybridOS/covers_ags.tar\" -C /tmp/hyb_cov_tmp . 2>/dev/null", g_usb);
-        log_msg("pakowanie okladek do covers_ags.tar...");
+        log_msg("pakowanie %d okladek do covers_ags.tar...", cov_ram);
         int rc = system(tcmd); (void)rc;
+        log_msg("covers_ags.tar rc=%d", rc);
     }
 
-    draw_extract_progress(total, total, pnames, done_g, done_d, state, count_files_in_dir("/tmp/hyb_cov_tmp"));
-    SDL_Delay(1500);
+    draw_extract_progress(total, total, pnames, done_g, done_d, state, cov_ram);
+    fill_rect(168, 548, 944, 48, 0xFF0F766EU);
+    draw_text(188, 564, "GOTOWE! Wczytywanie listy gier i okladek...", 2, COL_WHITE, 900);
+    present_fb();
+    SDL_Delay(1200);
     rescan_usb();
-    show_toast("Wyciagnieto %d paczek! Razem: %d pozycji", total, g_nall);
+    show_toast("Wyciagnieto %d paczek! Razem: %d pozycji, %d okladek", total, g_nall, g_ncov);
 }
 
 static void draw_menu_overlay(void) {
