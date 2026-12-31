@@ -196,3 +196,87 @@ Do samej Amigi **nie są potrzebne** (Wi-Fi, BT i pady obsługuje jądro `Linux 
 - Test `LastTrainToDanzigAGA` z `cpu_24bit_addressing=false`.
 - Test mapowania pada `CD32` (`GUIDE = Play`) na `IK+ CD32` i `Banshee`.
 - Opcjonalne wygładzone fonty TTF (`stb_truetype.h`, `MIT`).
+
+---
+
+## 10. Struktura repozytorium, moduły i użyte technologie
+
+### Drzewo modułów w repozytorium
+
+```text
+THEA1200-Hybrid-OS/
+├── docs/WIKI.md                    ← jedyna, pełna dokumentacja projektu
+├── README.md                       ← krótka wizytówka projektu i szybki start
+├── JAK_URUCHOMIC.md                ← skrót 3 kroków (przekierowanie do docs/WIKI.md)
+├── CHANGELOG.md                    ← historia zmian (0.0.1 i Unreleased / 0.0.2)
+├── THIRD_PARTY_NOTICES.md          ← audyt licencji (100% MIT)
+├── LICENSE                         ← licencja MIT
+├── VERSION                         ← aktualny numer wersji (0.0.1)
+│
+├── hybrid_os/
+│   ├── launcher/                   ← uruchamianie, boot i główna karuzela
+│   │   ├── gui/
+│   │   │   ├── hybridos_carousel.c ← główna karuzela 32-bit armhf (EGL/GLESv2, MIT)
+│   │   │   ├── stb_image.h         ← dekoder PNG/JPG/BMP (MIT / Public Domain)
+│   │   │   ├── fbshot.c            ← zrzuty ekranu z framebuffer (diagnostyka)
+│   │   │   ├── libthea_fb_present.c← pomocniczy blitter fbdev
+│   │   │   ├── thea_fb_launcher.c  ← wcześniejszy launcher fbdev (aarch64)
+│   │   │   ├── thea_launcher.c     ← lekki launcher CLI/GUI
+│   │   │   └── thea_osd_daemon.c   ← opcjonalny daemon OSD (wyłączany w karuzeli)
+│   │   ├── hybridos_boot_run.sh    ← główny skrypt startowy na USB (HybridOS/boot/run.sh)
+│   │   ├── hybridos_boot_start.sh  ← etap inicjalizacji startu z dyskietki
+│   │   ├── hybridos_starter.c      ← własny boot-starter m68k (MIT)
+│   │   ├── smart_amiga_launch.sh   ← pomocnicze uruchamianie Amiberry + profile
+│   │   ├── build_launcher_hdf.sh   ← budowanie obrazu startowego
+│   │   └── autostart.* / menu.sh   ← konfiguracja i menu trybu tekstowego/Linux
+│   │
+│   ├── build/                      ← przepisy budowania opcjonalnych pakietów (Podman/Docker)
+│   │   ├── Containerfile.amiberry_mali_armhf
+│   │   ├── Containerfile.amiberry_a53 / amiberry8_a53
+│   │   ├── build_desktop_a53.sh    ← opcjonalny pulpit 64-bit Linux (thea_desktop_a53.sqxz)
+│   │   ├── build_dev_cli_a53.sh    ← narzędzia dev 64-bit Linux (thea_dev_a53.sqxz)
+│   │   ├── build_media_a53.sh      ← kodeki i multimedia (thea_media_a53.sqxz)
+│   │   └── thea_sdl3_fb_present.c  ← prezentacja obrazu SDL3 na fbdev
+│   │
+│   ├── scripts/                    ← skrypty sprzętowe i diagnostyczne na THEA1200
+│   │   ├── fast_boot_opt.sh        ← optymalizacja startu i odciążenie RAM
+│   │   ├── turbo_boot.sh / cpu_bench_turbo.sh / cpu_profile.sh
+│   │   ├── enable_zram.sh / tune_kernel.sh
+│   │   ├── load_mt7601u.sh         ← opcjonalny sterownik Wi-Fi USB (MT7601U)
+│   │   ├── dump_system.sh          ← bezpieczny backup eMMC do backups/ (tylko odczyt)
+│   │   └── compare_amiberry.sh / compare_mali.sh / full_hw_bench.sh
+│   │
+│   ├── squashfs/                   ← budowanie obrazu thea1200_os.sqxz
+│   │   ├── build_os_sqxz.sh / init_hybrid.sh / runtime.conf
+│   │   └── rootfs_packages_aarch64.txt
+│   │
+│   ├── tools/                      ← indeksowanie PFS3/PDS3 i narzędzia Linux
+│   │   ├── make_pfs3_indexer.sh / index_scripts/{AGS,AMiNIMiga}
+│   │   └── linux_tools.sh
+│   └── sysprobe/                   ← sonda sprzętowa THEA1200 (CPU/RAM/Mali/partycje)
+│
+├── tools/                          ← skrypty offline (PC / Python 3)
+│   ├── convert_whdload_db.py       ← konwersja whdload_db.json → schemat THEA1200 XML
+│   ├── build_metadata_db.py        ← budowa metadata.db (LaunchBox + AGS + Demozoo + NFO)
+│   ├── extract_ags_covers.py       ← ekstrakcja okładek z AGS/.AGS_Drive.hdf
+│   └── build_quake.py / quake_bsp_conv.py ← budowanie testowego dema Quake Aura3D AGA
+│
+├── engine/ + src/ + data/          ← autorski silnik 3D Aura3D (m68k asm) i zasoby dema
+└── run_quake.sh                    ← szybkie uruchomienie testowego dema
+```
+
+### Jakie rzeczy zostały użyte i po co
+
+| Technologia / komponent | Po co jest użyte |
+|---|---|
+| **C (`32-bit armhf`, `-O3 -mcpu=cortex-a53 -mfpu=neon-vfpv4`)** | Natywna karuzela `hybridos_carousel.c` (`~134 KB`) — minimalne zużycie RAM na `471 MB` i natychmiastowy start. |
+| **`EGL` + `GLESv2` (`dlopen` na `libEGL.so` / `libGLESv2.so`)** | Sprzętowy backend graficzny pod `malifb` / `Mali-T720` (standardowy `SDL_CreateRenderer` wywoływał `SIGSEGV 139`). |
+| **`SDL2` (zdarzenia i pady)** | Obsługa `Retro Games LTD THEGamepad` (krzyżak, osie analogowe, `HAT`, fallback `Joystick`, `auto-repeat`) i `SDL_WaitEventTimeout` (`~0%` CPU w spoczynku). |
+| **`stb_image.h` (`MIT`/Public Domain)** | Lekki, jednopikowy dekoder PNG/JPEG/BMP dla okładek bez ciężkich bibliotek zewnętrznych. |
+| **Wbudowany dekoder `IFF/ILBM` (`MIT`)** | Natywne czytanie amigowych okładek `.iff` prosto z paczki `AGS` (bez `ffmpeg`). |
+| **`AmigaDOS` (`DH0:C/Assign`, `List`, `Execute`, `Resident Copy PURE`, `AmiQuit`)** | Ekstraktor 100% offline działający na samym `THEA1200` (indeksy `AGS`, `AMiNIMiga`, `AmigaVision` + `covers_ags.tar`). |
+| **`Redquark Amiberry-Lite` (z konsoli)** | Wbudowany emulator Amigi na `THEA1200` uruchamiany z `--model` i `--config-overlay` (z obsługą `whdload_db.xml`, `cpu_24bit_addressing=false`, mapowania `CD32` i auto-detekcji RDB `RDSK`). |
+| **`Python 3` (`tools/*.py`)** | Przygotowanie baz `metadata.db` (`13 254` wpisów) i `whdload_db.xml` (`11 454` gier) offline na PC. |
+| **`SquashFS` (`.sqxz`)** | Opcjonalne pakiety 64-bit Linux (`desktop`, `dev`, `media`, `amiberry8`) oraz opcjonalny montaż okładek `covers_amiga.sqxz` w trybie `ro`. |
+| **`Containerfile` (Podman/Docker)** | Powtarzalne budowanie paczek `armhf` i opcjonalnych `aarch64` poza konsolą. |
+| **Licencja `MIT`** | Pełna swoboda dystrybucji — zero kodu `AGM`/`GPLv3`, zero ROM-ów i zero paczek gier w repozytorium. |
