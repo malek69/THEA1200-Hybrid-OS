@@ -1167,7 +1167,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
             fprintf(cf, "%s\n", ln); has_cpu = 1;
         } else if (!strncmp(ln, "chipmem_size=", 13)) {
             int v = atoi(ln + 13);
-            fprintf(cf, "chipmem_size=%d\n", v < 8 ? 8 : v); has_chip = 1;
+            fprintf(cf, "chipmem_size=%d\n", (v < 4 || v > 8) ? 4 : v); has_chip = 1;
         } else if (!strncmp(ln, "fastmem_size=", 13)) {
             int v = atoi(ln + 13);
             fprintf(cf, "fastmem_size=%d\n", v < 8 ? 8 : v); has_fast = 1;
@@ -1177,12 +1177,13 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         }
     }
     if (!has_cpu)  fprintf(cf, "cpu_model=68020\n");
-    if (!has_chip) fprintf(cf, "chipmem_size=8\n");
+    if (!has_chip) fprintf(cf, "chipmem_size=4\n");
     if (!has_fast) fprintf(cf, "fastmem_size=8\n");
 
     /* Wybierz pewny, istniejacy Kickstart (CD32 / AmigaVision.rom / kick40068.A1200) */
     int is_cd32 = has_word_ci(it->name, "CD32") || (it->arch && !strcasecmp(it->arch, "CD32"));
-    char kick_path[512] = "/usr/share/amiberry/kickstarts/kick40068.A1200";
+    char kick_path[512] = "/usr/share/amiberry/kickstarts/kick40068_A1200.rom";
+    if (access(kick_path, R_OK)) snprintf(kick_path, sizeof kick_path, "/usr/share/amiberry/kickstarts/kick40068.A1200");
     if (is_cd32) {
         char cd32k[512]; snprintf(cd32k, sizeof cd32k, "%s/THEA1200/Kickstarts/kick40060.CD32", g_usb);
         if (!access(cd32k, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", cd32k);
@@ -1252,7 +1253,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     int z3_final = db_z3 > pack_z3 ? db_z3 : pack_z3;
     if (z3_final < 64) z3_final = 64;
     const char *cs_final = *db_cs ? db_cs : "aga";
-    log_msg("launch slave %s (db=%d cs=%s p0=%s p1=%s kick=%s ram=8C+8F+%dZ3)",
+    log_msg("launch slave %s (db=%d cs=%s p0=%s p1=%s kick=%s ram=4C+8F+%dZ3)",
             it->slave, db_loaded, cs_final, *db_p0 ? db_p0 : "-", *db_p1 ? db_p1 : "-", kick_path, z3_final);
     fprintf(cf, "kickstart_rom_file=%s\n", kick_path);
     fprintf(cf, "chipset=%s\ncpu_24bit_addressing=false\nz3mem_size=%d\n",
@@ -1751,7 +1752,8 @@ static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const
         }
     }
     /* Wybierz pewny, istniejacy Kickstart (AmigaVision.rom lub systemowy/USB kick40068.A1200) */
-    char kick_path[512] = "/usr/share/amiberry/kickstarts/kick40068.A1200";
+    char kick_path[512] = "/usr/share/amiberry/kickstarts/kick40068_A1200.rom";
+    if (access(kick_path, R_OK)) snprintf(kick_path, sizeof kick_path, "/usr/share/amiberry/kickstarts/kick40068.A1200");
     if (!strcasecmp(pack_name, "AmigaVision")) {
         char avk[512]; snprintf(avk, sizeof avk, "%s/AmigaVision/AmigaVision.rom", g_usb);
         if (!access(avk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", avk);
