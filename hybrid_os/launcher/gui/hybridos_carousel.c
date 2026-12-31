@@ -1230,7 +1230,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
                        strcasestr(it->name, "Hardwired") || strcasestr(it->name, "Arte") ||
                        strcasestr(it->name, "Enigma") || strcasestr(it->name, "JesusOnEs") ||
                        strcasestr(it->name, "Jesus On Es")));
-    if (is_060) fprintf(cf, "cpu_model=68060\ncpu_no_unimplemented=true\nfpu_no_unimplemented=true\ncpu_compatible=false\n");
+    if (is_060) fprintf(cf, "cpu_model=68040\ncpu_compatible=false\n");
     else if (!has_cpu) fprintf(cf, "cpu_model=68020\n");
     if (!has_chip) fprintf(cf, "chipmem_size=4\n");
     if (!has_fast) fprintf(cf, "fastmem_size=8\n");
