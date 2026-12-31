@@ -1563,7 +1563,9 @@ static void draw_main(void) {
             fx += text_w(b, 2) + 28;
         }
     } else {
-        draw_text(fx, fy + 6, "Uzyj [X] Szukaj lub [MENU] Filtry, aby laczyc kilka filtrow naraz (AND)", 2, COL_DIM, 1180);
+        int hx = draw_pad_hint(fx, fy - 2, "X", COL_BTN_X, "Szukaj");
+        hx = draw_pad_hint(hx, fy - 2, "MENU", COL_PICK, "Filtry");
+        draw_text(hx + 6, fy + 6, "lacz kilka filtrow naraz (AND)", 2, COL_DIM, 640);
     }
 
     /* Lista (zaokraglona karta) */
@@ -1618,7 +1620,8 @@ static void draw_main(void) {
         }
         draw_text(rx + 14, LIST_Y + 260, cur->name, 2, COL_WHITE, 380);
         char info[120];
-        snprintf(info, sizeof info, "%s | %s | %d", cur->arch ? cur->arch : "A500", cur->source ? cur->source : "USB", cur->year);
+        if (cur->year > 0) snprintf(info, sizeof info, "%s | %s | %d", cur->arch ? cur->arch : "A500", cur->source ? cur->source : "USB", cur->year);
+        else snprintf(info, sizeof info, "%s | %s", cur->arch ? cur->arch : "A500", cur->source ? cur->source : "USB");
         draw_text(rx + 14, LIST_Y + 292, info, 2, COL_CYAN_HI, 380);
         if (cur->pub && *cur->pub) draw_text(rx + 14, LIST_Y + 320, cur->pub, 2, COL_WARN, 380);
         if (cur->genre && *cur->genre) draw_text(rx + 14, LIST_Y + 346, cur->genre, 2, COL_MUTED, 380);
@@ -2077,7 +2080,7 @@ static void draw_welcome_overlay(void) {
     fill_rect(100, 64, 1080, 592, COL_PANEL);
     draw_border(100, 64, 1080, 592, 3, COL_CYAN);
     draw_text(148, 102, "THEA1200 HYBRID OS v0.0.1", 3, COL_WHITE, 0);
-    draw_text(148, 144, "Pierwsze uruchomienie — wykryte paczki na USB:", 2, COL_CYAN_HI, 0);
+    draw_text(148, 144, "Pierwsze uruchomienie - wykryte paczki na USB:", 2, COL_CYAN_HI, 0);
 
     char p[512];
     char cfg_ags[256] = "", cfg_amm[256] = "", cfg_av[256] = "";
@@ -2111,7 +2114,7 @@ static void draw_welcome_overlay(void) {
         if (on) draw_border(148, by, 984, 48, 2, COL_WHITE);
         draw_text(180, by + 16, btns[i], 2, on ? COL_WHITE : COL_TEXT, 920);
     }
-    draw_text(148, 610, "Krzyzak: Wybor   |   A / Enter: Zatwierdz   |   Wszystko dziala offline na THEA1200", 2, COL_DIM, 980);
+    draw_text(148, 610, "Krzyzak: Wybor  |  A/Enter: Zatwierdz  |  Offline na THEA1200", 2, COL_DIM, 984);
 }
 
 static void draw_search_overlay(void) {
