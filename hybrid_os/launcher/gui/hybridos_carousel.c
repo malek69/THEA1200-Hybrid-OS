@@ -17,6 +17,7 @@
 #include <SDL.h>
 #include <ctype.h>
 #include <dirent.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
@@ -144,6 +145,136 @@ static SDL_Window *g_win;
 static SDL_Renderer *g_ren;
 static SDL_Texture *g_tex;
 static SDL_GameController *g_pad;
+static int g_is_mali;
+static int g_glw = SCR_W, g_glh = SCR_H;
+
+/* ---------- Sprzetowy backend EGL / GLESv2 dla THEA1200 Mali-T720 (MIT) ---------- */
+struct fbdev_win_mali { unsigned short w, h; };
+static struct fbdev_win_mali g_native_win;
+static void *g_egl_lib, *g_gles_lib;
+static void *g_egl_dpy, *g_egl_surf, *g_egl_ctx;
+
+static void *(*p_eglGetDisplay)(void *);
+static int (*p_eglInitialize)(void *, int *, int *);
+static int (*p_eglBindAPI)(unsigned);
+static int (*p_eglChooseConfig)(void *, const int *, void **, int, int *);
+static void *(*p_eglCreateWindowSurface)(void *, void *, void *, const int *);
+static void *(*p_eglCreateContext)(void *, void *, void *, const int *);
+static int (*p_eglMakeCurrent)(void *, void *, void *, void *);
+static int (*p_eglQuerySurface)(void *, void *, int, int *);
+static int (*p_eglSwapInterval)(void *, int);
+static int (*p_eglSwapBuffers)(void *, void *);
+static int (*p_eglDestroyContext)(void *, void *);
+static int (*p_eglDestroySurface)(void *, void *);
+static int (*p_eglTerminate)(void *);
+static int (*p_eglGetError)(void);
+
+static unsigned (*p_glCreateShader)(unsigned);
+static void (*p_glShaderSource)(unsigned, int, const char *const *, const int *);
+static void (*p_glCompileShader)(unsigned);
+static unsigned (*p_glCreateProgram)(void);
+static void (*p_glAttachShader)(unsigned, unsigned);
+static void (*p_glBindAttribLocation)(unsigned, unsigned, const char *);
+static void (*p_glLinkProgram)(unsigned);
+static void (*p_glGetProgramiv)(unsigned, unsigned, int *);
+static void (*p_glUseProgram)(unsigned);
+static void (*p_glVertexAttribPointer)(unsigned, int, unsigned, unsigned char, int, const void *);
+static void (*p_glEnableVertexAttribArray)(unsigned);
+static void (*p_glGenTextures)(int, unsigned *);
+static void (*p_glBindTexture)(unsigned, unsigned);
+static void (*p_glTexParameteri)(unsigned, unsigned, int);
+static void (*p_glTexImage2D)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *);
+static void (*p_glTexSubImage2D)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *);
+static void (*p_glViewport)(int, int, int, int);
+static void (*p_glDrawArrays)(unsigned, int, int);
+static const unsigned char *(*p_glGetString)(unsigned);
+
+static unsigned mali_compile_shader(unsigned type, const char *src) {
+    unsigned s = p_glCreateShader(type);
+    p_glShaderSource(s, 1, &src, NULL);
+    p_glCompileShader(s);
+    return s;
+}
+
+static int mali_gl_load(void) {
+    if (!g_egl_lib) g_egl_lib = dlopen("libEGL.so", RTLD_LAZY);
+    if (!g_egl_lib) g_egl_lib = dlopen("libEGL.so.1", RTLD_LAZY);
+    if (!g_gles_lib) g_gles_lib = dlopen("libGLESv2.so", RTLD_LAZY);
+    if (!g_gles_lib) g_gles_lib = dlopen("libGLESv2.so.2", RTLD_LAZY);
+    if (!g_egl_lib || !g_gles_lib) return 0;
+#define LS(lib, name) do { *(void **)(&p_##name) = dlsym(lib, #name); if (!p_##name) return 0; } while (0)
+    LS(g_egl_lib, eglGetDisplay); LS(g_egl_lib, eglInitialize); LS(g_egl_lib, eglBindAPI);
+    LS(g_egl_lib, eglChooseConfig); LS(g_egl_lib, eglCreateWindowSurface); LS(g_egl_lib, eglCreateContext);
+    LS(g_egl_lib, eglMakeCurrent); LS(g_egl_lib, eglQuerySurface); LS(g_egl_lib, eglSwapInterval);
+    LS(g_egl_lib, eglSwapBuffers); LS(g_egl_lib, eglDestroyContext); LS(g_egl_lib, eglDestroySurface);
+    LS(g_egl_lib, eglTerminate); LS(g_egl_lib, eglGetError);
+    LS(g_gles_lib, glCreateShader); LS(g_gles_lib, glShaderSource); LS(g_gles_lib, glCompileShader);
+    LS(g_gles_lib, glCreateProgram); LS(g_gles_lib, glAttachShader); LS(g_gles_lib, glBindAttribLocation);
+    LS(g_gles_lib, glLinkProgram); LS(g_gles_lib, glGetProgramiv); LS(g_gles_lib, glUseProgram);
+    LS(g_gles_lib, glVertexAttribPointer); LS(g_gles_lib, glEnableVertexAttribArray);
+    LS(g_gles_lib, glGenTextures); LS(g_gles_lib, glBindTexture); LS(g_gles_lib, glTexParameteri);
+    LS(g_gles_lib, glTexImage2D); LS(g_gles_lib, glTexSubImage2D); LS(g_gles_lib, glViewport);
+    LS(g_gles_lib, glDrawArrays); LS(g_gles_lib, glGetString);
+#undef LS
+    return 1;
+}
+
+static void log_msg(const char *fmt, ...);
+static int mali_gl_open(void) {
+    static const int want[] = { 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3033, 4, 0x3040, 4, 0x3038 };
+    static const int es2[]  = { 0x3098, 2, 0x3038 };
+    static const float quad[] = { -1, 1, 1, 1, -1, -1, 1, -1 };
+    if (!p_eglGetDisplay && !mali_gl_load()) { log_msg("BLAD: nie mozna zaladowac libEGL/libGLESv2"); return 0; }
+    void *cfg = NULL;
+    int n = 0, ok = 0;
+    unsigned tex = 0;
+    g_native_win.w = (unsigned short)g_glw;
+    g_native_win.h = (unsigned short)g_glh;
+    g_egl_dpy = p_eglGetDisplay(NULL);
+    if (!g_egl_dpy || !p_eglInitialize(g_egl_dpy, NULL, NULL)) { log_msg("EGL init blad %x", p_eglGetError()); return 0; }
+    p_eglBindAPI(0x30A0);
+    if (!p_eglChooseConfig(g_egl_dpy, want, &cfg, 1, &n) || n < 1) { log_msg("EGL config blad %x", p_eglGetError()); return 0; }
+    g_egl_surf = p_eglCreateWindowSurface(g_egl_dpy, cfg, &g_native_win, NULL);
+    g_egl_ctx = p_eglCreateContext(g_egl_dpy, cfg, NULL, es2);
+    if (!g_egl_surf || !g_egl_ctx || !p_eglMakeCurrent(g_egl_dpy, g_egl_surf, g_egl_surf, g_egl_ctx)) {
+        log_msg("EGL context/surface blad %x", p_eglGetError());
+        return 0;
+    }
+    p_eglQuerySurface(g_egl_dpy, g_egl_surf, 0x3057, &g_glw);
+    p_eglQuerySurface(g_egl_dpy, g_egl_surf, 0x3056, &g_glh);
+    p_eglSwapInterval(g_egl_dpy, 1);
+    unsigned prog = p_glCreateProgram();
+    p_glAttachShader(prog, mali_compile_shader(0x8B31,
+        "attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x+1.0,1.0-a.y)*0.5;gl_Position=vec4(a,0.0,1.0);}"));
+    p_glAttachShader(prog, mali_compile_shader(0x8B30,
+        "precision mediump float;varying vec2 v;uniform sampler2D s;void main(){gl_FragColor=vec4(texture2D(s,v).bgr,1.0);}"));
+    p_glBindAttribLocation(prog, 0, "a");
+    p_glLinkProgram(prog);
+    p_glGetProgramiv(prog, 0x8B82, &ok);
+    if (!ok) { log_msg("GLSL link blad"); return 0; }
+    p_glUseProgram(prog);
+    p_glVertexAttribPointer(0, 2, 0x1406, 0, 0, quad);
+    p_glEnableVertexAttribArray(0);
+    p_glGenTextures(1, &tex);
+    p_glBindTexture(0x0DE1, tex);
+    p_glTexParameteri(0x0DE1, 0x2801, 0x2601);
+    p_glTexParameteri(0x0DE1, 0x2800, 0x2601);
+    p_glTexParameteri(0x0DE1, 0x2802, 0x812F);
+    p_glTexParameteri(0x0DE1, 0x2803, 0x812F);
+    p_glTexImage2D(0x0DE1, 0, 0x1908, SCR_W, SCR_H, 0, 0x1908, 0x1401, NULL);
+    p_glViewport(0, 0, g_glw, g_glh);
+    log_msg("EGL/GLESv2 OK: %dx%d, %s", g_glw, g_glh, (const char *)p_glGetString(0x1F01));
+    return 1;
+}
+
+static void mali_gl_close(void) {
+    if (!g_egl_dpy) return;
+    p_eglMakeCurrent(g_egl_dpy, NULL, NULL, NULL);
+    if (g_egl_ctx) p_eglDestroyContext(g_egl_dpy, g_egl_ctx);
+    if (g_egl_surf) p_eglDestroySurface(g_egl_dpy, g_egl_surf);
+    p_eglTerminate(g_egl_dpy);
+    g_egl_dpy = g_egl_surf = g_egl_ctx = NULL;
+}
 
 static Item *g_all[MAX_ITEMS];
 static int g_nall;
@@ -251,20 +382,23 @@ static int video_init(void) {
         return 0;
     }
     const char *drv = SDL_GetCurrentVideoDriver();
-    int is_mali = drv && !strcasecmp(drv, "malifb");
-    log_msg("video driver: %s (mali=%d)", drv ? drv : "?", is_mali);
+    g_is_mali = drv && !strcasecmp(drv, "malifb");
+    log_msg("video driver: %s (mali=%d)", drv ? drv : "?", g_is_mali);
 
-    Uint32 wflags = SDL_WINDOW_SHOWN | (is_mali ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    Uint32 wflags = SDL_WINDOW_SHOWN | (g_is_mali ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
     g_win = SDL_CreateWindow("THEA1200 Hybrid OS v3", 0, 0, SCR_W, SCR_H, wflags);
     if (!g_win) { log_msg("SDL_CreateWindow blad: %s", SDL_GetError()); return 0; }
+    SDL_GetWindowSize(g_win, &g_glw, &g_glh);
     SDL_ShowCursor(SDL_DISABLE);
 
-    /* Na malifb unikamy SDL_RENDERER_ACCELERATED (powoduje SIGSEGV 139 na libmalifb) */
-    g_ren = SDL_CreateRenderer(g_win, -1, is_mali ? SDL_RENDERER_SOFTWARE : 0);
-    if (!g_ren) g_ren = SDL_CreateRenderer(g_win, -1, 0);
-    if (!g_ren) { log_msg("SDL_CreateRenderer blad: %s", SDL_GetError()); return 0; }
-    g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCR_W, SCR_H);
-    if (!g_tex) { log_msg("SDL_CreateTexture blad: %s", SDL_GetError()); return 0; }
+    if (g_is_mali) {
+        if (!mali_gl_open()) return 0;
+    } else {
+        g_ren = SDL_CreateRenderer(g_win, -1, 0);
+        if (!g_ren) { log_msg("SDL_CreateRenderer blad: %s", SDL_GetError()); return 0; }
+        g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCR_W, SCR_H);
+        if (!g_tex) { log_msg("SDL_CreateTexture blad: %s", SDL_GetError()); return 0; }
+    }
 
     SDL_GameControllerAddMappingsFromFile("/usr/share/manhattan/data/gamecontrollerdb.txt");
     for (int i = 0; i < SDL_NumJoysticks(); i++) {
@@ -275,6 +409,7 @@ static int video_init(void) {
 
 static void video_shutdown(void) {
     if (g_pad) { SDL_GameControllerClose(g_pad); g_pad = NULL; }
+    if (g_is_mali) mali_gl_close();
     if (g_tex) { SDL_DestroyTexture(g_tex); g_tex = NULL; }
     if (g_ren) { SDL_DestroyRenderer(g_ren); g_ren = NULL; }
     if (g_win) { SDL_DestroyWindow(g_win); g_win = NULL; }
@@ -282,6 +417,12 @@ static void video_shutdown(void) {
 }
 
 static void present_fb(void) {
+    if (g_is_mali && g_egl_dpy) {
+        p_glTexSubImage2D(0x0DE1, 0, 0, 0, SCR_W, SCR_H, 0x1908, 0x1401, g_fb);
+        p_glDrawArrays(0x0005, 0, 4);
+        p_eglSwapBuffers(g_egl_dpy, g_egl_surf);
+        return;
+    }
     if (!g_tex || !g_ren) return;
     SDL_UpdateTexture(g_tex, NULL, g_fb, SCR_W * 4);
     SDL_RenderClear(g_ren);
