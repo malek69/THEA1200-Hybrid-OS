@@ -301,6 +301,7 @@ static Tab g_tab = TAB_ALL;
 static SortMode g_sort = SORT_AZ;
 static Page g_page = PAGE_LIST;
 static int g_sel, g_menu_at, g_fp_at, g_wel_at;
+static int g_use_full_emu; /* 0 = stock /usr/bin/amiberry, 1 = HybridOS/amiberry_lite_mali_armhf */
 static int g_osk_at; /* kursor klawiatury ekranowej w oknie SZUKAJ */
 static char g_held_act;
 static uint32_t g_held_next;
@@ -1436,7 +1437,12 @@ static void launch_item(const Item *it) {
         return;
     }
 
-    char *arg[] = {
+    char full_emu[512], full_lib[512];
+    snprintf(full_emu, sizeof full_emu, "%s/HybridOS/amiberry_lite_mali_armhf", g_usb);
+    snprintf(full_lib, sizeof full_lib, "%s/HybridOS/lib_armhf", g_usb);
+    int use_full = g_use_full_emu && !access(full_emu, X_OK);
+
+    char *arg_stock[] = {
         "/usr/bin/amiberry", "-G", "-ssoe",
         "-controllerdb", "/usr/share/manhattan/data/gamecontrollerdb.txt",
         "-s", "amiberry.gfx_scale=dynamicfit",
@@ -1448,6 +1454,13 @@ static void launch_item(const Item *it) {
         "-s", "amiberry.joyport_allow_quit=yes",
         NULL
     };
+    char *arg_full[] = {
+        full_emu, "-G",
+        "--config", cfg,
+        "-s", "use_gui=no",
+        NULL
+    };
+    char **arg = use_full ? arg_full : arg_stock;
 
     /* Zapisz kopie game.cfg do diagnostyki na USB */
     {
@@ -1459,7 +1472,7 @@ static void launch_item(const Item *it) {
             free(gb);
         }
     }
-    log_msg("launch: %s | model=%s | cfg=%s", it->name, model, cfg);
+    log_msg("launch: %s | emu=%s | model=%s | cfg=%s", it->name, use_full ? "full_usb" : "stock", model, cfg);
     video_shutdown();
 
     sync();
@@ -1470,8 +1483,15 @@ static void launch_item(const Item *it) {
     if (pid == 0) {
         int lfd = open(alog, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (lfd >= 0) { dup2(lfd, 1); dup2(lfd, 2); close(lfd); }
+        if (use_full && !access(full_lib, R_OK)) {
+            const char *old_ld = getenv("LD_LIBRARY_PATH");
+            char nld[1024];
+            if (old_ld && *old_ld) snprintf(nld, sizeof nld, "%s:%s", old_ld, full_lib);
+            else snprintf(nld, sizeof nld, "%s", full_lib);
+            setenv("LD_LIBRARY_PATH", nld, 1);
+        }
         setpriority(PRIO_PROCESS, 0, -10);
-        execv("/usr/bin/amiberry", arg);
+        execv(arg[0], arg);
         _exit(127);
     }
     int st = 0;
@@ -2131,10 +2151,11 @@ static void draw_menu_overlay(void) {
         "Odswiez USB / przebuduj dane",
         "Sortowanie",
         "Wyszukaj tekst",
+        "Emulator (Stock / Full USB)",
         "Linux Desktop & Settings (64-bit)",
         "Wyjdz z Hybrid OS"
     };
-    int n = 7, x = 280, y = 122, w = 720, h = 472;
+    int n = 8, x = 280, y = 98, w = 720, h = 520;
     fill_rrect(x, y, w, h, 18, COL_PANEL);
     draw_text(x + 36, y + 26, "MENU HYBRIDOS v0.0.1", 2, COL_CYAN_HI, 0);
     fill_rect(x + 36, y + 58, w - 72, 2, COL_CYAN);
@@ -2147,6 +2168,7 @@ static void draw_menu_overlay(void) {
         }
         draw_text(x + 42, ry + 13, items[i], 2, on ? COL_WHITE : COL_TEXT, 0);
         if (i == 3) draw_badge(x + w - 120, ry + 7, SORT_NAMES[g_sort], COL_PANEL2, COL_CYAN_HI, 2);
+        if (i == 5) draw_badge(x + w - 118, ry + 7, g_use_full_emu ? "FULL" : "STOCK", g_use_full_emu ? COL_BTN_A : COL_PANEL2, COL_WHITE, 2);
         if (i == 0 && g_nfilters) {
             char b[24]; snprintf(b, sizeof b, "%d aktyw.", g_nfilters);
             draw_badge(x + w - 150, ry + 7, b, COL_PICK_HI, COL_WHITE, 2);
@@ -2355,20 +2377,27 @@ static void handle_action(char act) {
         else if (act == 'M') g_page = PAGE_MENU;
         else if (act == 'A' && g_nview > 0) launch_item(g_view[g_sel]);
     } else if (g_page == PAGE_MENU) {
-        if (act == 'U') g_menu_at = (g_menu_at + 6) % 7;
-        else if (act == 'D') g_menu_at = (g_menu_at + 1) % 7;
+        if (act == 'U') g_menu_at = (g_menu_at + 7) % 8;
+        else if (act == 'D') g_menu_at = (g_menu_at + 1) % 8;
         else if (act == 'B' || act == 'M') g_page = PAGE_LIST;
         else if ((act == 'L' || act == 'R') && g_menu_at == 3) {
             g_sort = (SortMode)((g_sort + (act == 'L' ? SORT_N - 1 : 1)) % SORT_N);
             rebuild_view();
+        } else if ((act == 'L' || act == 'R') && g_menu_at == 5) {
+            g_use_full_emu = !g_use_full_emu;
+            show_toast("Emulator: %s", g_use_full_emu ? "FULL (USB armhf)" : "STOCK (THEA1200)");
         } else if (act == 'A') {
             if (g_menu_at == 0) g_page = PAGE_FILTERS;
             else if (g_menu_at == 1) { extract_all_packs_offline(); g_page = PAGE_LIST; }
             else if (g_menu_at == 2) { rescan_usb(); g_page = PAGE_LIST; }
             else if (g_menu_at == 3) { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
             else if (g_menu_at == 4) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
-            else if (g_menu_at == 5) { g_exit_code = 77; g_quit = 1; }
-            else if (g_menu_at == 6) { g_exit_code = 0; g_quit = 1; }
+            else if (g_menu_at == 5) {
+                g_use_full_emu = !g_use_full_emu;
+                show_toast("Emulator: %s", g_use_full_emu ? "FULL (USB armhf)" : "STOCK (THEA1200)");
+            }
+            else if (g_menu_at == 6) { g_exit_code = 77; g_quit = 1; }
+            else if (g_menu_at == 7) { g_exit_code = 0; g_quit = 1; }
         }
     } else if (g_page == PAGE_WELCOME) {
         if (act == 'U') g_wel_at = (g_wel_at + 2) % 3;
