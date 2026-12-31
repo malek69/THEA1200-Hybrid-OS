@@ -1,5 +1,5 @@
 /* ============================================================================
- * THEA1200 Hybrid OS v3 — natywna karuzela (100% autorski kod, licencja MIT)
+ * THEA1200 Hybrid OS v0.0.1 — natywna karuzela (100% autorski kod, licencja MIT)
  * ============================================================================
  * ZERO kodu z Amiga Game Manager (AGM), ZERO GPLv3, ZERO zaleznosci poza SDL2.
  *
@@ -449,7 +449,7 @@ static int video_init(void) {
     log_msg("video driver: %s (mali=%d)", drv ? drv : "?", g_is_mali);
 
     Uint32 wflags = SDL_WINDOW_SHOWN | (g_is_mali ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-    g_win = SDL_CreateWindow("THEA1200 Hybrid OS v3", 0, 0, SCR_W, SCR_H, wflags);
+    g_win = SDL_CreateWindow("THEA1200 Hybrid OS", 0, 0, SCR_W, SCR_H, wflags);
     if (!g_win) { log_msg("SDL_CreateWindow blad: %s", SDL_GetError()); return 0; }
     SDL_GetWindowSize(g_win, &g_glw, &g_glh);
     SDL_ShowCursor(SDL_DISABLE);

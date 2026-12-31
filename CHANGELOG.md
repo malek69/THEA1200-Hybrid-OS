@@ -1,27 +1,20 @@
 # Changelog — THEA1200 Hybrid OS
 
-Wszystkie istotne zmiany w projekcie (najnowsze na górze).
+Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja: [docs/WIKI.md](docs/WIKI.md).
 
-## [0.0.1] — 2026-12-31 (pierwsze wydanie 100% MIT)
-### Najważniejsze
-- **Całe repozytorium na czystej licencji `MIT`** (zero kodu `AGM`, zero `GPLv3`, `.git` = `3,7 MB`).
-- **Własna natywna karuzela `hybrid_os/launcher/gui/hybridos_carousel.c`** (`62 KB` `armhf`, `GLIBC_2.34`):
-  - `stb_image.h` (`MIT`/Public Domain) do dekodowania okładek PNG/JPEG z `/tmp/covers_amiga/`
-  - `prepare_pack_slave()` do bezpośredniego uruchamiania pojedynczych `.slave` z paczek `AGS`/`AMiNIMiga`/`AmigaVision`
-  - wielokrotne filtry (chip-tagi `AND`, do 8 naraz) + Panel Filtrów pod pada `THEGamepad` + Sortowanie w menu
-  - przycisk **`Odswiez USB / przebuduj dane`** (`Menu` + `F5`) z zapisem `HybridOS/packs_detected.txt`
-- **Własny boot-starter `hybrid_os/launcher/hybridos_starter.c`** (`m68k`, `MIT`).
-- **Skrypty narzędziowe w `tools/`:** `convert_whdload_db.py`, `build_metadata_db.py`, `extract_ags_covers.py`.
-- Pełna dokumentacja: `README.md`, `docs/WIKI.md`, `docs/ROADMAP.md`, `THIRD_PARTY_NOTICES.md`, `LICENSE`.
+## [Unreleased] — kandydat na `0.0.2`
+### Do przekompilowania (`armhf`) i przetestowania na żywym `THEA1200`
+- **Pamięć Zorro III (`cpu_24bit_addressing=false`):** odblokowanie `64 MB` Z3 RAM w `prepare_pack_slave()` i domyślnym profilu `.hdf` (naprawa `cant allocate expmem` / `not enough memory available`).
+- **AmigaDOS (`DH0:C/Assign`):** jawne wywołania `DH0:C/Assign`, `DH0:C/Path`, `DH0:C/MakeDir` z `>NIL:` oraz `RAM:T` / `RAM:ENV` (naprawa `Assign: Unknown command`).
+- **Auto-detekcja RDB (`RDSK`) dla `.hdf` bez `.cfg`:** `0,0,0,512` dla obrazów RDB, `32,1,2,512` dla zwykłej partycji + pewne ścieżki Kickstartów (`kick40068_A1200.rom` / `kick40068_A4000.rom`).
+- **Jawne mapowanie pada `CD32 → THEGamepad`:** `manhattan.joyport1_is_default=false`, `A=Red`, `B=Blue`, `X=Green`, `Y=Yellow`, `L=RWD`, `R=FFW`, `GUIDE=Play`.
+- **UI:** pigułki `X`/`MENU` pod górną belką, ukrycie roku `0` w panelu szczegółów, poprawki znaków i stopki kreatora pierwszego uruchomienia.
+- **Dokumentacja:** konsolidacja wszystkich plików do jednego [docs/WIKI.md](docs/WIKI.md), usunięcie przestarzałych plików `docs/*.md` i katalogu `docs/pandory_ref/`.
 
-### Poprawki (w tej samej sesji)
-- **Brak lat wydania w `metadata.db`:** parsowanie `<ReleaseYear>` z LaunchBox (`1 596` → **`9 865 / 9 894`**).
-- **Okładki w paczkach (`AGS`, `AMiNIMiga`, `AmigaVision`):** `find_amiga_cover()` (`norm_key()` + `bsearch`).
-- **Model emulatora dla `.hdf` `68040`/`68060`:** automatyczne `--model A4000` oraz poprawione `.cfg` dla 5 dem `68060`.
-- **Ekstrakcja metadanych i okładek z `AGS/.AGS_Drive.hdf`:** `841` unikalnych dem + `3 240` nowych okładek PNG (razem `5 556` PNG lokalnie).
-
-## [v2.0] — 2026-12-30
-- Przepięcie `THEA1200_Hybrid_OS.adf` (`HybridOS/boot/run.sh`) na własną karuzelę `32-bit armhf` (`malifb` + OpenGL ES + `THEGamepad`), bez `AGM Data` i bez `Pandory`.
-- Modułowe indeksy `PFS3`/`PDS3` generowane przez `fs-uae` (`AGS.idx`, `AMiNIMiga.idx`, `AmigaVision.idx` — `14 054` pozycji).
-- Wyłączenie demona OSD podczas karuzeli i gier + `TURBO 1800 MHz` + `drop_caches=3` + `nice -10` (`AstralFrontier_Solaris_AGA_PL.hdf`: `16–24 FPS`).
-- Zrzuty bezpieczeństwa eMMC (`backups/`) przeniesione do `.gitignore`.
+## [0.0.1] — 2026-12-31 (prerelease, 100% MIT)
+- Czysta licencja **`MIT`** w całym repozytorium (zero kodu `AGM`/`GPLv3`, zero ROM-ów, zero paczek gier).
+- Natywna karuzela **`hybrid_os/launcher/gui/hybridos_carousel.c`** (`32-bit armhf`, `EGL/GLESv2` na `Mali-T720`, `~134 KB`, ring-cache 16 okładek, dekodery `stb_image.h` oraz `IFF/ILBM`).
+- Pełna obsługa `Retro Games LTD THEGamepad` (krzyżak/osie/hat, `auto-repeat`, klawiatura ekranowa `SZUKAJ` z chipami filtrów `AND`, nowa górna belka z pigułkami `L/R`).
+- Ekstraktor **100% offline** na `THEA1200` (szybki skan `0..Z`: `AGS`, `AMiNIMiga`, `AmigaVision`, `covers_ags.tar`).
+- Bazy danych: `metadata.db` (`13 254` wpisów: `LaunchBox` + `AGS` + `Demozoo` + `Top200`) oraz `whdload_db.xml` (`11 454` gier) z automatycznym backupem `whdload_db.xml.retro_orig`.
+- Własny boot-starter `hybrid_os/launcher/hybridos_starter.c` (`m68k`, `MIT`) i skrypt startowy `HybridOS/boot/run.sh`.
