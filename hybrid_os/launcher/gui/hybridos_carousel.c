@@ -1180,13 +1180,18 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     if (!has_chip) fprintf(cf, "chipmem_size=4\n");
     if (!has_fast) fprintf(cf, "fastmem_size=8\n");
 
-    /* Wybierz pewny, istniejacy Kickstart (CD32 / AmigaVision.rom / kick40068.A1200) */
-    int is_cd32 = has_word_ci(it->name, "CD32") || (it->arch && !strcasecmp(it->arch, "CD32"));
+    /* Wybierz pewny, istniejacy Kickstart (CD32 / AmigaVision.rom / kick40068_A1200.rom) */
+    int is_cd32 = (it->name && strcasestr(it->name, "CD32")) ||
+                  (it->slave && strcasestr(it->slave, "CD32")) ||
+                  (it->arch && !strcasecmp(it->arch, "CD32"));
+    char kick_ext[512] = "";
     char kick_path[512] = "/usr/share/amiberry/kickstarts/kick40068_A1200.rom";
     if (access(kick_path, R_OK)) snprintf(kick_path, sizeof kick_path, "/usr/share/amiberry/kickstarts/kick40068.A1200");
     if (is_cd32) {
         char cd32k[512]; snprintf(cd32k, sizeof cd32k, "%s/THEA1200/Kickstarts/kick40060.CD32", g_usb);
+        char cd32e[512]; snprintf(cd32e, sizeof cd32e, "%s/THEA1200/Kickstarts/kick40060.CD32_EXT", g_usb);
         if (!access(cd32k, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", cd32k);
+        if (!access(cd32e, R_OK)) snprintf(kick_ext, sizeof kick_ext, "%s", cd32e);
     } else if (it->source && !strcasecmp(it->source, "AmigaVision")) {
         char avk[512]; snprintf(avk, sizeof avk, "%s/AmigaVision/AmigaVision.rom", g_usb);
         if (!access(avk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", avk);
@@ -1256,6 +1261,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     log_msg("launch slave %s (db=%d cs=%s p0=%s p1=%s kick=%s ram=4C+8F+%dZ3)",
             it->slave, db_loaded, cs_final, *db_p0 ? db_p0 : "-", *db_p1 ? db_p1 : "-", kick_path, z3_final);
     fprintf(cf, "kickstart_rom_file=%s\n", kick_path);
+    if (*kick_ext) fprintf(cf, "kickstart_ext_rom_file=%s\n", kick_ext);
     fprintf(cf, "chipset=%s\ncpu_24bit_addressing=false\nz3mem_size=%d\n",
             !strcasecmp(cs_final, "AGA") ? "aga" : !strcasecmp(cs_final, "ECS") ? "ecs_agnus" : "aga", z3_final);
     if (!strcasecmp(db_ntsc, "TRUE")) fprintf(cf, "ntsc=true\n");
@@ -1311,8 +1317,23 @@ static void launch_item(const Item *it) {
         if (txt) {
             if (strstr(txt, "cpu_model=68060") || strstr(txt, "cpu_model=68040") || strstr(txt, "manhattan.amiga_model=A4000"))
                 model = "A4000";
+            int has_hf = (strstr(txt, "hardfile2=") != NULL);
             FILE *f = fopen(cfg, "w");
-            if (f) { fputs(txt, f); fclose(f); }
+            if (f) {
+                fputs(txt, f);
+                if (!has_hf) {
+                    int is_rdb = 0;
+                    FILE *hf = fopen(it->path, "rb");
+                    if (hf) {
+                        unsigned char sig[4] = {0};
+                        if (fread(sig, 1, 4, hf) == 4 && memcmp(sig, "RDSK", 4) == 0) is_rdb = 1;
+                        fclose(hf);
+                    }
+                    fprintf(f, "\nhardfile2=rw,DH0:%s,%s,512,0,,uae0\n",
+                            it->path, is_rdb ? "0,0,0" : "32,1,2");
+                }
+                fclose(f);
+            }
             free(txt);
         } else {
             int is_rdb = 0;
