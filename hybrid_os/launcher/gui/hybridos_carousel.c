@@ -1148,16 +1148,13 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     }
     fclose(sf);
 
-    /* Zapisz game.cfg: przepisz dyski paczki + gwarantowana pamiec pod WHDLoad Preload (AGA/CD32) */
-    int has_chip = 0, has_fast = 0, has_z3 = 0, has_cpu = 0, has_cs = 0;
+    /* Zapisz game.cfg: tylko czyste dyski paczki (bez duplikatow chipset/RAM/ntsc) */
+    int has_chip = 0, has_fast = 0, has_cpu = 0, pack_z3 = 0;
     FILE *cf = fopen(out_cfg, "w");
     if (!cf) { free(pack_txt); return 0; }
     for (char *ln = strtok(pack_txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
-        if (!strncmp(ln, "hardfile2=", 10) || !strncmp(ln, "filesystem2=", 12) ||
-            !strncmp(ln, "ntsc=", 5)) {
+        if (!strncmp(ln, "hardfile2=", 10) || !strncmp(ln, "filesystem2=", 12)) {
             fprintf(cf, "%s\n", ln);
-        } else if (!strncmp(ln, "chipset=", 8)) {
-            fprintf(cf, "%s\n", ln); has_cs = 1;
         } else if (!strncmp(ln, "cpu_model=", 10)) {
             fprintf(cf, "%s\n", ln); has_cpu = 1;
         } else if (!strncmp(ln, "chipmem_size=", 13)) {
@@ -1168,14 +1165,12 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
             fprintf(cf, "fastmem_size=%d\n", v < 8 ? 8 : v); has_fast = 1;
         } else if (!strncmp(ln, "z3mem_size=", 11)) {
             int v = atoi(ln + 11);
-            fprintf(cf, "z3mem_size=%d\n", v < 64 ? 64 : v); has_z3 = 1;
+            if (v > pack_z3) pack_z3 = v;
         }
     }
-    if (!has_cs)   fprintf(cf, "chipset=aga\n");
     if (!has_cpu)  fprintf(cf, "cpu_model=68020\n");
     if (!has_chip) fprintf(cf, "chipmem_size=8\n");
     if (!has_fast) fprintf(cf, "fastmem_size=8\n");
-    if (!has_z3)   fprintf(cf, "z3mem_size=64\n");
 
     /* Wybierz pewny, istniejacy Kickstart (CD32 / AmigaVision.rom / kick40068.A1200) */
     int is_cd32 = has_word_ci(it->name, "CD32") || (it->arch && !strcasecmp(it->arch, "CD32"));
@@ -1246,7 +1241,8 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         fclose(dbf);
     }
 
-    int z3_final = db_z3 > 64 ? db_z3 : 64;
+    int z3_final = db_z3 > pack_z3 ? db_z3 : pack_z3;
+    if (z3_final < 64) z3_final = 64;
     const char *cs_final = *db_cs ? db_cs : "aga";
     log_msg("launch slave %s (db=%d cs=%s p0=%s p1=%s kick=%s ram=8C+8F+%dZ3)",
             it->slave, db_loaded, cs_final, *db_p0 ? db_p0 : "-", *db_p1 ? db_p1 : "-", kick_path, z3_final);
