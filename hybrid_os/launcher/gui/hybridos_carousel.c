@@ -604,12 +604,13 @@ static char *find_cover(const char *name) {
 }
 
 /* ---------- Skanowanie USB i indeksow *.idx ---------- */
+static int has_word_ci(const char *hay, const char *word);
 static void add_item(Item *it) {
     if (g_nall >= MAX_ITEMS) { free(it); return; }
     if (!it->year) it->year = extract_year(it->name);
     if (!it->arch) {
-        if (strcasestr(it->name, "CD32")) it->arch = strdup("CD32");
-        else if (strcasestr(it->name, "AGA") || it->type == T_HDF) it->arch = strdup("A1200");
+        if (has_word_ci(it->name, "CD32")) it->arch = strdup("CD32");
+        else if (has_word_ci(it->name, "AGA") || it->type == T_HDF) it->arch = strdup("A1200");
         else it->arch = strdup("A500");
     }
     apply_metadata(it);
@@ -851,6 +852,43 @@ static void add_search_tokens(const char *text) {
     }
 }
 
+static int has_word_ci(const char *hay, const char *word) {
+    if (!hay || !word || !*word) return 0;
+    size_t wl = strlen(word);
+    for (const char *p = hay; *p; p++) {
+        if (strncasecmp(p, word, wl) == 0) {
+            int before_ok = (p == hay) || !isalnum((unsigned char)p[-1]);
+            int after_ok  = !isalnum((unsigned char)p[wl]);
+            if (before_ok && after_ok) return 1;
+        }
+    }
+    return 0;
+}
+
+static void draw_wrapped(int x, int y, const char *s, int sc, uint32_t col, int max_w, int max_lines) {
+    if (!s || !*s) return;
+    int max_chars = max_w / (6 * sc);
+    if (max_chars < 8) max_chars = 8;
+    const char *p = s;
+    for (int ln = 0; ln < max_lines && *p; ln++) {
+        while (*p == ' ') p++;
+        if (!*p) break;
+        int len = (int)strlen(p);
+        if (len > max_chars) {
+            int cut = max_chars;
+            while (cut > 0 && p[cut] != ' ') cut--;
+            if (cut == 0) cut = max_chars;
+            len = cut;
+        }
+        char buf[128];
+        if (len >= (int)sizeof buf) len = (int)sizeof buf - 1;
+        memcpy(buf, p, (size_t)len);
+        buf[len] = 0;
+        draw_text(x, y + ln * (7 * sc + 6), buf, sc, col, max_w);
+        p += len;
+    }
+}
+
 static int match_tag(const Item *it, const char *tag) {
     if (!strcasecmp(tag, "demo")) return it->cat == C_DEMO;
     if (!strcasecmp(tag, "demos")) return it->cat == C_DEMO || (it->source && !strcasecmp(it->source, "Demos"));
@@ -866,7 +904,7 @@ static int match_tag(const Item *it, const char *tag) {
         return it->arch && !strcasecmp(it->arch, tag);
     if (!strcasecmp(tag, "AGA"))
         return (it->arch && (!strcasecmp(it->arch, "A1200") || !strcasecmp(it->arch, "A4000") || !strcasecmp(it->arch, "CD32"))) ||
-               (it->genre && strcasestr(it->genre, "AGA")) || strcasestr(it->name, "AGA");
+               has_word_ci(it->genre, "AGA") || has_word_ci(it->name, "AGA");
     if (!strcasecmp(tag, "AGS") || !strcasecmp(tag, "AMiNIMiga") || !strcasecmp(tag, "AmigaVision"))
         return it->source && !strcasecmp(it->source, tag);
     if (strlen(tag) == 4 && isdigit((unsigned char)tag[0]) && isdigit((unsigned char)tag[1]) &&
@@ -1360,7 +1398,7 @@ static void draw_main(void) {
         if (g_pic_px && g_pic_w == 384 && g_pic_h == 240) {
             for (int j = 0; j < 240; j++) memcpy(g_fb + (LIST_Y + 4 + j) * SCR_W + rx + 12, g_pic_px + j * 384, 384 * 4);
         } else {
-            draw_text(rx + 92, LIST_Y + 114, "Brak okladki PNG", 2, COL_DIM, 0);
+            draw_text(rx + 128, LIST_Y + 114, "Brak okladki", 2, COL_DIM, 0);
         }
         draw_text(rx + 14, LIST_Y + 260, cur->name, 2, COL_WHITE, 380);
         char info[120];
@@ -1369,8 +1407,7 @@ static void draw_main(void) {
         if (cur->pub && *cur->pub) draw_text(rx + 14, LIST_Y + 320, cur->pub, 2, COL_WARN, 380);
         if (cur->genre && *cur->genre) draw_text(rx + 14, LIST_Y + 346, cur->genre, 2, COL_MUTED, 380);
         if (cur->about && *cur->about) {
-            draw_text(rx + 14, LIST_Y + 382, cur->about, 2, COL_TEXT, 380);
-            if (strlen(cur->about) > 31) draw_text(rx + 14, LIST_Y + 404, cur->about + 31, 2, COL_TEXT, 380);
+            draw_wrapped(rx + 14, LIST_Y + 380, cur->about, 2, COL_TEXT, 380, 5);
         }
     }
 
