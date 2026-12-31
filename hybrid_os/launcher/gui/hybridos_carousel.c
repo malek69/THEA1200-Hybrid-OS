@@ -1524,20 +1524,34 @@ static void load_selected_cover(const Item *it) {
 
 static void draw_main(void) {
     draw_bg_gradient();
-    /* Pasek zakladek */
-    fill_rect(0, 0, SCR_W, 68, COL_PANEL);
-    fill_rect(0, 68, SCR_W, 2, COL_BORDER);
-    int tx = 48;
+    /* Gorna belka w stylu dolnych pigulek pada */
+    fill_rect(0, 0, SCR_W, 66, 0xFF0A1120U);
+    fill_rect(0, 66, SCR_W, 2, COL_CYAN);
+    int tx = 44;
+    fill_rrect(tx, 19, 34, 28, 10, COL_PANEL2);
+    draw_text(tx + 11, 26, "L", 2, COL_CYAN_HI, 0);
+    tx += 46;
     for (int i = 0; i < TAB_N; i++) {
         int on = (i == (int)g_tab);
         int w = text_w(TAB_NAMES[i], 2);
-        if (on) fill_rrect(tx - 12, 14, w + 24, 38, 12, COL_PICK);
+        if (on) fill_rrect(tx - 10, 15, w + 20, 36, 14, COL_PICK_HI);
         draw_text(tx, 26, TAB_NAMES[i], 2, on ? COL_WHITE : COL_MUTED, 0);
-        tx += w + 32;
+        tx += w + 28;
     }
-    char stat[64];
-    snprintf(stat, sizeof stat, "%d/%d  %s", g_nview ? g_sel + 1 : 0, g_nview, SORT_NAMES[g_sort]);
-    draw_text(SCR_W - 48 - text_w(stat, 2), 26, stat, 2, COL_CYAN_HI, 0);
+    fill_rrect(tx - 4, 19, 34, 28, 10, COL_PANEL2);
+    draw_text(tx + 7, 26, "R", 2, COL_CYAN_HI, 0);
+
+    /* Po prawej: 2 czyste kapsuly — sortowanie i licznik */
+    char cnt_s[32];
+    snprintf(cnt_s, sizeof cnt_s, "%d/%d", g_nview ? g_sel + 1 : 0, g_nview);
+    int cw = text_w(cnt_s, 2) + 22;
+    int sw = text_w(SORT_NAMES[g_sort], 2) + 22;
+    int cx = SCR_W - 44 - cw;
+    fill_rrect(cx, 17, cw, 32, 14, COL_PANEL2);
+    draw_text(cx + 11, 26, cnt_s, 2, COL_WHITE, 0);
+    int sx = cx - 10 - sw;
+    fill_rrect(sx, 17, sw, 32, 14, COL_PICK);
+    draw_text(sx + 11, 26, SORT_NAMES[g_sort], 2, COL_WHITE, 0);
 
     /* Pasek aktywnych filtrow */
     int fx = 48, fy = 82;
