@@ -1259,8 +1259,25 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
             !strcasecmp(cs_final, "AGA") ? "aga" : !strcasecmp(cs_final, "ECS") ? "ecs_agnus" : "aga", z3_final);
     if (!strcasecmp(db_ntsc, "TRUE")) fprintf(cf, "ntsc=true\n");
     if (!strcasecmp(db_p0, "CD32")) fprintf(cf, "joyport0mode=cd32joy\n");
-    if (!strcasecmp(db_p1, "CD32")) fprintf(cf, "joyport1=joy0\njoyport1mode=cd32joy\n");
-    else if (!strcasecmp(db_p1, "JOY")) fprintf(cf, "joyport1=joy0\njoyport1mode=djoy\n");
+    if (!strcasecmp(db_p1, "CD32") || is_cd32) {
+        fprintf(cf,
+            "joyport1=joy0\n"
+            "joyport1mode=cd32joy\n"
+            "manhattan.joyport1_is_default=false\n"
+            "joyport1_amiberry_custom_none_dpup=Joy2 Up\n"
+            "joyport1_amiberry_custom_none_dpdown=Joy2 Down\n"
+            "joyport1_amiberry_custom_none_dpleft=Joy2 Left\n"
+            "joyport1_amiberry_custom_none_dpright=Joy2 Right\n"
+            "joyport1_amiberry_custom_none_a=Joy2 CD32 Red\n"
+            "joyport1_amiberry_custom_none_b=Joy2 CD32 Blue\n"
+            "joyport1_amiberry_custom_none_x=Joy2 CD32 Green\n"
+            "joyport1_amiberry_custom_none_y=Joy2 CD32 Yellow\n"
+            "joyport1_amiberry_custom_none_leftshoulder=Joy2 CD32 RWD\n"
+            "joyport1_amiberry_custom_none_rightshoulder=Joy2 CD32 FFW\n"
+            "joyport1_amiberry_custom_none_start=Joy2 CD32 Play\n");
+    } else if (!strcasecmp(db_p1, "JOY")) {
+        fprintf(cf, "joyport1=joy0\njoyport1mode=djoy\n");
+    }
     fprintf(cf,
         "cpu_speed=max\ncachesize=0\n"
         "blitter_cycle_exact=false\nimmediate_blits=%s\nfast_copper=%s\n"
