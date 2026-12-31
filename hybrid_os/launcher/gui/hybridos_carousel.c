@@ -1442,10 +1442,24 @@ static void launch_item(const Item *it) {
         return;
     }
 
-    char full_emu[512], full_lib[512];
+    char full_emu[512], full_lib[512], full_run[128] = "/tmp/hyb_amiberry_full";
     snprintf(full_emu, sizeof full_emu, "%s/HybridOS/amiberry_lite_mali_armhf", g_usb);
     snprintf(full_lib, sizeof full_lib, "%s/HybridOS/lib_armhf", g_usb);
-    int use_full = g_use_full_emu && !access(full_emu, X_OK);
+    int use_full = g_use_full_emu && !access(full_emu, R_OK);
+    if (use_full && access(full_run, X_OK)) {
+        size_t flen = 0;
+        char *fbuf = read_file_alloc(full_emu, 16 << 20, &flen);
+        if (fbuf && flen > 0) {
+            FILE *ff = fopen(full_run, "wb");
+            if (ff) {
+                fwrite(fbuf, 1, flen, ff);
+                fclose(ff);
+                chmod(full_run, 0755);
+            }
+            free(fbuf);
+        }
+        if (access(full_run, X_OK)) use_full = 0;
+    }
 
     char *arg_stock[] = {
         "/usr/bin/amiberry", "-G", "-ssoe",
@@ -1460,7 +1474,7 @@ static void launch_item(const Item *it) {
         NULL
     };
     char *arg_full[] = {
-        full_emu, "-G",
+        full_run, "-G",
         "--config", cfg,
         "-s", "use_gui=no",
         NULL
