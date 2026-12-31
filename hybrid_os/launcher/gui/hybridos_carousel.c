@@ -2115,17 +2115,32 @@ static void draw_welcome_overlay(void) {
 }
 
 static void draw_search_overlay(void) {
-    int x = 160, y = 86, w = 960, h = 548;
+    int x = 160, y = 70, w = 960, h = 580;
     fill_rrect(x, y, w, h, 18, COL_PANEL);
-    draw_text(x + 36, y + 26, "SZUKAJ / DODAJ FILTR (klawiatura na pada)", 2, COL_CYAN_HI, 0);
+    draw_text(x + 36, y + 22, "SZUKAJ / DODAJ FILTR (klawiatura na pada)", 2, COL_CYAN_HI, 0);
+    char cnt[48]; snprintf(cnt, sizeof cnt, "Wynikow: %d", g_nview);
+    draw_text(x + w - 36 - text_w(cnt, 2), y + 22, cnt, 2, COL_WHITE, 0);
+
+    /* Pasek aktywnych filtrow zintegrowany z oknem SZUKAJ */
+    int fx = x + 36, fy = y + 54;
+    if (g_nfilters) {
+        draw_text(fx, fy + 6, "Aktywne:", 2, COL_MUTED, 0); fx += 108;
+        for (int i = 0; i < g_nfilters && fx < x + w - 120; i++) {
+            char b[32]; snprintf(b, sizeof b, "%s x", g_filters[i]);
+            draw_badge(fx, fy, b, COL_PICK_HI, COL_WHITE, 2);
+            fx += text_w(b, 2) + 26;
+        }
+    } else {
+        draw_text(fx, fy + 6, "Aktywne: brak  (wpisz np. DEMO 2024 lub [PL] i nacisnij MENU)", 2, COL_DIM, w - 80);
+    }
 
     /* Pole wpisywanego tekstu */
-    fill_rrect(x + 36, y + 66, w - 72, 56, 12, COL_PANEL2);
+    fill_rrect(x + 36, y + 96, w - 72, 54, 12, COL_PANEL2);
     char shown[40]; snprintf(shown, sizeof shown, "%s_", g_search);
-    draw_text(x + 56, y + 84, shown, 3, COL_WHITE, w - 110);
+    draw_text(x + 56, y + 114, shown, 3, COL_WHITE, w - 110);
 
     /* Klawiatura ekranowa QWERTY + cyfry */
-    int kw = 80, kh = 58, gx = x + 36, gy = y + 144, gap = 9;
+    int kw = 80, kh = 56, gx = x + 36, gy = y + 170, gap = 9;
     for (int i = 0; i < OSK_ALPHA; i++) {
         int col = i % OSK_COLS, row = i / OSK_COLS;
         int kx = gx + col * (kw + gap), ky = gy + row * (kh + gap);
@@ -2133,7 +2148,7 @@ static void draw_search_overlay(void) {
         if (on) fill_rrect(kx - 3, ky - 3, kw + 6, kh + 6, 12, COL_WHITE);
         fill_rrect(kx, ky, kw, kh, 10, on ? COL_PICK_HI : COL_PANEL2);
         const char *lbl = OSK_KEYS[i][0] == ' ' ? "SPC" : OSK_KEYS[i];
-        draw_text(kx + (kw - text_w(lbl, 2)) / 2, ky + 22, lbl, 2, COL_WHITE, 0);
+        draw_text(kx + (kw - text_w(lbl, 2)) / 2, ky + 21, lbl, 2, COL_WHITE, 0);
     }
     /* Dolny rzad przyciskow akcji: USUN | CZYSC | ANULUJ | SZUKAJ */
     int ay = gy + OSK_ROWS * (kh + gap) + 8;
@@ -2146,14 +2161,14 @@ static void draw_search_overlay(void) {
         if (on) fill_rrect(bx - 3, ay - 3, bw + 6, kh + 6, 12, COL_WHITE);
         fill_rrect(bx, ay, bw, kh, 10, on ? COL_PICK_HI : bcols[j]);
         const char *lbl = OSK_KEYS[idx];
-        draw_text(bx + (bw - text_w(lbl, 2)) / 2, ay + 22, lbl, 2, COL_WHITE, 0);
+        draw_text(bx + (bw - text_w(lbl, 2)) / 2, ay + 21, lbl, 2, COL_WHITE, 0);
     }
 
-    int hx = x + 36, hy = y + h - 46;
-    hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Wpisz / Kliknij");
-    hx = draw_pad_hint(hx, hy, "Y", COL_BTN_Y, "Usun znak");
+    int hx = x + 36, hy = y + h - 44;
+    hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Wpisz");
+    hx = draw_pad_hint(hx, hy, "Y", COL_BTN_Y, "Usun / pop filtr");
     hx = draw_pad_hint(hx, hy, "B", COL_BTN_B, "Anuluj");
-    hx = draw_pad_hint(hx, hy, "MENU", COL_PICK, "Zatwierdz");
+    hx = draw_pad_hint(hx, hy, "MENU", COL_PICK, "Dodaj filtr");
     (void)hx;
 }
 
@@ -2199,7 +2214,10 @@ static void handle_action(char act) {
     } else if (g_page == PAGE_SEARCH) {
         if (act == 'B') g_page = PAGE_LIST;
         else if (act == 'M') { add_search_tokens(g_search); rebuild_view(); g_page = PAGE_LIST; }
-        else if (act == 'Y') { if (g_search_len > 0) g_search[--g_search_len] = 0; }
+        else if (act == 'Y') {
+            if (g_search_len > 0) g_search[--g_search_len] = 0;
+            else if (g_nfilters > 0) { g_nfilters--; rebuild_view(); }
+        }
         else if (act == 'L') {
             if (g_osk_at < OSK_ALPHA) {
                 int r = g_osk_at / OSK_COLS, c = g_osk_at % OSK_COLS;
@@ -2228,8 +2246,14 @@ static void handle_action(char act) {
                     g_search[g_search_len++] = OSK_KEYS[g_osk_at][0];
                     g_search[g_search_len] = 0;
                 }
-            } else if (g_osk_at == OSK_ALPHA + 0) { if (g_search_len > 0) g_search[--g_search_len] = 0; }
-            else if (g_osk_at == OSK_ALPHA + 1) { g_search[0] = 0; g_search_len = 0; }
+            } else if (g_osk_at == OSK_ALPHA + 0) {
+                if (g_search_len > 0) g_search[--g_search_len] = 0;
+                else if (g_nfilters > 0) { g_nfilters--; rebuild_view(); }
+            }
+            else if (g_osk_at == OSK_ALPHA + 1) {
+                if (g_search_len > 0) { g_search[0] = 0; g_search_len = 0; }
+                else { g_nfilters = 0; rebuild_view(); }
+            }
             else if (g_osk_at == OSK_ALPHA + 2) { g_page = PAGE_LIST; }
             else if (g_osk_at == OSK_ALPHA + 3) { add_search_tokens(g_search); rebuild_view(); g_page = PAGE_LIST; }
         }
