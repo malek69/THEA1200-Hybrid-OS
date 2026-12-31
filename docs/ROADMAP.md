@@ -1,21 +1,28 @@
-# Roadmap THEA1200 Hybrid OS
+# Roadmap — THEA1200 Hybrid OS
 
-Model działania: **TimeMachine (100% odwracalny softmod z USB)** — zero zapisu na eMMC, `SquashFS ro` + `tmpfs` w RAM.
+Zasada nadrzędna: **TimeMachine (100% z USB, zero zapisów na eMMC)**.
 
 ## Zrealizowane (DONE)
-- [x] Repo Git z bezpiecznym `.gitignore` (bez ROM-ów, sekretów, binarek i dużych obrazów).
-- [x] Referencyjne pliki Pandory zarchiwizowane w `docs/pandory_ref/`.
-- [x] Pełna diagnostyka sprzętu THEA1200 (`aarch64 Cortex-A53`, `sun50iw6`, `Linux 3.10.65`, `glibc 2.31`, `471 MB RAM`, `Mali-T720`, `SDL2/SDL3`, `1280×720@32bpp`, `1488/1800 MHz`, `57–62 °C`, `381 MB` dostępnego RAM w lekkim trybie).
-- [x] Test szybkości: RAM `552 MB/s`, USB `250.6 MB/s`.
-- [x] Lekki launcher tekstowy Workbench 0.2 w czystym POSIX `sh` (`< 1 MB RAM`, zero zależności).
-- [x] Zestaw narzędzi linuksowych `hybrid_os/tools/linux_tools.sh`.
-- [x] Bezpieczny profil CPU `hybrid_os/scripts/cpu_profile.sh` (domyślnie `1488 MHz`, opcjonalne `1800 MHz` z limitem `85 °C`).
-- [x] Graficzny launcher **SDL2 `1280×720`** z obsługą pada (`hybrid_os/launcher/gui/thea_launcher.c`, wbudowany font `5×7`, skompilowany na hosta bez warningów).
-- [x] Generator samodzielnego obrazu `thea1200_os.sqxz` (bez Pandory) + obsługa `python3` (`_stage/python3_aarch64/`) + główny skrypt `hybrid_os/build_all.sh`.
+- [x] Diagnostyka sprzętu THEA1200 (`Allwinner H6`, `4× Cortex-A53`, `471 MB RAM`, `Mali-T720`, `Linux 3.10.65`).
+- [x] Własny start `THEA1200_Hybrid_OS.adf` (bez `AGM Data` i bez `Pandory`).
+- [x] Natywna karuzela `32-bit armhf` (`malifb` + OpenGL ES + `THEGamepad`, `199 KB`, `GLIBC_2.34`).
+- [x] Modułowe indeksy `PFS3`/`PDS3` (`AGS.idx`: `4 923`, `AMiNIMiga.idx`: `4 759`, `AmigaVision.idx`: `4 372` = `14 054` pozycji).
+- [x] Wielokrotne filtry (chip-tagi `AND`, do 8 naraz) + **Panel Filtrów** pod pada `THEGamepad` + **Sortowanie** w menu.
+- [x] Przełącznik `Linux Desktop & Settings (64-bit)` (kod wyjścia `77`).
+- [x] Skrypty pod lekkie repo GitHub (~`3,5 MB`): `convert_whdload_db.py`, `build_metadata_db.py`, `extract_ags_covers.py`.
+- [x] Baza `whdload_db.xml` (`11 454` gier z `db.amiberry.com/whdload_db.json`) i `metadata.db` (`10 766` wpisów z `LaunchBox` + `AGS` + `Demozoo` + `Demos/`).
+- [x] `covers_amiga.sqxz` (`5 556` PNG w tym `901` okładek dem i `2 339` gier wyciągniętych z `AGS/.AGS_Drive.hdf`).
+- [x] Tryb `TURBO 1800 MHz` + `drop_caches=3` + `nice -10` (`AstralFrontier_Solaris_AGA_PL.hdf`: `16–24 FPS`).
+
+## W trakcie / Do przetestowania na żywym THEA1200
+- [ ] Potwierdzić start 5 dem `68060` (`Nah_Artillery_AGA`, `Nah_Supersonic_AGA`, `Mystic_*`, `VNom_Symbionyx_AGA`) po przepisaniu `.cfg` na wzorzec `VectorDemos`.
+- [ ] Potwierdzić wizualnie okładki `find_amiga_cover()` w zakładkach `AGS` / `AMiNIMiga` / `AmigaVision`.
+- [ ] Potwierdzić wyniki filtrów `Demo + 2024` / `Demo + AGA + 90s` po scaleniu `AGS` + `Demozoo`.
 
 ## Następne kroki (NEXT)
-1. **Zainstalować na PC:** `sudo pacman -S squashfs-tools aarch64-linux-gnu-gcc` (wymagane do cross-kompilacji `thea_launcher_aarch64` i spakowania `releases/thea1200_os.sqxz`).
-2. **Dodać odchudzony `python3` pod `aarch64`** (`glibc <= 2.31`, wycięte `test/`, `tkinter/`, `idlelib/`, `ensurepip/`) do `_stage/python3_aarch64/`.
-3. **Złożyć i przetestować samodzielny `releases/thea1200_os.sqxz`** (całkowicie bez zależności od `Pandory/.fs/pandory.sqxz`).
-4. **Podpiąć uruchamianie gier/dem (`.hdf` / `.app` / `.sqxz`) bezpośrednio z graficznego launchera SDL2.**
-5. **Opcjonalny tryb Turbo (`1800 MHz`)** z dłuższym testem obciążeniowym i logiem temperatur pod grami.
+- [ ] Wydzielenie opcjonalnych paczek 64-bitowego Linuxa (`thea_desktop_a53.sqxz`, `thea_media_a53.sqxz`, `thea_dev_a53.sqxz`, `thea_amiberry8_a53.sqxz`) do **GitHub Releases**.
+- [ ] Opcjonalna kompresja/zmniejszenie `covers_amiga.sqxz` (`168 MB` → docelowo `~30–50 MB`).
+- [ ] Wyciągnięcie ręcznych profili per gra ze skryptów wewnątrz `AmigaVision.hdf`.
+- [ ] Presety filtrów użytkownika w pliku `HybridOS/filters.txt` (`Nazwa=tag1,tag2`).
+- [ ] Pełne oddzielenie UI (`hybridos_ui.c`) od bazowego kodu karuzeli.
+- [ ] Integracja dodatkowych okładek (np. z paczek `OpenRetro`).

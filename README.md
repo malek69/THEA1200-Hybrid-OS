@@ -1,29 +1,64 @@
-# THEA1200 Hybrid OS
+# THEA1200 Hybrid OS v3
 
-**Lekki, amigowo-linuxowy system i launcher z USB dla THEA1200 (Allwinner H6)** — inspirowany filozofią *Emu68* (zero zbędnego balastu, kompilacja prosto pod `Cortex-A53 + NEON`), łączący świat klasycznej **Amigi** (`.hdf`, `.lha`, `.adf`) ze światem **natywnego Linuxa ARM** (`SDL3`, `Mali GPU`, `Wi-Fi`, `Bluetooth`, `SSH/SFTP`).
+**Lekki, odwracalny softmod z USB dla konsoli THEA1200 (`Allwinner H6`, `4× Cortex-A53`, `471 MB RAM`, `Mali-T720`, `Linux 3.10.65`).**
 
-> **100% bezpiecznie z USB:** nie modyfikuje pamięci flash (eMMC) konsoli. Po wyjęciu pendrive'a THEA1200 wraca do stanu fabrycznego.
+> **100% bezpiecznie (zasada TimeMachine):** zero zapisów na eMMC konsoli. Po wyjęciu pendrive'a THEA1200 wraca do stanu fabrycznego. **Zero Pandory**, **zero ROM-ów** i **zero paczek gier** w repozytorium.
 
 ---
 
-## Struktura projektu
+## Najważniejsze funkcje
 
-- `hybrid_os/`
-  - `sysprobe/` — diagnostyka Warstwy 1 THEA1200 (`THEA1200_SysProbe.hdf` -> `thea1200_sysinfo.txt` na USB)
-  - `launcher/` — docelowy frontend amigowo-linuxowy (`1280×720 @ 50 Hz`, `Pandory Mali framebuffer`)
-  - `scripts/` — skrypty startowe (`turbo_boot.sh`: `performance` governor, `taskset`, `nice`, Wi-Fi/BT/SSH)
-  - `squashfs/` — budowa lekkiego obrazu `thea1200_os.sqxz` (`SquashFS 4.0`, `xz`, blok `128 KB`)
-- `docs/`
-  - `THEA1200_ARCHITECTURE.md` — analiza warstw THEA1200 i mechanizmów Pandory1200
-  - `pandory_ref/` — pliki referencyjne wyciągnięte z `Pandory1200` (do analizy)
-- `engine/`, `src/`, `tools/`, `data/`, `releases/` — eksperyment `Quake Aura3D AGA` (M68020 / Aura3D v2.1.0)
+- **Własny start z USB:** `Media Access` → `THEA1200_Hybrid_OS.adf` (`HybridOS/boot/run.sh`).
+- **Natywna karuzela w stylu `AGS` (`32-bit armhf`, `malifb` + OpenGL ES, `199 KB`):**
+  - Widok `LIST` (domyślny), `CAROUSEL`, `TILES` + ciemny motyw `GRID` (`Amiga Cyan`).
+  - **Wielokrotne filtry (chip-tagi `AND`, do 8 naraz):** łączysz np. `[Demo] + [AGA] + [2024]` lub `[Game] + [A1200] + [1993]`.
+  - **100% obsługi z pada `THEGamepad`:**
+    - `↑/↓`: wybór • `←/→`: skok o stronę (`±13`) • `L/R`: zakładka (`All | Fav | Games | Demos | Apps | Sys | WHD | ADF | HDF`)
+    - `A`: start (przytrzymanie: ustawienia gry) • `Y`: Ulubione • `X`: wyszukiwarka (rozbija wpis na osobne filtry, np. `demo 2024`)
+    - `MENU` (`START`): Menu główne → **`Filtry (dodaj / usun)`**, **`Sortowanie`** (`←/→`), **`Linux Desktop & Settings (64-bit)`** (kod wyjścia `77`)
+- **Modułowe indeksy paczek (`HybridOS/index/*.idx`):** ładują się **tylko**, jeśli dana paczka jest na USB (`AGS`, `AMiNIMiga`, `AmigaVision`).
+- **Tryb Turbo pod gry i dema:** `1800 MHz` (`performance`) + `drop_caches=3` + `nice -10` podczas uruchamiania `HDF`/paczek, powrót do `1488 MHz` po wyjściu.
+- **Opcjonalny 64-bitowy Linux `aarch64`:** `thea_desktop_a53.sqxz`, `thea_media_a53.sqxz`, `thea_dev_a53.sqxz`, `thea_amiberry8_a53.sqxz` (nieobciążające repo — do pobrania opcjonalnie z Releases).
 
-## Plan rozwoju (3 etapy)
+---
 
-1. **Etap 1 — Diagnostyka (`THEA1200_SysProbe.hdf`):**
-   - Zrzut realnych parametrów z Twojej THEA1200 na USB: `uname -a`, architektura (`armv7l`/`aarch64`), wersja `glibc`, dostępne zegary `cpufreq`, RAM, `lsmod`, `lsusb` (pod przyszły dongle Wi-Fi/BT), `/dev/mali*`, `/dev/dri*`, `/dev/fb*`.
-2. **Etap 2 — Lekki userspace `thea1200_os.sqxz` + `turbo_boot.sh`:**
-   - Minimalny runtime Linux `armhf` skompilowany pod `Allwinner H6`: `-O3 -mcpu=cortex-a53 -mfpu=neon-vfpv4 -mfloat-abi=hard -flto`.
-   - Tuning systemu: `cpufreq = performance`, `taskset`, priorytety, usługi sieciowe (SSH/SFTP, Wi-Fi, Bluetooth).
-3. **Etap 3 — Amigowo-linuxowy launcher (`1280×720 @ 50 Hz`):**
-   - Sekcje: **Turbo Amiga** (`.hdf`, `.lha`, `.adf`), **Natywne ARM** (np. port `Aura3D` / gry / narzędzia), **System / Wi-Fi / BT / SSH**.
+## Lekkie repozytorium — dane i okładki generujesz z własnych paczek
+
+Repozytorium ma ok. **`3,5 MB`** — nie zawiera okładek, Kickstartów, `.hdf` ani ciężkich obrazów Linuxa. Wszystko budujesz lokalnie skryptami z `tools/`:
+
+### 1. Aktualna baza sprzętowa pod `Amiberry-Lite` (`whdload_db.xml`)
+```bash
+python3 tools/convert_whdload_db.py --out /ścieżka/do/USB/THEA1200/whdboot/game-data/whdload_db.xml
+```
+Pobiera najnowszy `https://db.amiberry.com/whdload_db.json` i konwertuje go 1:1 do schematu `THEA1200 Amiberry-Lite 5.8.10` (`True`/`False` + `<custom>`).
+
+### 2. Baza metadanych (`HybridOS/metadata.db` — rok, gatunek, wydawca/grupa, opis)
+```bash
+python3 tools/build_metadata_db.py \
+  --launchbox Metadata.zip \
+  --nfo-dir /ścieżka/do/USB/Demos \
+  --demozoo demozoo-export.sql.gz \
+  --idx AGS.idx AMiNIMiga.idx AmigaVision.idx \
+  --out /ścieżka/do/USB/HybridOS/metadata.db
+```
+
+### 3. Okładki prosto z paczki `AGS` (`HybridOS/covers_amiga.sqxz`)
+```bash
+python3 tools/extract_ags_covers.py \
+  --ags-dir /ścieżka/do/USB/AGS \
+  --kickstart /ścieżka/do/kick40068.A1200 \
+  --out /ścieżka/do/USB/HybridOS/covers_amiga.sqxz
+```
+Czyta `.AGS_Drive.hdf` w trybie **read-only** przez `fs-uae` (z automatycznym `UAEQUIT`), konwertuje `-1.iff → PNG` przez `ffmpeg` i pakuje do `squashfs` (`gzip`, zgodny z `Linux 3.10.65`).
+
+---
+
+## Dokumentacja
+
+- [docs/WIKI.md](docs/WIKI.md) — przewodnik użytkownika (układ USB, bazy, filtry, pad, rozwiązywanie problemów)
+- [docs/ROADMAP.md](docs/ROADMAP.md) — status prac i kolejne kroki
+- [CHANGELOG.md](CHANGELOG.md) — historia zmian
+- [docs/HYBRIDOS_USB_LAYOUT.md](docs/HYBRIDOS_USB_LAYOUT.md) — struktura katalogów USB
+- [docs/BENCHMARKS_THEA1200.md](docs/BENCHMARKS_THEA1200.md) — wyniki wydajności na żywym sprzęcie
+- [docs/SAFETY_TIMEMACHINE.md](docs/SAFETY_TIMEMACHINE.md) — zasady bezpieczeństwa (zero zapisów na eMMC)
+- [docs/THEA1200_ARCHITECTURE.md](docs/THEA1200_ARCHITECTURE.md) — architektura warstw THEA1200
