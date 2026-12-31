@@ -4,6 +4,7 @@ Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwrac
 
 ## Spis treści i indeks dokumentacji
 - [Architektura systemu i startu](Architecture.md) — `TimeMachine`, `malifb` / `EGL+GLESv2`, ekstraktor offline AmigaDOS, priorytety konfiguracji
+- [Bootstrap i pułapki starego systemu](Bootstrap-and-Pitfalls.md) — łańcuch startu, `Linux 3.10.65`, `glibc`, `malifb`, `AmigaDOS`, `Amiberry-Lite`
 - [Struktura repozytorium i USB](Structure.md) — pełne drzewo plików repozytorium i układ pendrive'a `HYBRIDOS`
 - [Moduły i użyte technologie](Modules.md) — opis wszystkich katalogów, skryptów i bibliotek (oraz po co są użyte)
 - [Ustawienia `Redquark Amiberry-Lite` na `THEA1200`](Amiberry-Lite-THEA1200.md) — dane z dumpa konsoli, Kickstarty, pamięć, RDB `RDSK`, flagi CLI
