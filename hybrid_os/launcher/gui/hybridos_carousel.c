@@ -796,7 +796,6 @@ static void find_usb_and_load(void) {
     log_msg("USB: %s", g_usb);
     load_metadata(g_usb);
     load_covers_dir("/tmp/covers_amiga");
-    load_covers_dir("/tmp/hyb_cov_tmp");
     char tar_cov[512];
     snprintf(tar_cov, sizeof tar_cov, "%s/HybridOS/covers_ags.tar", g_usb);
     if (!access(tar_cov, R_OK)) {
@@ -806,8 +805,8 @@ static void find_usb_and_load(void) {
             snprintf(cmd, sizeof cmd, "tar -xf \"%s\" -C /tmp/hyb_cov_tmp 2>/dev/null", tar_cov);
             int rc = system(cmd); (void)rc;
         }
-        load_covers_dir("/tmp/hyb_cov_tmp");
     }
+    load_covers_dir("/tmp/hyb_cov_tmp");
     char alt_cov[512];
     snprintf(alt_cov, sizeof alt_cov, "%s/HybridOS/covers", g_usb);
     load_covers_dir(alt_cov);
@@ -1060,8 +1059,17 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
             fprintf(cf, "%s\n", ln);
         }
     }
-    if (*kick_line) fprintf(cf, "kickstart_rom_file=%s\n", kick_line);
-    else fprintf(cf, "kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068.A1200\n");
+    /* Wybierz pewny, istniejacy Kickstart (AmigaVision.rom lub systemowy/USB kick40068.A1200) */
+    char kick_path[512] = "/usr/share/amiberry/kickstarts/kick40068.A1200";
+    if (it->source && !strcasecmp(it->source, "AmigaVision")) {
+        char avk[512]; snprintf(avk, sizeof avk, "%s/AmigaVision/AmigaVision.rom", g_usb);
+        if (!access(avk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", avk);
+    } else if (access(kick_path, R_OK)) {
+        char usbk[512]; snprintf(usbk, sizeof usbk, "%s/THEA1200/Kickstarts/kick40068.A1200", g_usb);
+        if (!access(usbk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", usbk);
+    }
+    log_msg("launch slave %s (kick=%s)", it->slave, kick_path);
+    fprintf(cf, "kickstart_rom_file=%s\n", kick_path);
     fprintf(cf,
         "cpu_speed=max\ncachesize=0\n"
         "immediate_blits=true\nwaiting_blits=disabled\nfast_copper=true\n"
@@ -1072,6 +1080,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     fclose(cf);
     free(pack_txt);
     (void)pack_dir;
+    (void)kick_line;
     return 1;
 }
 
