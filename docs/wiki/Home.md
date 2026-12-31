@@ -1,0 +1,25 @@
+# Wiki — THEA1200 Hybrid OS (`v0.0.1` / kandydat na `0.0.2`)
+
+Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwracalnego softmodu z USB (`TimeMachine`, zero zapisów na eMMC) na czystej licencji **`MIT`**.
+
+## Spis treści i indeks dokumentacji
+- [Architektura systemu i startu](Architecture.md) — `TimeMachine`, `malifb` / `EGL+GLESv2`, ekstraktor offline AmigaDOS, priorytety konfiguracji
+- [Struktura repozytorium i USB](Structure.md) — pełne drzewo plików repozytorium i układ pendrive'a `HYBRIDOS`
+- [Moduły i użyte technologie](Modules.md) — opis wszystkich katalogów, skryptów i bibliotek (oraz po co są użyte)
+- [Ustawienia `Redquark Amiberry-Lite` na `THEA1200`](Amiberry-Lite-THEA1200.md) — dane z dumpa konsoli, Kickstarty, pamięć, RDB `RDSK`, flagi CLI
+- [Sterowanie, wyszukiwarka i pad `CD32`](Controls-and-CD32.md) — `THEGamepad`, klawiatura ekranowa `SZUKAJ`, filtry `AND`, tabela `CD32 → THEGamepad`, skróty
+- [Własne gry, okładki, `.cfg` i opisy](Custom-Games-and-Covers.md) — jak dodawać własną kolekcję i budować `metadata.db`
+- [Opcjonalny 64-bitowy Linux (`aarch64`)](Optional-Linux-aarch64.md) — wszystkie moduły `.sqxz` (`desktop`, `dev`, `media`, `amiberry8`)
+- [Testy na żywym `THEA1200`, logi i Roadmap](Tests-and-Logs.md) — co działa, co czeka na test pod `0.0.2`, diagnostyka
+
+## Szybkie linki do repozytorium
+- [README projektu](../../README.md) | [Changelog](../../CHANGELOG.md) | [Licencje (`MIT`)](../../THIRD_PARTY_NOTICES.md) | [LICENSE](../../LICENSE)
+- [Wydania (Releases)](https://github.com/malek69/THEA1200-Hybrid-OS/releases)
+
+## Najważniejsze fakty (`v0.0.1` + zmiany `origin/main`)
+- **Sprzęt docelowy:** `THEA1200` (`Allwinner H6`, `4× Cortex-A53`, `471 MB RAM`, `Mali-T720`, `Linux 3.10.65`).
+- **Karuzela:** `32-bit armhf`, `134 KB` (`-O3 -mcpu=cortex-a53 -mfpu=neon-vfpv4`), sprzętowy backend **`EGL/GLESv2` (`Mali-T720`)**, ring-cache `16` okładek w RAM, dekodery `stb_image.h` + własny `IFF/ILBM`.
+- **Ekstraktor 100% offline:** szybki skan `0..Z` na samym `THEA1200` (`AGS`: `4 909`, `AMiNIMiga`: `1 459`, `AmigaVision`: `4 075`, `covers_ags.tar`: `4 251` okładek `.iff`).
+- **Bazy danych:** `metadata.db` (**`13 254` wpisów**: `LaunchBox` + `AGS` + `Demozoo` + `Top200`) oraz `whdload_db.xml` (**`11 454` gier**) z automatycznym backupem `whdload_db.xml.retro_orig`.
+- **Bezpieczeństwo:** `TimeMachine` — **zero zapisów na `/dev/nandb` / eMMC**. Po wyjęciu pendrive'a konsola wraca do stanu fabrycznego.
+- **Licencja:** **100% `MIT`** — zero kodu `AGM`/`GPLv3`, zero ROM-ów, zero paczek gier.

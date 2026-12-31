@@ -2,7 +2,7 @@
 
 Pełna, zawsze aktualna dokumentacja projektu została skonsolidowana w jednym miejscu:
 
-👉 **[docs/WIKI.md](docs/WIKI.md)**
+👉 **[docs/wiki/Home.md](docs/wiki/Home.md)**
 
 ## Skrót (3 kroki)
 1. Rozpakuj `THEA1200_Hybrid_OS_v0.0.1.zip` na katalog główny pendrive'a USB z oficjalną paczką `THEA1200` (WHDLoad).

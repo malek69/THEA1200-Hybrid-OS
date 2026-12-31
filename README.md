@@ -9,7 +9,7 @@
 
 Wszystkie instrukcje (układ USB, pierwsze uruchomienie offline, dodawanie własnych gier/okładek/opisów, ustawienia `Redquark Amiberry-Lite` z dumpa `THEA1200`, mapowanie pada `CD32`, logi i roadmap) znajdują się wyłącznie w:
 
-👉 **[docs/WIKI.md](docs/WIKI.md)**
+👉 **[docs/wiki/Home.md](docs/wiki/Home.md)**
 
 ---
 
@@ -29,7 +29,7 @@ Wszystkie instrukcje (układ USB, pierwsze uruchomienie offline, dodawanie włas
 ---
 
 ## Pozostałe pliki repozytorium
-- [docs/WIKI.md](docs/WIKI.md) — **kompletna dokumentacja**
+- [docs/wiki/Home.md](docs/wiki/Home.md) — **kompletna dokumentacja**
 - [CHANGELOG.md](CHANGELOG.md) — historia zmian
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — audyt licencji (`MIT`)
 - [LICENSE](LICENSE) — licencja `MIT`
