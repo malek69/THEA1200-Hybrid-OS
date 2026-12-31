@@ -366,10 +366,25 @@ static void write_sysfs(const char *path, const char *val) {
     if (fd >= 0) { ssize_t r = write(fd, val, strlen(val)); (void)r; close(fd); }
 }
 
+static int read_cpu_temp_c(void) {
+    FILE *f = fopen("/sys/class/thermal/thermal_zone0/temp", "r");
+    if (!f) return 0;
+    int t = 0;
+    if (fscanf(f, "%d", &t) != 1) t = 0;
+    fclose(f);
+    return t > 1000 ? t / 1000 : t;
+}
+
 static void set_cpu_turbo(int on) {
     if (on) {
+        int temp = read_cpu_temp_c();
+        if (temp >= 82) {
+            log_msg("CPU thermal guard: %d C >= 82 C, zostaje 1488 MHz", temp);
+            return;
+        }
         write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor", "performance\n");
         write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq", "1800000\n");
+        if (temp > 0) log_msg("CPU turbo: 1800 MHz (%d C)", temp);
     } else {
         write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq", "1488000\n");
         write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor", "ondemand\n");
@@ -712,9 +727,9 @@ static void save_favourites(void) {
     fclose(f);
 }
 
+static void clear_cover_cache(void);
 static void free_loaded_data(void) {
-    g_pic_item = NULL;
-    free(g_pic_px); g_pic_px = NULL; g_pic_w = g_pic_h = 0;
+    clear_cover_cache();
     for (int i = 0; i < g_nall; i++) {
         Item *it = g_all[i];
         if (!it) continue;
@@ -1181,45 +1196,81 @@ static uint32_t *decode_ilbm(const char *path, int *out_w, int *out_h) {
 }
 
 /* ---------- Rysowanie ekranow ---------- */
+/* ---------- Ring-cache 16 ostatnio zdekodowanych okladek w RAM (0 ms przy scrollu) ---------- */
+enum { COV_CACHE_N = 16 };
+static struct { const Item *it; uint32_t *px; } g_cov_cache[COV_CACHE_N];
+static int g_cov_next;
+
+static void clear_cover_cache(void) {
+    for (int i = 0; i < COV_CACHE_N; i++) {
+        free(g_cov_cache[i].px);
+        g_cov_cache[i].px = NULL;
+        g_cov_cache[i].it = NULL;
+    }
+    g_cov_next = 0;
+    g_pic_item = NULL;
+    g_pic_px = NULL;
+    g_pic_w = g_pic_h = 0;
+}
+
 static void load_selected_cover(const Item *it) {
     if (g_pic_item == it) return;
     g_pic_item = it;
-    free(g_pic_px); g_pic_px = NULL; g_pic_w = g_pic_h = 0;
+    g_pic_px = NULL;
+    g_pic_w = g_pic_h = 0;
     if (!it || !it->cover) return;
 
-    const char *ext = strrchr(it->cover, '.');
     int dw = 384, dh = 240;
+    /* Najpierw sprawdz ring-cache w RAM */
+    for (int i = 0; i < COV_CACHE_N; i++) {
+        if (g_cov_cache[i].it == it && g_cov_cache[i].px) {
+            g_pic_px = g_cov_cache[i].px;
+            g_pic_w = dw;
+            g_pic_h = dh;
+            return;
+        }
+    }
+
+    uint32_t *out_px = NULL;
+    const char *ext = strrchr(it->cover, '.');
     if (ext && !strcasecmp(ext, ".iff")) {
         int w = 0, h = 0;
         uint32_t *im = decode_ilbm(it->cover, &w, &h);
         if (!im || w <= 0 || h <= 0) { free(im); return; }
-        g_pic_px = malloc((size_t)dw * (size_t)dh * 4);
-        if (!g_pic_px) { free(im); return; }
+        out_px = malloc((size_t)dw * (size_t)dh * 4);
+        if (!out_px) { free(im); return; }
         for (int j = 0; j < dh; j++) {
             int sy = j * h / dh;
-            for (int i = 0; i < dw; i++) g_pic_px[j * dw + i] = im[sy * w + (i * w / dw)];
+            for (int i = 0; i < dw; i++) out_px[j * dw + i] = im[sy * w + (i * w / dw)];
         }
-        g_pic_w = dw; g_pic_h = dh;
         free(im);
-        return;
     }
 #ifdef HAVE_STB_IMAGE
-    int w = 0, h = 0, n = 0;
-    unsigned char *im = stbi_load(it->cover, &w, &h, &n, 4);
-    if (!im || w <= 0 || h <= 0) { if (im) stbi_image_free(im); return; }
-    g_pic_px = malloc((size_t)dw * (size_t)dh * 4);
-    if (!g_pic_px) { stbi_image_free(im); return; }
-    for (int j = 0; j < dh; j++) {
-        int sy = j * h / dh;
-        for (int i = 0; i < dw; i++) {
-            int sx = i * w / dw;
-            unsigned char *p = im + (sy * w + sx) * 4;
-            g_pic_px[j * dw + i] = 0xFF000000U | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
+    else {
+        int w = 0, h = 0, n = 0;
+        unsigned char *im = stbi_load(it->cover, &w, &h, &n, 4);
+        if (!im || w <= 0 || h <= 0) { if (im) stbi_image_free(im); return; }
+        out_px = malloc((size_t)dw * (size_t)dh * 4);
+        if (!out_px) { stbi_image_free(im); return; }
+        for (int j = 0; j < dh; j++) {
+            int sy = j * h / dh;
+            for (int i = 0; i < dw; i++) {
+                int sx = i * w / dw;
+                unsigned char *p = im + (sy * w + sx) * 4;
+                out_px[j * dw + i] = 0xFF000000U | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
+            }
         }
+        stbi_image_free(im);
     }
-    g_pic_w = dw; g_pic_h = dh;
-    stbi_image_free(im);
 #endif
+    if (!out_px) return;
+    free(g_cov_cache[g_cov_next].px);
+    g_cov_cache[g_cov_next].it = it;
+    g_cov_cache[g_cov_next].px = out_px;
+    g_cov_next = (g_cov_next + 1) % COV_CACHE_N;
+    g_pic_px = out_px;
+    g_pic_w = dw;
+    g_pic_h = dh;
 }
 
 static void draw_main(void) {
