@@ -245,6 +245,50 @@ static void set_cpu_turbo(int on) {
     }
 }
 
+static int video_init(void) {
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) {
+        log_msg("SDL_InitSubSystem blad: %s", SDL_GetError());
+        return 0;
+    }
+    const char *drv = SDL_GetCurrentVideoDriver();
+    int is_mali = drv && !strcasecmp(drv, "malifb");
+    log_msg("video driver: %s (mali=%d)", drv ? drv : "?", is_mali);
+
+    Uint32 wflags = SDL_WINDOW_SHOWN | (is_mali ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    g_win = SDL_CreateWindow("THEA1200 Hybrid OS v3", 0, 0, SCR_W, SCR_H, wflags);
+    if (!g_win) { log_msg("SDL_CreateWindow blad: %s", SDL_GetError()); return 0; }
+    SDL_ShowCursor(SDL_DISABLE);
+
+    /* Na malifb unikamy SDL_RENDERER_ACCELERATED (powoduje SIGSEGV 139 na libmalifb) */
+    g_ren = SDL_CreateRenderer(g_win, -1, is_mali ? SDL_RENDERER_SOFTWARE : 0);
+    if (!g_ren) g_ren = SDL_CreateRenderer(g_win, -1, 0);
+    if (!g_ren) { log_msg("SDL_CreateRenderer blad: %s", SDL_GetError()); return 0; }
+    g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCR_W, SCR_H);
+    if (!g_tex) { log_msg("SDL_CreateTexture blad: %s", SDL_GetError()); return 0; }
+
+    SDL_GameControllerAddMappingsFromFile("/usr/share/manhattan/data/gamecontrollerdb.txt");
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        if (SDL_IsGameController(i)) { g_pad = SDL_GameControllerOpen(i); log_msg("pad: %s", SDL_JoystickNameForIndex(i)); break; }
+    }
+    return 1;
+}
+
+static void video_shutdown(void) {
+    if (g_pad) { SDL_GameControllerClose(g_pad); g_pad = NULL; }
+    if (g_tex) { SDL_DestroyTexture(g_tex); g_tex = NULL; }
+    if (g_ren) { SDL_DestroyRenderer(g_ren); g_ren = NULL; }
+    if (g_win) { SDL_DestroyWindow(g_win); g_win = NULL; }
+    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
+}
+
+static void present_fb(void) {
+    if (!g_tex || !g_ren) return;
+    SDL_UpdateTexture(g_tex, NULL, g_fb, SCR_W * 4);
+    SDL_RenderClear(g_ren);
+    SDL_RenderCopy(g_ren, g_tex, NULL, NULL);
+    SDL_RenderPresent(g_ren);
+}
+
 /* ---------- Rysowanie na buforze 1280x720 ARGB ---------- */
 static void fill_rect(int x, int y, int w, int h, uint32_t col) {
     if (x < 0) { w += x; x = 0; }
@@ -844,9 +888,7 @@ static void launch_item(const Item *it) {
         NULL
     };
 
-    if (g_tex) SDL_DestroyTexture(g_tex), g_tex = NULL;
-    if (g_ren) SDL_DestroyRenderer(g_ren), g_ren = NULL;
-    if (g_win) SDL_DestroyWindow(g_win), g_win = NULL;
+    video_shutdown();
 
     sync();
     write_sysfs("/proc/sys/vm/drop_caches", "3\n");
@@ -862,9 +904,7 @@ static void launch_item(const Item *it) {
     set_cpu_turbo(0);
     if ((st >> 8) != 0) show_toast("Emulator zakonczony kodem %d", st >> 8);
 
-    g_win = SDL_CreateWindow("THEA1200 Hybrid OS v3", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SCR_W, SCR_H, 0);
-    g_ren = SDL_CreateRenderer(g_win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCR_W, SCR_H);
+    video_init();
 }
 
 /* ---------- Rysowanie ekranow ---------- */
@@ -1113,17 +1153,13 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[i], "--here")) g_here = argv[++i];
         else if (!strcmp(argv[i], "--mnt")) g_mnt = argv[++i];
     }
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) {
-        log_msg("SDL_Init blad: %s", SDL_GetError());
+    SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+    if (SDL_Init(SDL_INIT_TIMER) != 0) {
+        log_msg("SDL_Init(TIMER) blad: %s", SDL_GetError());
         return 1;
     }
-    SDL_GameControllerAddMappingsFromFile("/usr/share/manhattan/data/gamecontrollerdb.txt");
-    g_win = SDL_CreateWindow("THEA1200 Hybrid OS v3", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SCR_W, SCR_H, 0);
-    g_ren = SDL_CreateRenderer(g_win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCR_W, SCR_H);
-    for (int i = 0; i < SDL_NumJoysticks(); i++) {
-        if (SDL_IsGameController(i)) { g_pad = SDL_GameControllerOpen(i); break; }
-    }
+    log_msg("THEA1200 Hybrid OS v0.0.1 (MIT) start");
+    if (!video_init()) return 1;
 
     find_usb_and_load();
     rebuild_view();
@@ -1189,19 +1225,13 @@ int main(int argc, char **argv) {
             if (g_page == PAGE_MENU) draw_menu_overlay();
             else if (g_page == PAGE_FILTERS) draw_filters_overlay();
             else if (g_page == PAGE_SEARCH) draw_search_overlay();
-            SDL_UpdateTexture(g_tex, NULL, g_fb, SCR_W * 4);
-            SDL_RenderClear(g_ren);
-            SDL_RenderCopy(g_ren, g_tex, NULL, NULL);
-            SDL_RenderPresent(g_ren);
+            present_fb();
             dirty = 0;
         }
         SDL_Delay(16);
     }
 
-    if (g_pad) SDL_GameControllerClose(g_pad);
-    if (g_tex) SDL_DestroyTexture(g_tex);
-    if (g_ren) SDL_DestroyRenderer(g_ren);
-    if (g_win) SDL_DestroyWindow(g_win);
+    video_shutdown();
     SDL_Quit();
     return g_exit_code;
 }
