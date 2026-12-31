@@ -1534,7 +1534,7 @@ static void extract_all_packs_offline(void) {
     char p[512];
 
     /* Generator szybkiego skryptu AGS: bez ALL, iteracja po literach 0..Z (sekundy zamiast minut!) */
-    static char ags_script[8192];
+    static char ags_script[16384];
     {
         size_t off = 0;
         const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -1555,10 +1555,14 @@ static void extract_all_packs_offline(void) {
                 ch, ch, ch, ch, ch, ch, ch);
         }
         off += (size_t)snprintf(ags_script + off, sizeof ags_script - off,
-            "Echo \"[HybridOS] Kopiowanie okladek dem AGS do RAM...\"\n"
-            "DH0:C/Copy \"DH2:AGS2/-  Demos - 0-Z.ags/#?/#?-1.iff\" COV: QUIET\n"
-            "Echo \"[HybridOS] Kopiowanie okladek gier AGS do RAM...\"\n"
-            "DH0:C/Copy \"DH2:AGS2/+  Games - 0-Z.ags/#?/#?-1.iff\" COV: QUIET\n"
+            "Echo \"[HybridOS] Szukam okladek dem AGS (-1.iff)...\"\n"
+            "DH0:C/List \"DH2:AGS2/-  Demos - 0-Z.ags\" ALL FILES PAT=\"#?-1.iff\" LFORMAT=\"DH0:C/Copy *\"%%p%%n*\" COV: QUIET\" >RAM:cp_dem.sh\n"
+            "Echo \"[HybridOS] Kopiuje okladki dem AGS do RAM...\"\n"
+            "Execute RAM:cp_dem.sh\n"
+            "Echo \"[HybridOS] Szukam okladek gier AGS (-1.iff)...\"\n"
+            "DH0:C/List \"DH2:AGS2/+  Games - 0-Z.ags\" ALL FILES PAT=\"#?-1.iff\" LFORMAT=\"DH0:C/Copy *\"%%p%%n*\" COV: QUIET\" >RAM:cp_gam.sh\n"
+            "Echo \"[HybridOS] Kopiuje okladki gier AGS do RAM...\"\n"
+            "Execute RAM:cp_gam.sh\n"
             "Echo \"[HybridOS] [##########] 100%% AGS GOTOWE!\"\n"
             "UAEQUIT\n");
     }
