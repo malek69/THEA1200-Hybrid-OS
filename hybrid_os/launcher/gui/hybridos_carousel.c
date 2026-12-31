@@ -2197,11 +2197,11 @@ static int find_first_cfg(const char *usb, const char *pack_dir, char *out_rel, 
 }
 
 static void draw_welcome_overlay(void) {
-    fill_rect(0, 0, SCR_W, SCR_H, COL_BG);
-    fill_rect(100, 64, 1080, 592, COL_PANEL);
-    draw_border(100, 64, 1080, 592, 3, COL_CYAN);
+    draw_bg_gradient();
+    fill_rrect(100, 64, 1080, 592, 18, COL_PANEL);
     draw_text(148, 102, "THEA1200 HYBRID OS v0.0.1", 3, COL_WHITE, 0);
     draw_text(148, 144, "Pierwsze uruchomienie - wykryte paczki na USB:", 2, COL_CYAN_HI, 0);
+    fill_rect(148, 174, 984, 2, COL_CYAN);
 
     char p[512];
     char cfg_ags[256] = "", cfg_amm[256] = "", cfg_av[256] = "";
@@ -2231,11 +2231,14 @@ static void draw_welcome_overlay(void) {
     for (int i = 0; i < 3; i++) {
         int by = 418 + i * 58;
         int on = (i == g_wel_at);
-        fill_rect(148, by, 984, 48, on ? COL_PICK : COL_PANEL2);
-        if (on) draw_border(148, by, 984, 48, 2, COL_WHITE);
+        if (on) fill_rrect(145, by - 3, 990, 54, 12, COL_WHITE);
+        fill_rrect(148, by, 984, 48, 10, on ? COL_PICK : COL_PANEL2);
         draw_text(180, by + 16, btns[i], 2, on ? COL_WHITE : COL_TEXT, 920);
     }
-    draw_text(148, 610, "Krzyzak: Wybor  |  A/Enter: Zatwierdz  |  Offline na THEA1200", 2, COL_DIM, 984);
+    int hx = 148, hy = 598;
+    hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Zatwierdz");
+    hx = draw_pad_hint(hx, hy, "L/R", COL_PANEL2, "Offline na THEA1200");
+    (void)hx;
 }
 
 static void draw_search_overlay(void) {
@@ -2292,10 +2295,10 @@ static void draw_search_overlay(void) {
     }
 
     int hx = x + 36, hy = y + h - 44;
-    hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Wpisz");
-    hx = draw_pad_hint(hx, hy, "Y", COL_BTN_Y, "Usun / pop filtr");
-    hx = draw_pad_hint(hx, hy, "B", COL_BTN_B, "Anuluj");
-    hx = draw_pad_hint(hx, hy, "MENU", COL_PICK, "Dodaj filtr");
+    hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Wpisz / Usun");
+    hx = draw_pad_hint(hx, hy, "Y", COL_BTN_Y, "Usun znak");
+    hx = draw_pad_hint(hx, hy, "B", COL_BTN_B, "Gotowe");
+    hx = draw_pad_hint(hx, hy, "MENU", COL_PICK, "Dodaj");
     (void)hx;
 }
 
