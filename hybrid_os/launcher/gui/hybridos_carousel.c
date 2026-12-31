@@ -1401,14 +1401,27 @@ static void launch_item(const Item *it) {
         NULL
     };
 
+    /* Zapisz kopie game.cfg do diagnostyki na USB */
+    {
+        char gl[512]; snprintf(gl, sizeof gl, "%s/HybridOS/game_last.cfg", g_usb);
+        char *gb = read_file_alloc(cfg, 256 << 10, NULL);
+        if (gb) {
+            FILE *gf = fopen(gl, "w");
+            if (gf) { fputs(gb, gf); fclose(gf); }
+            free(gb);
+        }
+    }
     log_msg("launch: %s | model=%s | cfg=%s", it->name, model, cfg);
     video_shutdown();
 
     sync();
     write_sysfs("/proc/sys/vm/drop_caches", "3\n");
     set_cpu_turbo(1);
+    char alog[512]; snprintf(alog, sizeof alog, "%s/HybridOS/amiberry_last.log", g_usb);
     pid_t pid = fork();
     if (pid == 0) {
+        int lfd = open(alog, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (lfd >= 0) { dup2(lfd, 1); dup2(lfd, 2); close(lfd); }
         setpriority(PRIO_PROCESS, 0, -10);
         execv("/usr/bin/amiberry", arg);
         _exit(127);
