@@ -1447,7 +1447,7 @@ static void launch_item(const Item *it) {
     snprintf(full_lib, sizeof full_lib, "%s/HybridOS/lib_armhf", g_usb);
     int use_full = g_use_full_emu && !access(full_emu, R_OK);
     if (use_full && access(full_run, X_OK)) {
-        size_t flen = 0;
+        long flen = 0;
         char *fbuf = read_file_alloc(full_emu, 16 << 20, &flen);
         if (fbuf && flen > 0) {
             FILE *ff = fopen(full_run, "wb");
@@ -1518,6 +1518,19 @@ static void launch_item(const Item *it) {
     set_cpu_turbo(0);
     int rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
     log_msg("amiberry rc=%d (raw=%d) for %s", rc, st, it->name);
+    if (use_full || rc != 0) {
+        char dcmd[1024];
+        snprintf(dcmd, sizeof dcmd,
+            "{ echo '=== %s emu=%s rc=%d raw=%d ==='; "
+            "free -m 2>/dev/null; "
+            "echo '--- mount ---'; mount 2>/dev/null | grep -E 'usb|tmp'; "
+            "%s"
+            "echo '--- dmesg ---'; dmesg 2>/dev/null | tail -n 25; } >'%s/HybridOS/linux_diag.log' 2>&1",
+            it->name, use_full ? "full_usb" : "stock", rc, st,
+            use_full ? "echo '--- ldd ---'; LD_LIBRARY_PATH=\"$LD_LIBRARY_PATH:/tmp/mnt/usb0/HybridOS/lib_armhf\" ldd /tmp/hyb_amiberry_full 2>&1; " : "",
+            g_usb);
+        (void)system(dcmd);
+    }
     if (rc != 0) show_toast("Emulator zakonczony kodem %d", rc);
 
     video_init();
