@@ -1221,12 +1221,12 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     }
     int is_060 = (it->name && strcasestr(it->name, "060")) ||
                  (it->slave && strcasestr(it->slave, "060"));
-    if (is_060) fprintf(cf, "cpu_model=68060\n");
+    if (is_060) fprintf(cf, "cpu_model=68040\n");
     else if (!has_cpu) fprintf(cf, "cpu_model=68020\n");
     if (!has_chip) fprintf(cf, "chipmem_size=4\n");
     if (!has_fast) fprintf(cf, "fastmem_size=8\n");
 
-    /* Wybierz pewny, istniejacy Kickstart (CD32 / AmigaVision.rom / kick40068_A1200.rom) */
+    /* Wybierz pewny, istniejacy Kickstart (CD32 / kick40068.A1200) */
     int is_cd32 = (it->name && strcasestr(it->name, "CD32")) ||
                   (it->slave && strcasestr(it->slave, "CD32")) ||
                   (it->arch && !strcasecmp(it->arch, "CD32"));
@@ -1237,9 +1237,6 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         char cd32e[512]; snprintf(cd32e, sizeof cd32e, "%s/THEA1200/Kickstarts/kick40060.CD32_EXT", g_usb);
         if (!access(cd32k, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", cd32k);
         if (!access(cd32e, R_OK)) snprintf(kick_ext, sizeof kick_ext, "%s", cd32e);
-    } else if (it->source && !strcasecmp(it->source, "AmigaVision")) {
-        char avk[512]; snprintf(avk, sizeof avk, "%s/AmigaVision/AmigaVision.rom", g_usb);
-        if (!access(avk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", avk);
     } else if (access(kick_path, R_OK)) {
         char usbk[512]; snprintf(usbk, sizeof usbk, "%s/THEA1200/Kickstarts/kick40068.A1200", g_usb);
         if (!access(usbk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", usbk);
@@ -1333,7 +1330,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         "cpu_speed=max\ncachesize=%d\namiberry.force_jit=%s\n"
         "blitter_cycle_exact=false\nimmediate_blits=%s\nfast_copper=%s\n"
         "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
-        "sound_output=normal\nsound_max_buff=8192\n"
+        "sound_output=normal\nsound_max_buff=16384\n"
         "filesystem2=ro,HBOOT0:HBOOT:%s,10\n",
         is_060 ? 16384 : 0,
         is_060 ? "true" : "false",
@@ -1403,7 +1400,7 @@ static void launch_item(const Item *it) {
                 "cpu_model=68020\ncpu_speed=max\ncachesize=0\n"
                 "immediate_blits=true\nwaiting_blits=disabled\nfast_copper=true\n"
                 "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
-                "sound_output=normal\nsound_max_buff=8192\n"
+                "sound_output=normal\nsound_max_buff=16384\n"
                 "hardfile2=rw,DH0:%s,%s,512,0,,uae0\n",
                 kick_hdf, it->path, is_rdb ? "0,0,0" : "32,1,2");
             fclose(f);
