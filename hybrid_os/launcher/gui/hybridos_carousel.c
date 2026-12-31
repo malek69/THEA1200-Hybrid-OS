@@ -1148,31 +1148,53 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     }
     fclose(sf);
 
-    /* Zapisz game.cfg: przepisz dyski paczki + podmontuj nasz boot jako HBOOT0 */
+    /* Zapisz game.cfg: przepisz dyski paczki + gwarantowana pamiec pod WHDLoad Preload (AGA/CD32) */
+    int has_chip = 0, has_fast = 0, has_z3 = 0, has_cpu = 0, has_cs = 0;
     FILE *cf = fopen(out_cfg, "w");
     if (!cf) { free(pack_txt); return 0; }
     for (char *ln = strtok(pack_txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
         if (!strncmp(ln, "hardfile2=", 10) || !strncmp(ln, "filesystem2=", 12) ||
-            !strncmp(ln, "chipset=", 8) || !strncmp(ln, "chipmem_size=", 13) ||
-            !strncmp(ln, "fastmem_size=", 13) || !strncmp(ln, "z3mem_size=", 11) ||
-            !strncmp(ln, "cpu_model=", 10) || !strncmp(ln, "ntsc=", 5)) {
+            !strncmp(ln, "ntsc=", 5)) {
             fprintf(cf, "%s\n", ln);
+        } else if (!strncmp(ln, "chipset=", 8)) {
+            fprintf(cf, "%s\n", ln); has_cs = 1;
+        } else if (!strncmp(ln, "cpu_model=", 10)) {
+            fprintf(cf, "%s\n", ln); has_cpu = 1;
+        } else if (!strncmp(ln, "chipmem_size=", 13)) {
+            int v = atoi(ln + 13);
+            fprintf(cf, "chipmem_size=%d\n", v < 8 ? 8 : v); has_chip = 1;
+        } else if (!strncmp(ln, "fastmem_size=", 13)) {
+            int v = atoi(ln + 13);
+            fprintf(cf, "fastmem_size=%d\n", v < 8 ? 8 : v); has_fast = 1;
+        } else if (!strncmp(ln, "z3mem_size=", 11)) {
+            int v = atoi(ln + 11);
+            fprintf(cf, "z3mem_size=%d\n", v < 64 ? 64 : v); has_z3 = 1;
         }
     }
-    /* Wybierz pewny, istniejacy Kickstart (AmigaVision.rom lub systemowy/USB kick40068.A1200) */
+    if (!has_cs)   fprintf(cf, "chipset=aga\n");
+    if (!has_cpu)  fprintf(cf, "cpu_model=68020\n");
+    if (!has_chip) fprintf(cf, "chipmem_size=8\n");
+    if (!has_fast) fprintf(cf, "fastmem_size=8\n");
+    if (!has_z3)   fprintf(cf, "z3mem_size=64\n");
+
+    /* Wybierz pewny, istniejacy Kickstart (CD32 / AmigaVision.rom / kick40068.A1200) */
+    int is_cd32 = has_word_ci(it->name, "CD32") || (it->arch && !strcasecmp(it->arch, "CD32"));
     char kick_path[512] = "/usr/share/amiberry/kickstarts/kick40068.A1200";
-    if (it->source && !strcasecmp(it->source, "AmigaVision")) {
+    if (is_cd32) {
+        char cd32k[512]; snprintf(cd32k, sizeof cd32k, "%s/THEA1200/Kickstarts/kick40060.CD32", g_usb);
+        if (!access(cd32k, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", cd32k);
+    } else if (it->source && !strcasecmp(it->source, "AmigaVision")) {
         char avk[512]; snprintf(avk, sizeof avk, "%s/AmigaVision/AmigaVision.rom", g_usb);
         if (!access(avk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", avk);
     } else if (access(kick_path, R_OK)) {
         char usbk[512]; snprintf(usbk, sizeof usbk, "%s/THEA1200/Kickstarts/kick40068.A1200", g_usb);
         if (!access(usbk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", usbk);
     }
-    log_msg("launch slave %s (kick=%s)", it->slave, kick_path);
+    log_msg("launch slave %s (kick=%s, ram=8C+8F+64Z3)", it->slave, kick_path);
     fprintf(cf, "kickstart_rom_file=%s\n", kick_path);
     fprintf(cf,
         "cpu_speed=max\ncachesize=0\n"
-        "immediate_blits=true\nwaiting_blits=disabled\nfast_copper=true\n"
+        "blitter_cycle_exact=false\nimmediate_blits=false\nfast_copper=false\n"
         "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
         "sound_output=normal\nsound_max_buff=8192\n"
         "filesystem2=ro,HBOOT0:HBOOT:%s,10\n",
