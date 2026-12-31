@@ -169,3 +169,30 @@ Do samej Amigi **nie są potrzebne** (Wi-Fi, BT i pady obsługuje jądro `Linux 
 - **`HybridOS/hybridos_boot.log`** — start systemu, rozpakowanie `.gz`, podmiana `whdload_db.xml`
 - **`HybridOS/carousel_stdout.log`** — `EGL/GLESv2`, wykryty pad, liczba okładek/metadanych, uruchamiane `.slave`/`.hdf`, temperatura `TURBO 1800 MHz`
 - **`HybridOS/packs_detected.txt`** — raport ostatniego skanu USB
+
+---
+
+## 8. Bezpieczeństwo (`TimeMachine`) i architektura sprzętu
+
+- **Zasada `TimeMachine`:** `THEA1200 Hybrid OS` działa wyłącznie z pendrive'a USB — **zero zapisów na `/dev/nandb` / eMMC**. Po wyjęciu USB konsola uruchamia się fabrycznie.
+- **Sprzęt docelowy:** `THEA1200` (`Allwinner H6`, `4× Cortex-A53`, `471 MB RAM`, `Mali-T720`, `Linux 3.10.65`).
+- **Dlaczego `32-bit armhf` do Amigi:** natywna karuzela (`hybridos_carousel.c`, `100% MIT`) i `Redquark Amiberry-Lite` korzystają bezpośrednio z `malifb` + `libEGL`/`libGLESv2` (`Mali-T720`), co daje pełną płynność i niskie zużycie RAM.
+
+---
+
+## 9. Potwierdzone testy na żywym THEA1200 i Roadmap
+
+**Potwierdzone na żywym sprzęcie:**
+- `EGL/GLESv2 OK: 1280x720, Mali-T720` + pad `Retro Games LTD THEGamepad`.
+- Ekstraktor offline (`AGS`: `4 909`, `AMiNIMiga`: `1 459`, `AmigaVision`: `4 075`, `covers_ags.tar`: `4 251` okładek `.iff`).
+- Automatyczna podmiana `whdload_db.xml` z backupem `whdload_db.xml.retro_orig`.
+- **Eon (The Black Lotus)** — pełny ekran, płynne działanie.
+- **Astral Frontier – Solaris (AGA PL)** — `16–24 FPS` (`TURBO 1800 MHz`, `56–57 °C`).
+- **9 Fingers**, **IK+ CD32** — uruchamiają się poprawnie.
+
+**Do potwierdzenia / następne kroki:**
+- Przekompilowanie najnowszych poprawek z `origin/main` (`DH0:C/Assign`, `cpu_24bit_addressing=false`, mapowanie `CD32`, RDB `RDSK`, pigułki UI pod górną belką) do binarki `armhf`.
+- Testy po poprawce `.cfg` (`chipmem_size=4`, `kick40068_A4000.rom` / `kick40068_A1200.rom`): `Nah_Supersonic_AGA`, `Nah_Artillery_AGA`, `Mystic_LupusAnimus_AGA`, `Mystic_LupusReditus_AGA`, `VNom_Symbionyx_AGA`, `Loonies_BendBlitter_AGA`.
+- Test `LastTrainToDanzigAGA` z `cpu_24bit_addressing=false`.
+- Test mapowania pada `CD32` (`GUIDE = Play`) na `IK+ CD32` i `Banshee`.
+- Opcjonalne wygładzone fonty TTF (`stb_truetype.h`, `MIT`).
