@@ -32,6 +32,7 @@ save_log() {
 }
 
 finish() {
+  [ -n "${OSD_PID:-}" ] && kill -TERM "$OSD_PID" 2>/dev/null || true
   for d in "$M"/usb*; do
     $b grep -q " $d vfat ro" /proc/mounts && $b mount -o remount,rw "$d" && say "$d rw"
   done
@@ -99,7 +100,17 @@ if [ -f "$USB/HybridOS/run_test_once" ] && [ -f "$USB/HybridOS/compare_amiberry.
   save_log
 fi
 
-# 3. Czysty graficzny THEA1200 Hybrid OS (Workbench 3.0, 1280x720, THEGamepad)
+# 3. Globalna nakladka OSD nad grami i aplikacjami (F10 / Insert / Select)
+OSD_PID=""
+if [ -f "$USB/HybridOS/thea_osd_daemon_aarch64" ]; then
+  $b cp -f "$USB/HybridOS/thea_osd_daemon_aarch64" /tmp/thea_osd_daemon
+  $b chmod 755 /tmp/thea_osd_daemon
+  /tmp/thea_osd_daemon >/dev/null 2>&1 &
+  OSD_PID=$!
+  say "OSD daemon started (pid=$OSD_PID, F10/Insert/Select)"
+fi
+
+# 4. Czysty graficzny THEA1200 Hybrid OS (Workbench 3.0, 1280x720, THEGamepad)
 if [ -f "$USB/HybridOS/run_fb_launcher.sh" ]; then
   say "start Workbench 3.0 (thea_fb_launcher_aarch64)"
   save_log
