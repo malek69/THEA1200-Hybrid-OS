@@ -1337,12 +1337,15 @@ static void launch_item(const Item *it) {
         snprintf(side, sizeof side, "%.*s.cfg", (int)(plen > 4 ? plen - 4 : plen), it->path);
         char *txt = read_file_alloc(side, 256 << 10, NULL);
         if (txt) {
-            if (strstr(txt, "cpu_model=68060") || strstr(txt, "cpu_model=68040") || strstr(txt, "manhattan.amiga_model=A4000"))
-                model = "A4000";
+            int wants_040 = (strstr(txt, "manhattan.amiga_model=A4000") != NULL);
+            int has_cpu = (strstr(txt, "cpu_model=") != NULL);
             int has_hf = (strstr(txt, "hardfile2=") != NULL);
             FILE *f = fopen(cfg, "w");
             if (f) {
                 fputs(txt, f);
+                if (wants_040 && !has_cpu) {
+                    fputs("\ncpu_model=68040\ncpu_speed=max\ncachesize=16384\namiberry.force_jit=true\n", f);
+                }
                 if (!has_hf) {
                     int is_rdb = 0;
                     FILE *hf = fopen(it->path, "rb");
