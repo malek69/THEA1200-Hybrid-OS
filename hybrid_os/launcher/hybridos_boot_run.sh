@@ -1,7 +1,5 @@
 #!/bin/sh
-# THEA1200 Hybrid OS v2 — własny start (THEA1200_Hybrid_OS.adf, BEZ AGM Data i BEZ Pandory)
-# Uruchamia natywną karuzelę 32-bit armhf (malifb / OpenGL ES / THEGamepad) z pełnym wsparciem
-# WHDLoad (.lha), ADF/ZIP, HDF/.cfg, indeksów PFS3 (HybridOS/index/*.idx) oraz covers_amiga.sqxz.
+# THEA1200 Hybrid OS v3 — własny start (THEA1200_Hybrid_OS.adf)
 H=${CAR_HERE:-/tmp/whdcar}
 M=${CAR_MNT:-/tmp/mnt}
 P=${CAR_PROC:-/proc}
@@ -19,7 +17,7 @@ USB=
 
 save_log() {
   for d in "$M"/usb*; do
-    [ -d "$d/HybridOS" ] && $b cp "$H/log.txt" "$d/HybridOS/hybridos_boot.log" 2>/dev/null; [ -f "$H/log.txt" ] && $b cp "$H/log.txt" "$d/HybridOS/carousel.log" 2>/dev/null
+    [ -d "$d/HybridOS" ] && $b cp "$H/log.txt" "$d/HybridOS/hybridos_boot.log" 2>/dev/null
   done
   $b sync
 }
@@ -67,32 +65,33 @@ for d in "$M"/usb*; do
 done
 [ -n "$USB" ] || { say "BLAD: brak HybridOS na USB"; exit 1; }
 
-# 1. Jednorazowe strojenie jądra (0s, zero procesu w tle)
 if [ -f "$USB/HybridOS/fast_boot_opt.sh" ]; then
   $b sh "$USB/HybridOS/fast_boot_opt.sh" >/tmp/fast_boot_opt.log 2>&1 || true
-  [ -f /tmp/fast_boot_opt.log ] && $b cp /tmp/fast_boot_opt.log "$USB/HybridOS/fast_boot_opt.log" 2>/dev/null || true
-  say "HybridOS v2 fast_boot_opt applied (no OSD daemon)"
+  say "HybridOS v3 fast_boot_opt applied (no OSD daemon)"
 fi
 
-# 2. Zamontuj okładki covers_amiga.sqxz (2316 PNG, tylko odczyt)
 if [ -f "$USB/HybridOS/covers_amiga.sqxz" ]; then
   $b mkdir -p /tmp/covers_amiga 2>/dev/null || true
-  $b mount -t squashfs -o loop,ro "$USB/HybridOS/covers_amiga.sqxz" /tmp/covers_amiga 2>/dev/null && say "covers_amiga.sqxz mounted" || true
+  if $b mount -t squashfs -o loop,ro "$USB/HybridOS/covers_amiga.sqxz" /tmp/covers_amiga 2>/dev/null; then
+    CNT="$($b ls /tmp/covers_amiga 2>/dev/null | $b wc -l)"
+    say "covers_amiga.sqxz mounted ($CNT files)"
+  else
+    say "BLAD: nie udalo sie zamontowac covers_amiga.sqxz"
+  fi
 fi
 
-# 3. Uruchom własną karuzelę HybridOS v3 (32-bit armhf, malifb / OpenGL ES / THEGamepad)
-#    Kod wyjścia 77 = przełącz na 64-bitowy Linux Desktop & Settings, po wyjściu wróć do karuzeli.
 if [ -f "$USB/HybridOS/carousel/launcher" ]; then
   $b cp -f "$USB/HybridOS/carousel/"* "$H/" 2>/dev/null || true
   $b chmod 755 "$H/launcher" 2>/dev/null || true
   while :; do
     say "start HybridOS v3 carousel (malifb + OpenGL ES)"
     save_log
-    "$H/launcher" --here "$H" --mnt "$M" --menu "$menu"
+    "$H/launcher" --here "$H" --mnt "$M" --menu "$menu" >>"$USB/HybridOS/carousel_stdout.log" 2>&1
     RC=$?
     say "HybridOS v3 carousel ended: $RC"
+    save_log
     if [ "$RC" = "77" ] && [ -f "$USB/HybridOS/run_fb_launcher.sh" ]; then
-      say "launch 64-bit Linux Desktop & Settings (run_fb_launcher.sh)"
+      say "launch 64-bit Linux Desktop & Settings"
       save_log
       $b sh "$USB/HybridOS/run_fb_launcher.sh" >/tmp/hybridos_wb.log 2>&1 || true
       continue
