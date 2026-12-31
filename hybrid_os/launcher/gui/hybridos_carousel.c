@@ -2097,46 +2097,68 @@ static void draw_menu_overlay(void) {
         "Wyjdz z Hybrid OS"
     };
     int n = 7, x = 280, y = 122, w = 720, h = 472;
-    fill_rect(x, y, w, h, COL_PANEL);
-    draw_border(x, y, w, h, 3, COL_CYAN);
-    draw_text(x + 32, y + 24, "MENU HYBRIDOS v0.0.1", 3, COL_WHITE, 0);
+    fill_rrect(x, y, w, h, 18, COL_PANEL);
+    draw_text(x + 36, y + 26, "MENU HYBRIDOS v0.0.1", 2, COL_CYAN_HI, 0);
+    fill_rect(x + 36, y + 58, w - 72, 2, COL_CYAN);
     for (int i = 0; i < n; i++) {
-        int ry = y + 86 + i * 48;
+        int ry = y + 82 + i * 49;
         int on = (i == g_menu_at);
-        if (on) fill_rect(x + 20, ry, w - 40, 40, COL_PICK);
-        draw_text(x + 36, ry + 12, items[i], 2, on ? COL_WHITE : COL_TEXT, 0);
-        if (i == 3) draw_text(x + w - 160, ry + 12, SORT_NAMES[g_sort], 2, COL_CYAN_HI, 0);
+        if (on) {
+            fill_rrect(x + 24, ry, w - 48, 42, 10, COL_PICK);
+            fill_rect(x + 26, ry + 8, 4, 26, COL_CYAN_HI);
+        }
+        draw_text(x + 42, ry + 13, items[i], 2, on ? COL_WHITE : COL_TEXT, 0);
+        if (i == 3) draw_badge(x + w - 120, ry + 7, SORT_NAMES[g_sort], COL_PANEL2, COL_CYAN_HI, 2);
         if (i == 0 && g_nfilters) {
             char b[24]; snprintf(b, sizeof b, "%d aktyw.", g_nfilters);
-            draw_text(x + w - 160, ry + 12, b, 2, COL_CYAN_HI, 0);
+            draw_badge(x + w - 150, ry + 7, b, COL_PICK_HI, COL_WHITE, 2);
         }
-        if (i == 1) draw_text(x + w - 90, ry + 12, "F10", 2, COL_WARN, 0);
-        if (i == 2) draw_text(x + w - 90, ry + 12, "F5", 2, COL_MUTED, 0);
+        if (i == 1) draw_badge(x + w - 88, ry + 7, "F10", COL_AMBER, COL_WHITE, 2);
+        if (i == 2) draw_badge(x + w - 78, ry + 7, "F5", COL_PANEL2, COL_MUTED, 2);
     }
 }
 
 static void draw_filters_overlay(void) {
-    int x = 140, y = 96, w = 1000, h = 528;
-    fill_rect(x, y, w, h, COL_PANEL);
-    draw_border(x, y, w, h, 3, COL_CYAN);
-    draw_text(x + 32, y + 24, "FILTRY (AND)", 3, COL_WHITE, 0);
+    int x = 140, y = 84, w = 1000, h = 552;
+    fill_rrect(x, y, w, h, 18, COL_PANEL);
+    draw_text(x + 36, y + 26, "FILTRY (AND)", 2, COL_CYAN_HI, 0);
     char cnt[48]; snprintf(cnt, sizeof cnt, "Wynikow: %d", g_nview);
-    draw_text(x + w - 32 - text_w(cnt, 2), y + 32, cnt, 2, COL_CYAN_HI, 0);
+    int cw_cnt = text_w(cnt, 2) + 22;
+    fill_rrect(x + w - 36 - cw_cnt, y + 19, cw_cnt, 32, 14, COL_PANEL2);
+    draw_text(x + w - 36 - cw_cnt + 11, y + 28, cnt, 2, COL_WHITE, 0);
 
-    int cw = 148, ch = 64, gx = x + 32, gy = y + 104, gap = 12;
+    /* Pasek aktywnych filtrow */
+    int fx = x + 36, fy = y + 60;
+    if (g_nfilters) {
+        draw_text(fx, fy + 6, "Aktywne:", 2, COL_MUTED, 0); fx += 108;
+        for (int i = 0; i < g_nfilters && fx < x + w - 120; i++) {
+            char b[32]; snprintf(b, sizeof b, "%s x", g_filters[i]);
+            draw_badge(fx, fy, b, COL_PICK_HI, COL_WHITE, 2);
+            fx += text_w(b, 2) + 28;
+        }
+    } else {
+        draw_text(fx, fy + 6, "Wybierz tagi ponizej albo nacisnij X, aby wpisac wlasny filtr", 2, COL_DIM, w - 80);
+    }
+
+    int cw = 148, ch = 64, gx = x + 32, gy = y + 112, gap = 12;
     for (int i = 0; i < FP_N; i++) {
         int col = i % FP_COLS, row = i / FP_COLS;
         int tx = gx + col * (cw + gap), ty = gy + row * (ch + gap);
         int is_clear = !strcasecmp(FP_TAGS[i], "Clear");
         int is_done = !strcasecmp(FP_TAGS[i], "Done");
         int active = !is_clear && !is_done && has_filter(FP_TAGS[i]);
-        uint32_t bg = is_clear ? COL_RED : is_done ? 0xFF0F766EU : active ? COL_PICK : COL_PANEL2;
-        if (i == g_fp_at) fill_rect(tx - 3, ty - 3, cw + 6, ch + 6, COL_WHITE);
-        fill_rect(tx, ty, cw, ch, bg);
+        uint32_t bg = is_clear ? COL_RED : is_done ? COL_BTN_A : active ? COL_PICK_HI : COL_PANEL2;
+        if (i == g_fp_at) fill_rrect(tx - 3, ty - 3, cw + 6, ch + 6, 12, COL_WHITE);
+        fill_rrect(tx, ty, cw, ch, 10, bg);
         const char *lbl = is_clear ? "WYCZYSC" : is_done ? "GOTOWE" : FP_TAGS[i];
         draw_text(tx + (cw - text_w(lbl, 2)) / 2, ty + 24, lbl, 2, COL_WHITE, 0);
     }
-    draw_text(x + 32, y + h - 42, "Krzyzak: Wybor   A: Dodaj/Usun   Y: Wyczysc   X: Szukaj   B: Powrot", 2, COL_MUTED, 0);
+    int hx = x + 36, hy = y + h - 52;
+    hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Dodaj/Usun");
+    hx = draw_pad_hint(hx, hy, "Y", COL_BTN_Y, "Wyczysc");
+    hx = draw_pad_hint(hx, hy, "X", COL_BTN_X, "Szukaj");
+    hx = draw_pad_hint(hx, hy, "B", COL_RED, "Gotowe");
+    (void)hx;
 }
 
 static void mark_setup_done(void) {
