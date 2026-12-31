@@ -1,0 +1,12 @@
+; Automatyczny indekser paczki AGS dla THEA1200 Hybrid OS v2
+; Uruchom raz pod AmigaOS z podpiętymi dyskami paczki (DH2: DH3:).
+FailAt 21
+Echo "Indeksowanie paczki AGS..."
+MakeDir USB0:HybridOS >NIL:
+MakeDir USB0:HybridOS/index >NIL:
+Echo "# HybridOS v2 index: AGS" >"USB0:HybridOS/index/AGS.idx"
+Echo "Skanowanie DH2: ..."
+List "DH2:" ALL FILES PAT="#?.slave" LFORMAT="%m%t%f%n%tAGS/Amiga Game Selector.cfg%tG%t%m" >>"USB0:HybridOS/index/AGS.idx"
+Echo "Skanowanie DH3: ..."
+List "DH3:" ALL FILES PAT="#?.slave" LFORMAT="%m%t%f%n%tAGS/Amiga Game Selector.cfg%tG%t%m" >>"USB0:HybridOS/index/AGS.idx"
+Echo "GOTOWE! Zapisano USB0:HybridOS/index/AGS.idx"

@@ -1,0 +1,16 @@
+; Automatyczny indekser paczki AMiNIMiga dla THEA1200 Hybrid OS v2
+; Uruchom raz pod AmigaOS z podpiętymi dyskami paczki (DH4: DH5: DH6: DH7:).
+FailAt 21
+Echo "Indeksowanie paczki AMiNIMiga..."
+MakeDir USB0:HybridOS >NIL:
+MakeDir USB0:HybridOS/index >NIL:
+Echo "# HybridOS v2 index: AMiNIMiga" >"USB0:HybridOS/index/AMiNIMiga.idx"
+Echo "Skanowanie DH4: ..."
+List "DH4:" ALL FILES PAT="#?.slave" LFORMAT="%m%t%f%n%tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg%tG%t%m" >>"USB0:HybridOS/index/AMiNIMiga.idx"
+Echo "Skanowanie DH5: ..."
+List "DH5:" ALL FILES PAT="#?.slave" LFORMAT="%m%t%f%n%tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg%tG%t%m" >>"USB0:HybridOS/index/AMiNIMiga.idx"
+Echo "Skanowanie DH6: ..."
+List "DH6:" ALL FILES PAT="#?.slave" LFORMAT="%m%t%f%n%tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg%tG%t%m" >>"USB0:HybridOS/index/AMiNIMiga.idx"
+Echo "Skanowanie DH7: ..."
+List "DH7:" ALL FILES PAT="#?.slave" LFORMAT="%m%t%f%n%tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg%tG%t%m" >>"USB0:HybridOS/index/AMiNIMiga.idx"
+Echo "GOTOWE! Zapisano USB0:HybridOS/index/AMiNIMiga.idx"
