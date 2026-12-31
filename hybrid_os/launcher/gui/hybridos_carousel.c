@@ -1348,18 +1348,29 @@ static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const
     FILE *cf = fopen(ecfg, "w");
     if (!cf) { free(pack_txt); return; }
     for (char *ln = strtok(pack_txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
-        if (!strncmp(ln, "hardfile2=", 10) || !strncmp(ln, "kickstart_rom_file=", 19) ||
+        if (!strncmp(ln, "hardfile2=", 10) ||
             !strncmp(ln, "chipset=", 8) || !strncmp(ln, "chipmem_size=", 13) ||
             !strncmp(ln, "fastmem_size=", 13) || !strncmp(ln, "z3mem_size=", 11) ||
             !strncmp(ln, "cpu_model=", 10)) {
             fprintf(cf, "%s\n", ln);
         }
     }
+    /* Wybierz pewny, istniejacy Kickstart (AmigaVision.rom lub systemowy/USB kick40068.A1200) */
+    char kick_path[512] = "/usr/share/amiberry/kickstarts/kick40068.A1200";
+    if (!strcasecmp(pack_name, "AmigaVision")) {
+        char avk[512]; snprintf(avk, sizeof avk, "%s/AmigaVision/AmigaVision.rom", g_usb);
+        if (!access(avk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", avk);
+    } else if (access(kick_path, R_OK)) {
+        char usbk[512]; snprintf(usbk, sizeof usbk, "%s/THEA1200/Kickstarts/kick40068.A1200", g_usb);
+        if (!access(usbk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", usbk);
+    }
+    log_msg("extractor %s kickstart: %s", pack_name, kick_path);
     fprintf(cf,
+        "kickstart_rom_file=%s\n"
         "cpu_speed=max\ncachesize=0\n"
         "filesystem2=ro,HBOOT0:HBOOT:%s,10\n"
         "filesystem2=rw,HOUT0:OUT:%s/HybridOS,0\n",
-        eboot, g_usb);
+        kick_path, eboot, g_usb);
     fclose(cf);
     free(pack_txt);
 
