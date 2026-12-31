@@ -59,6 +59,5 @@ THEA1200-Hybrid-OS/
 │   └── sysprobe/                   ← sonda sprzętowa THEA1200 (tylko odczyt)
 │
 ├── tools/                          ← skrypty offline PC (Python 3)
-├── engine/ + src/ + data/          ← autorski silnik 3D Aura3D (m68k asm) i zasoby dema
-└── run_quake.sh                    ← uruchomienie testowego dema Quake Aura3D AGA
+└── docs/wiki/                      ← pełna dokumentacja projektu
 ```

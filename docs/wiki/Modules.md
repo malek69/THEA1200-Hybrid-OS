@@ -47,10 +47,6 @@
 | `convert_whdload_db.py` | Konwersja `whdload_db.json` → schemat `THEA1200` XML (`11 454` gier). |
 | `build_metadata_db.py` | Budowanie `metadata.db` (`LaunchBox` + `AGS` + `Demozoo` + `Demos/*.nfo`). |
 | `extract_ags_covers.py` | Ekstrakcja okładek i metadanych z `AGS/.AGS_Drive.hdf`. |
-| `build_quake.py` / `quake_bsp_conv.py` | Budowanie testowego dema `Quake Aura3D AGA`. |
-
-### `engine/`, `src/`, `data/`
-- Autorski silnik 3D **`Aura3D`** w asemblerze **`m68k`** oraz zasoby dema `Quake Aura3D AGA`.
 
 ## Jakie rzeczy zostały użyte i po co
 
