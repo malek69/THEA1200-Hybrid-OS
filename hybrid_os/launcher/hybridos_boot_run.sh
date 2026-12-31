@@ -78,6 +78,12 @@ if [ -f "$USB/HybridOS/covers_amiga.sqxz" ]; then
   else
     say "BLAD: nie udalo sie zamontowac covers_amiga.sqxz"
   fi
+elif [ -f "$USB/Pandory/pandorythumbs.sqxz" ]; then
+  $b mkdir -p /tmp/covers_amiga 2>/dev/null || true
+  if $b mount -t squashfs -o loop,ro "$USB/Pandory/pandorythumbs.sqxz" /tmp/covers_amiga 2>/dev/null; then
+    CNT="$($b ls /tmp/covers_amiga 2>/dev/null | $b wc -l)"
+    say "optional Pandory/pandorythumbs.sqxz mounted ($CNT files)"
+  fi
 fi
 
 if [ -f "$USB/HybridOS/carousel/launcher" ]; then
