@@ -55,20 +55,36 @@ fi
 EXT="$(printf '%s' "$TARGET" | awk -F. '{print tolower($NF)}')"
 KICK="$KICK_A1200"
 DRIVE_LINE=""
+USE_SIDECAR=0
 CPU_MODEL="68020"
 CHIPSET="aga"
 Z3MEM="32"
 
 case "$EXT" in
     hdf)
-        MAGIC="$(dd if="$TARGET" bs=4 count=1 2>/dev/null || true)"
-        if [ "$MAGIC" = "RDSK" ]; then
-            echo "[INFO] Wykryto dysk RDB (RDSK) -> geometria 0,0,0,512"
-            DRIVE_LINE="hardfile2=rw,DH0:$TARGET,0,0,0,512,0,,uae0"
+        SIDECAR_CFG="${TARGET%.*}.cfg"
+        if [ -f "$SIDECAR_CFG" ] && grep -qE '^(hardfile2|filesystem2)=' "$SIDECAR_CFG" 2>/dev/null; then
+            echo "[INFO] Wykryto sasiadujacy plik konfiguracyjny: $SIDECAR_CFG"
+            sed "s|/tmp/mnt/usb0|$USB|g" "$SIDECAR_CFG" > "$UAE"
+            # Zapewnij poprawna obsluge wyjscia i profil GPU jesli nie ma ich w .cfg
+            grep -q '^amiberry.joyport_allow_quit=' "$UAE" || echo 'amiberry.joyport_allow_quit=true' >> "$UAE"
+            USE_SIDECAR=1
         else
-            echo "[INFO] Wykryto zwykly obraz partycji HDF -> geometria 32,1,2,512"
-            DRIVE_LINE="hardfile2=rw,DH0:$TARGET,32,1,2,512,0,,uae0"
+            MAGIC="$(dd if="$TARGET" bs=4 count=1 2>/dev/null || true)"
+            if [ "$MAGIC" = "RDSK" ]; then
+                echo "[INFO] Wykryto dysk RDB (RDSK) -> geometria 0,0,0,512"
+                DRIVE_LINE="hardfile2=rw,DH0:$TARGET,0,0,0,512,0,,uae0"
+            else
+                echo "[INFO] Wykryto zwykly obraz partycji HDF -> geometria 32,1,2,512"
+                DRIVE_LINE="hardfile2=rw,DH0:$TARGET,32,1,2,512,0,,uae0"
+            fi
         fi
+        ;;
+    cfg|uae)
+        echo "[INFO] Wykryto plik konfiguracyjny pakietu -> $TARGET"
+        sed "s|/tmp/mnt/usb0|$USB|g" "$TARGET" > "$UAE"
+        grep -q '^amiberry.joyport_allow_quit=' "$UAE" || echo 'amiberry.joyport_allow_quit=true' >> "$UAE"
+        USE_SIDECAR=1
         ;;
     adf)
         case "$(basename "$TARGET")" in
@@ -89,7 +105,8 @@ case "$EXT" in
         ;;
 esac
 
-# Generuj optymalny plik .uae (profil Mali-T720)
+# Generuj optymalny plik .uae (profil Mali-T720) jesli nie uzywamy gotowego .cfg pakietu
+if [ "$USE_SIDECAR" != "1" ]; then
 cat > "$UAE" <<EOF
 use_gui=no
 amiberry.joyport_allow_quit=true
@@ -130,6 +147,7 @@ joyport1_amiberry_custom_none_guide=Joy2 CD32 Play
 kickstart_rom_file=$KICK
 $DRIVE_LINE
 EOF
+fi
 
 # Zamontuj /dev/nandb (TYLKO ODCZYT) i uruchom Stock 5.8.10 ze sprzetowym GPU Mali-T720
 if [ -b /dev/nandb ]; then
@@ -152,6 +170,7 @@ if [ -n "$ORIG_BIN" ] && [ -f "$ORIG_BIN" ] && [ "$RB_MNT" = "1" ] && [ -x "$RB/
     sync 2>/dev/null || true
     echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
     GCDB="$USB/gamecontrollerdb.txt"
+    [ -f "$GCDB" ] || GCDB="$RB/usr/share/manhattan/data/gamecontrollerdb.txt"
     [ -f "$GCDB" ] || GCDB=""
     echo "[OK] Start: Redquark-Amiberry-Lite 5.8.10 (Mali-T720 GPU, nice -10) -> $TARGET"
     if [ "$EXT" = "lha" ]; then
