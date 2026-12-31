@@ -509,6 +509,53 @@ static void save_favourites(void) {
     fclose(f);
 }
 
+static void free_loaded_data(void) {
+    g_pic_item = NULL;
+    free(g_pic_px); g_pic_px = NULL; g_pic_w = g_pic_h = 0;
+    for (int i = 0; i < g_nall; i++) {
+        Item *it = g_all[i];
+        if (!it) continue;
+        free(it->name); free(it->file); free(it->path); free(it->slave);
+        free(it->source); free(it->arch); free(it->genre); free(it->pub);
+        free(it->about); free(it->cover);
+        free(it);
+        g_all[i] = NULL;
+    }
+    g_nall = 0;
+    g_nview = 0;
+    g_sel = 0;
+    free(g_meta); g_meta = NULL; g_nmeta = 0;
+    free(g_meta_buf); g_meta_buf = NULL;
+    for (int i = 0; i < g_ncov; i++) {
+        free(g_cov[i].key);
+        free(g_cov[i].path);
+    }
+    free(g_cov); g_cov = NULL; g_ncov = 0;
+    g_usb[0] = 0;
+}
+
+static void save_scan_report(void) {
+    if (!*g_usb) return;
+    char p[512];
+    snprintf(p, sizeof p, "%s/HybridOS/packs_detected.txt", g_usb);
+    FILE *f = fopen(p, "w");
+    if (!f) return;
+    int n_ags = 0, n_amm = 0, n_av = 0, n_dem = 0, n_oth = 0;
+    for (int i = 0; i < g_nall; i++) {
+        const char *s = g_all[i]->source ? g_all[i]->source : "";
+        if (!strcasecmp(s, "AGS")) n_ags++;
+        else if (!strcasecmp(s, "AMiNIMiga")) n_amm++;
+        else if (!strcasecmp(s, "AmigaVision")) n_av++;
+        else if (!strcasecmp(s, "Demos")) n_dem++;
+        else n_oth++;
+    }
+    fprintf(f, "TOTAL=%d\nCOVERS=%d\nMETADATA=%d\nAGS=%d\nAMiNIMiga=%d\nAmigaVision=%d\nDemos=%d\nOther=%d\n",
+            g_nall, g_ncov, g_nmeta, n_ags, n_amm, n_av, n_dem, n_oth);
+    fclose(f);
+}
+
+static void rescan_usb(void);
+
 static void find_usb_and_load(void) {
     const char *env_usb = getenv("HYBRIDOS_USB");
     if (env_usb && !access(env_usb, R_OK)) {
@@ -529,6 +576,9 @@ static void find_usb_and_load(void) {
     log_msg("USB: %s", g_usb);
     load_metadata(g_usb);
     load_covers_dir("/tmp/covers_amiga");
+    char alt_cov[512];
+    snprintf(alt_cov, sizeof alt_cov, "%s/Covers", g_usb);
+    load_covers_dir(alt_cov);
     scan_dir(g_usb, "Demos", C_DEMO);
     scan_dir(g_usb, "Games", C_GAME);
     scan_dir(g_usb, "WHDLoad", C_GAME);
@@ -536,6 +586,7 @@ static void find_usb_and_load(void) {
     scan_dir(g_usb, "Programs", C_APP);
     load_pack_indices(g_usb);
     load_favourites();
+    save_scan_report();
     log_msg("Razem wczytano: %d pozycji", g_nall);
 }
 
@@ -846,15 +897,32 @@ static void draw_main(void) {
     }
 }
 
+static void rescan_usb(void) {
+    fill_rect(260, 290, 760, 120, COL_PANEL);
+    draw_border(260, 290, 760, 120, 3, COL_CYAN);
+    draw_text(320, 336, "Skanowanie USB i budowanie danych...", 2, COL_CYAN_HI, 0);
+    if (g_tex && g_ren) {
+        SDL_UpdateTexture(g_tex, NULL, g_fb, SCR_W * 4);
+        SDL_RenderClear(g_ren);
+        SDL_RenderCopy(g_ren, g_tex, NULL, NULL);
+        SDL_RenderPresent(g_ren);
+    }
+    free_loaded_data();
+    find_usb_and_load();
+    rebuild_view();
+    show_toast("Odswiezono USB: %d pozycji, %d okladek", g_nall, g_ncov);
+}
+
 static void draw_menu_overlay(void) {
     static const char *const items[] = {
         "Filtry (dodaj / usun)",
         "Sortowanie",
         "Wyszukaj tekst",
+        "Odswiez USB / przebuduj dane",
         "Linux Desktop & Settings (64-bit)",
         "Wyjdz z Hybrid OS"
     };
-    int n = 5, x = 320, y = 170, w = 640, h = 360;
+    int n = 6, x = 300, y = 146, w = 680, h = 420;
     fill_rect(x, y, w, h, COL_PANEL);
     draw_border(x, y, w, h, 3, COL_CYAN);
     draw_text(x + 32, y + 24, "MENU HYBRIDOS v3", 3, COL_WHITE, 0);
@@ -868,6 +936,7 @@ static void draw_menu_overlay(void) {
             char b[24]; snprintf(b, sizeof b, "%d aktyw.", g_nfilters);
             draw_text(x + w - 160, ry + 12, b, 2, COL_CYAN_HI, 0);
         }
+        if (i == 3) draw_text(x + w - 120, ry + 12, "F5", 2, COL_MUTED, 0);
     }
 }
 
@@ -921,8 +990,8 @@ static void handle_action(char act) {
         else if (act == 'M') g_page = PAGE_MENU;
         else if (act == 'A' && g_nview > 0) launch_item(g_view[g_sel]);
     } else if (g_page == PAGE_MENU) {
-        if (act == 'U') g_menu_at = (g_menu_at + 4) % 5;
-        else if (act == 'D') g_menu_at = (g_menu_at + 1) % 5;
+        if (act == 'U') g_menu_at = (g_menu_at + 5) % 6;
+        else if (act == 'D') g_menu_at = (g_menu_at + 1) % 6;
         else if (act == 'B' || act == 'M') g_page = PAGE_LIST;
         else if ((act == 'L' || act == 'R') && g_menu_at == 1) {
             g_sort = (SortMode)((g_sort + (act == 'L' ? SORT_N - 1 : 1)) % SORT_N);
@@ -931,8 +1000,9 @@ static void handle_action(char act) {
             if (g_menu_at == 0) g_page = PAGE_FILTERS;
             else if (g_menu_at == 1) { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
             else if (g_menu_at == 2) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
-            else if (g_menu_at == 3) { g_exit_code = 77; g_quit = 1; }
-            else if (g_menu_at == 4) { g_exit_code = 0; g_quit = 1; }
+            else if (g_menu_at == 3) { rescan_usb(); g_page = PAGE_LIST; }
+            else if (g_menu_at == 4) { g_exit_code = 77; g_quit = 1; }
+            else if (g_menu_at == 5) { g_exit_code = 0; g_quit = 1; }
         }
     } else if (g_page == PAGE_FILTERS) {
         if (act == 'B' || act == 'M') g_page = PAGE_LIST;
@@ -1001,6 +1071,7 @@ int main(int argc, char **argv) {
                     else if (k == SDLK_F1) act = 'Y';
                     else if (k == SDLK_F2) act = 'X';
                     else if (k == SDLK_F4) act = 'S';
+                    else if (k == SDLK_F5) { rescan_usb(); dirty = 1; }
                     else if (k == SDLK_F8) act = 'F';
                     else if (k == SDLK_F9) { if (g_nfilters) g_nfilters--; rebuild_view(); dirty = 1; }
                     else if (k == SDLK_m) act = 'M';
