@@ -2303,8 +2303,12 @@ static void handle_action(char act) {
             else { mark_setup_done(); g_page = PAGE_LIST; }
         }
     } else if (g_page == PAGE_SEARCH) {
-        if (act == 'B') { g_search[0] = 0; g_search_len = 0; g_page = PAGE_LIST; rebuild_view(); }
-        else if (act == 'M') { add_search_tokens(g_search); g_search[0] = 0; g_search_len = 0; g_page = PAGE_LIST; rebuild_view(); }
+        if (act == 'B' || act == 'M') {
+            if (g_search[0]) add_search_tokens(g_search);
+            g_search[0] = 0; g_search_len = 0;
+            g_page = PAGE_LIST;
+            rebuild_view();
+        }
         else if (act == 'Y') {
             if (g_search_len > 0) g_search[--g_search_len] = 0;
             else if (g_nfilters > 0) g_nfilters--;
