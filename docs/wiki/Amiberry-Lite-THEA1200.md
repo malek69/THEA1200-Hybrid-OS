@@ -37,6 +37,14 @@ Systemowe ROM-y na `THEA1200` używają **kropki `.`**, a nie podkreślenia `_`:
 - **`chipmem_size=16`** (`8 MB` Chip) → **`rc=1`**. Poprawny standard AGA to **`chipmem_size=4`** (`2 MB`, krok = `512 KB`).
 - **`joyport1_amiberry_custom_none_guide=Joy2 CD32 Play`** → blokuje wyjście z emulatora przyciskiem `guide` (`BansheeAGA`).
 
+## Wnioski z testów `MC68060` na `THEA1200`
+1. **Dump `usr__bin__amiberry` vs rzeczywistość:** parser i komunikaty pomocy w binarce wspominają `68060` (`"Can be 68000, 68010, 68020, 68030, 68040, 68060"` oraz `"24-bit address space is not supported with 68040/060 configurations."`), ale **menu `usr__bin__manhattan` nie udostępnia opcji `68060`** (ma tylko `A1200R310` i `A4000`).
+2. **Testy na żywym `THEA1200`:** ustawienie `cpu_model=68060` w `--config-overlay` zwróciło **`amiberry rc=1`** (potwierdzone m.in. na `TBL_Starstruck_AGA` i `Nah_Supersonic_AGA`).
+3. **Praktyczny wniosek dla `THEA1200 Hybrid OS`:**
+   - **Najwyższy realnie działający profil** to **`--model A1200R310` + `cpu_model=68040` + `cpu_speed=max` + `cachesize=16384` + `amiberry.force_jit=true` + `z3mem_size=32`**.
+   - Automatyczne mapowanie dem z tagiem `060` w nazwie / `slave` (m.in. `13` pozycji w `AmigaVision.idx` oraz `Breathless AGA060`) zostało celowo ustawione na **`cpu_model=68040 + JIT`** zamiast `68060`.
+   - Dema ściśle wymagające prawdziwego `MC68060 66 MHz` lub dużej pamięci `expmem` powyżej limitu tego `Amiberry-Lite` (np. `Nah_Supersonic_AGA` z Xenium 2026) są poza możliwościami wbudowanego profilu `Redquark Amiberry-Lite` bez zewnętrznego emulatora.
+
 ## Geometria `.hdf` (RDB vs pojedyncza partycja)
 - Jeśli pierwsze 4 bajty `.hdf` to **`RDSK`** (obraz RDB): **`hardfile2=rw,DH0:<path>,0,0,0,512,0,,uae0`**.
 - Jeśli to zwykła pojedyncza partycja (np. `DOS\1`): **`hardfile2=rw,DH0:<path>,32,1,2,512,0,,uae0`**.
