@@ -1482,22 +1482,41 @@ static void extract_all_packs_offline(void) {
     int total = 0;
     char p[512];
 
+    /* Generator szybkiego skryptu AGS: bez ALL, iteracja po literach 0..Z (sekundy zamiast minut!) */
+    static char ags_script[8192];
+    {
+        size_t off = 0;
+        const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        off += (size_t)snprintf(ags_script + off, sizeof ags_script - off,
+            "FailAt 21\n"
+            "Echo \"[HybridOS] Szybki skan AGS (0..Z, bez ALL)...\"\n"
+            "Echo \"# AGS.idx\" >OUT:index/AGS.idx\n");
+        for (int i = 0; letters[i] && off < sizeof ags_script - 320; i++) {
+            char ch = letters[i];
+            off += (size_t)snprintf(ags_script + off, sizeof ags_script - off,
+                "Echo \"[AGS] Litera %c...\"\n"
+                "If EXISTS DH3:Game/%c\n"
+                "  DH0:C/List DH3:Game/%c DIRS LFORMAT=\"%%n\tDH3:Game/%c/%%n\tAGS/Amiga Game Selector.cfg\tG\t%%n\" >>OUT:index/AGS.idx\n"
+                "EndIf\n"
+                "If EXISTS DH3:Demo/%c\n"
+                "  DH0:C/List DH3:Demo/%c DIRS LFORMAT=\"%%n\tDH3:Demo/%c/%%n\tAGS/Amiga Game Selector.cfg\tD\t%%n\" >>OUT:index/AGS.idx\n"
+                "EndIf\n",
+                ch, ch, ch, ch, ch, ch, ch);
+        }
+        off += (size_t)snprintf(ags_script + off, sizeof ags_script - off,
+            "Echo \"[HybridOS] Kopiowanie okladek dem AGS do RAM...\"\n"
+            "DH0:C/Copy \"DH2:AGS2/-  Demos - 0-Z.ags/#?/#?-1.iff\" COV: QUIET\n"
+            "Echo \"[HybridOS] Kopiowanie okladek gier AGS do RAM...\"\n"
+            "DH0:C/Copy \"DH2:AGS2/+  Games - 0-Z.ags/#?/#?-1.iff\" COV: QUIET\n"
+            "Echo \"[HybridOS] [##########] 100%% AGS GOTOWE!\"\n"
+            "UAEQUIT\n");
+    }
+
     snprintf(p, sizeof p, "%s/AGS/Amiga Game Selector.cfg", g_usb);
     if (!access(p, R_OK)) {
         pnames[total] = "AGS";
         pcfgs[total] = "AGS/Amiga Game Selector.cfg";
-        pscripts[total] =
-            "FailAt 21\n"
-            "Echo \"[HybridOS] [##--------] 20% Skanowanie gier AGS...\"\n"
-            "DH0:C/List \"DH3:Game\" ALL DIRS LFORMAT=\"%n\t%p%n\tAGS/Amiga Game Selector.cfg\tG\t%n\" >OUT:index/AGS.idx\n"
-            "Echo \"[HybridOS] [####------] 40% Skanowanie dem AGS...\"\n"
-            "DH0:C/List \"DH3:Demo\" ALL DIRS LFORMAT=\"%n\t%p%n\tAGS/Amiga Game Selector.cfg\tD\t%n\" >>OUT:index/AGS.idx\n"
-            "Echo \"[HybridOS] [######----] 60% Kopiowanie okladek dem AGS do RAM...\"\n"
-            "DH0:C/Copy \"DH2:AGS2/-  Demos - 0-Z.ags/#?/#?-1.iff\" COV: QUIET\n"
-            "Echo \"[HybridOS] [########--] 85% Kopiowanie okladek gier AGS do RAM...\"\n"
-            "DH0:C/Copy \"DH2:AGS2/+  Games - 0-Z.ags/#?/#?-1.iff\" COV: QUIET\n"
-            "Echo \"[HybridOS] [##########] 100% AGS GOTOWE!\"\n"
-            "UAEQUIT\n";
+        pscripts[total] = ags_script;
         total++;
     }
     snprintf(p, sizeof p, "%s/AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg", g_usb);
@@ -1506,10 +1525,10 @@ static void extract_all_packs_offline(void) {
         pcfgs[total] = "AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg";
         pscripts[total] =
             "FailAt 21\n"
-            "Echo \"[HybridOS] [####------] 40% Skanowanie gier AMiNIMiga...\"\n"
-            "DH0:C/List \"DH4:AGames\" ALL DIRS LFORMAT=\"%n\t%p%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%n\" >OUT:index/AMiNIMiga.idx\n"
-            "Echo \"[HybridOS] [########--] 85% Skanowanie dem AMiNIMiga...\"\n"
-            "DH0:C/List \"DH5:WHD1:Demo\" ALL DIRS LFORMAT=\"%n\t%p%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%n\" >>OUT:index/AMiNIMiga.idx\n"
+            "Echo \"[HybridOS] [####------] 40% Szybki skan gier AMiNIMiga...\"\n"
+            "DH0:C/List \"DH4:AGames\" DIRS LFORMAT=\"%n\tDH4:AGames/%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%n\" >OUT:index/AMiNIMiga.idx\n"
+            "Echo \"[HybridOS] [########--] 85% Szybki skan dem AMiNIMiga...\"\n"
+            "DH0:C/List \"DH5:WHD1:Demo\" DIRS LFORMAT=\"%n\tDH5:WHD1:Demo/%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%n\" >>OUT:index/AMiNIMiga.idx\n"
             "Echo \"[HybridOS] [##########] 100% AMiNIMiga GOTOWE!\"\n"
             "UAEQUIT\n";
         total++;
@@ -1520,10 +1539,10 @@ static void extract_all_packs_offline(void) {
         pcfgs[total] = "AmigaVision/AmigaVision.cfg";
         pscripts[total] =
             "FailAt 21\n"
-            "Echo \"[HybridOS] [####------] 40% Skanowanie gier AmigaVision...\"\n"
-            "DH0:C/List \"DH1:WHD/G\" ALL DIRS LFORMAT=\"%n\t%p%n\tAmigaVision/AmigaVision.cfg\tG\t%n\" >OUT:index/AmigaVision.idx\n"
-            "Echo \"[HybridOS] [########--] 85% Skanowanie dem AmigaVision...\"\n"
-            "DH0:C/List \"DH1:WHD/D\" ALL DIRS LFORMAT=\"%n\t%p%n\tAmigaVision/AmigaVision.cfg\tD\t%n\" >>OUT:index/AmigaVision.idx\n"
+            "Echo \"[HybridOS] [####------] 40% Szybki skan gier AmigaVision...\"\n"
+            "DH0:C/List \"DH1:WHD/G\" DIRS LFORMAT=\"%n\tDH1:WHD/G/%n\tAmigaVision/AmigaVision.cfg\tG\t%n\" >OUT:index/AmigaVision.idx\n"
+            "Echo \"[HybridOS] [########--] 85% Szybki skan dem AmigaVision...\"\n"
+            "DH0:C/List \"DH1:WHD/D\" DIRS LFORMAT=\"%n\tDH1:WHD/D/%n\tAmigaVision/AmigaVision.cfg\tD\t%n\" >>OUT:index/AmigaVision.idx\n"
             "Echo \"[HybridOS] [##########] 100% AmigaVision GOTOWE!\"\n"
             "UAEQUIT\n";
         total++;
