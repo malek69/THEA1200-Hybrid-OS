@@ -1329,8 +1329,6 @@ static void launch_item(const Item *it) {
         snprintf(side, sizeof side, "%.*s.cfg", (int)(plen > 4 ? plen - 4 : plen), it->path);
         char *txt = read_file_alloc(side, 256 << 10, NULL);
         if (txt) {
-            if (strstr(txt, "cpu_model=68060") || strstr(txt, "cpu_model=68040") || strstr(txt, "manhattan.amiga_model=A4000"))
-                model = "A4000";
             int has_hf = (strstr(txt, "hardfile2=") != NULL);
             FILE *f = fopen(cfg, "w");
             if (f) {
