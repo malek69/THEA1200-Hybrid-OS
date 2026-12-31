@@ -65,6 +65,18 @@ Systemowe ROM-y na `THEA1200` używają **kropki `.`**, a nie podkreślenia `_`:
    - Automatyczne mapowanie dem z tagiem `060` w nazwie / `slave` (m.in. `13` pozycji w `AmigaVision.idx` oraz `Breathless AGA060`) zostało celowo ustawione na **`cpu_model=68040 + JIT`** zamiast `68060`.
    - Dema ściśle wymagające prawdziwego `MC68060 66 MHz` lub dużej pamięci `expmem` powyżej limitu tego `Amiberry-Lite` (np. `Nah_Supersonic_AGA` z Xenium 2026) są poza możliwościami wbudowanego profilu `Redquark Amiberry-Lite` bez zewnętrznego emulatora.
 
+## Odkrycia z `RetroIsTheNewBlack/thea1200` (`v3.5`, do przetestowania na `HYBRIDOS64`)
+Źródło: [github.com/RetroIsTheNewBlack/thea1200](https://github.com/RetroIsTheNewBlack/thea1200) (`thea1200_config_tool.html` + `RTGPatch`).
+
+- **Wymagane pod `z3mem_size > 0` (`expmem`):** `z3mem_start=0x40000000`
+- **Wymagane pod `cpu_model=68060`:** `cpu_no_unimplemented=true` oraz `fpu_no_unimplemented=true`
+- **Tryb kompatybilności dem (`State of the Art`, `Desert Dream`):**
+  `cpu_compatible=true`, `blitter_cycle_exact=true`, `immediate_blits=false`, `waiting_blits=automatic`, `fast_copper=false`
+- **Pełny `RTG` (`ZorroIII`):**
+  `gfxcard_type=ZorroIII`, `gfxcard_size=<MB>`, `gfxcard_hardware_sprite=true`, `gfxcard_hardware_vblank=false`, `gfxcard_multithread=false`
+  *(dla Kickstartów innych niż `3.1` wymagany amigowy `RTGPatch`)*
+- **Hotkey GUI w emulatorze:** `amiberry.open_gui=F10`
+
 ## Geometria `.hdf` (RDB vs pojedyncza partycja)
 - Jeśli pierwsze 4 bajty `.hdf` to **`RDSK`** (obraz RDB): **`hardfile2=rw,DH0:<path>,0,0,0,512,0,,uae0`**.
 - Jeśli to zwykła pojedyncza partycja (np. `DOS\1`): **`hardfile2=rw,DH0:<path>,32,1,2,512,0,,uae0`**.
