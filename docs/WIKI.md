@@ -55,7 +55,7 @@ USB:/
    - montuje opcjonalne `HybridOS/covers_amiga.sqxz` (lub `Pandory/pandorythumbs.sqxz`) `ro` pod `/tmp/covers_amiga`.
 6. Otwiera się **Kreator pierwszego uruchomienia** — pokazuje wykryte paczki (`[OK]`). Wybierz **`Wyciagnij dane i okladki z paczek (offline)`** (`A`):
    - szybki skan po literach **`0..Z`** (bez wolnego `List ALL DIRS`),
-   - `Assign C: / T: / ENV:` + `Resident DH0:C/Copy PURE` + `DH0:C/Execute` + automatyczne zamykanie przez **`HBOOT0:AmiQuit`**,
+   - jawne **`DH0:C/Assign`**, **`DH0:C/Path`**, **`DH0:C/MakeDir`** (z `>NIL:`, brak `Assign: Unknown command`), `RAM:T` + `RAM:ENV`, `Resident DH0:C/Copy PURE`, `DH0:C/Execute` + automatyczne zamykanie przez **`HBOOT0:AmiQuit`**,
    - okładki `-1.iff` z `AGS` idą przez RAM (`/tmp/hyb_cov_tmp`) i zapisują się **jednym ciągłym plikiem `HybridOS/covers_ags.tar`**.
 
 ---
@@ -104,13 +104,21 @@ Po wrzuceniu nowych plików na THEA1200 naciśnij **`MENU → Odswiez USB / prze
 |---|---|---|
 | **1** | `<nazwa>.cfg` obok `.hdf` | Przepisywane **1:1** (np. dema `A4000`/`68040`). |
 | **2** | `whdload_db.xml` (`11 454` gier) | `CHIPSET`, `PORT0`/`PORT1` (`CD32`/`JOY`), `BLITTER`, `FAST_COPPER`, `NTSC`, `Z3_RAM`. |
-| **3** | Paczka `.cfg` (`AGS`/`AMiNIMiga`/`AmigaVision`) | Dyski `hardfile2=` / `filesystem2=`, `cpu_model` + gwarantowane minimum **`8 MB Chip + 8 MB Fast + 64 MB Z3`**. |
-| **4** | `HybridOS/metadata.db` (`13 254` wpisów) | Rok (`11 623` z rokiem!), gatunek, wydawca/grupa, kraj `[PL]`/`[DE]`/`[FI]`…, `Top200`, opis. |
+| **3** | Paczka `.cfg` (`AGS`/`AMiNIMiga`/`AmigaVision`) | Dyski `hardfile2=` / `filesystem2=`, `cpu_model`, **`cpu_24bit_addressing=false`**, `z3mem_size=64` (minimum), pełne mapowanie pada `CD32`. |
+| **4** | Fallback `.hdf` (bez `.cfg`) | Auto-detekcja **RDB (`RDSK` → `0,0,0,512`, inaczej `32,1,2,512`)**, `chipmem_size=4` (`2 MB` Chip), `fastmem_size=8`, `z3mem_size=64`, **`cpu_24bit_addressing=false`**. |
+| **5** | `HybridOS/metadata.db` (`13 254` wpisów) | Rok (`11 623` z rokiem!), gatunek, wydawca/grupa, kraj `[PL]`/`[DE]`/`[FI]`…, `Top200`, opis. |
 
-**Kickstarty (oryginalne z THEA1200):**
-- Standardowo: `/usr/share/amiberry/kickstarts/kick40068.A1200` (fallback `THEA1200/Kickstarts/kick40068.A1200`).
+**Kickstarty (zweryfikowane z dumpa `THEA1200` `amiberry.conf`):**
+- Standardowo (A1200): `/usr/share/amiberry/kickstarts/kick40068_A1200.rom` (fallback `kick40068.A1200` lub `THEA1200/Kickstarts/kick40068.A1200`).
+- Dema/konfigi `A4000` (`68040`/`68060`): `/usr/share/amiberry/kickstarts/kick40068_A4000.rom`.
 - Gry `CD32`: `THEA1200/Kickstarts/kick40060.CD32`.
 - Paczka `AmigaVision`: `AmigaVision/AmigaVision.rom`.
+
+**Ważne dla `Redquark Amiberry-Lite` na `THEA1200`:**
+- `chipmem_size` liczone jest w krokach po `512 KB`: **`chipmem_size=4` = `2 MB` Chip RAM** (standard AGA/A4000 — wartości typu `16` potrafią kończyć emulator kodem `1`).
+- Zawsze ustawiaj **`cpu_24bit_addressing=false`**, gdy używasz **`z3mem_size=64`** — inaczej `68EC020` ignoruje pamięć Zorro III (`cant allocate expmem` / `not enough memory available`).
+- Wspierane `--model`: `A1000`, `A500`, `A500P`, `A600`, `A2000`, `A3000`, `A1200`, `A4000`, `CD32`, `CDTV` (oraz `A500R130`, `A1200R310`).
+- Specyficzne klucze `THEA1200`: `amiberry.gfx_scale`, `amiberry.gfx_dynamic_safe_zone`, `amiberry.ignore_gui`, `amiberry.joyport_allow_quit`, `amiberry.force_jit`, `amiberry.force_fpu_jit`, `manhattan.amiga_model`, `manhattan.cpu_speed`.
 
 **Wydajność:**
 - Kompilacja karuzeli: `32-bit armhf`, `-O3 -mcpu=cortex-a53 -mfpu=neon-vfpv4 -mfloat-abi=hard`, `EGL/GLESv2` (`Mali-T720`), ring-cache `16` okładek w RAM, `SDL_WaitEventTimeout` (`~0%` CPU w spoczynku).
@@ -122,8 +130,22 @@ Po wrzuceniu nowych plików na THEA1200 naciśnij **`MENU → Odswiez USB / prze
 
 ### Pad `THEGamepad` (D-pad, osie analogowe, `HAT`, fallback `Joystick`, płynny `auto-repeat`)
 - **Na liście:** `↑`/`↓` wybór • `←`/`→` strona (`±12`) • `L`/`R` zakładka • **`A`** start • **`Y`** Ulubione • **`X`** okno `SZUKAJ` • **`MENU` (`START`)** menu główne
-- **W oknie `SZUKAJ` (klawiatura ekranowa `QWERTY`):** krzyżak wybór znaku • **`A`** wpisz/kliknij • **`Y`** usuń znak • **`B`** anuluj • **`MENU`** zatwierdź i dodaj jako chipy `AND`
+- **W oknie `SZUKAJ` (klawiatura ekranowa `QWERTY`):** aktywne chipy filtrów i licznik wyników na żywo • krzyżak wybór znaku • **`A`** wpisz/kliknij • **`Y`** usuń znak (albo ostatni filtr, gdy pole jest puste) • **`B`** anuluj • **`MENU`** zatwierdź i dodaj jako chipy `AND`
 - **W Panelu Filtrów (`MENU → Filtry`):** krzyżak wybór kafelka • **`A`** dodaj/usuń chip (`Demo`, `Game`, `App`, `AGA`, `CD32`, `A500–A4000`, `80s–2020s`, `2023–2026`, `AGS`, `AMiNIMiga`, `AmigaVision`, `Demos`) • **`Y`** wyczyść • **`X`** wpisz tekst • **`B`** gotowe
+
+### Mapowanie pada `CD32` → `THEGamepad` (`THEA1200`)
+Dla gier z `PORT1=CD32` w `whdload_db.xml` lub `CD32` w nazwie/architekturze ustawiane jest `manhattan.joyport1_is_default=false` oraz jawne mapowanie:
+
+| `THEGamepad` | `CD32 Pad` |
+|---|---|
+| Krzyżak | `Joy2 Up / Down / Left / Right` |
+| **`A`** | `Joy2 CD32 Red` (główny / fire) |
+| **`B`** | `Joy2 CD32 Blue` (drugi / back) |
+| **`X`** | `Joy2 CD32 Green` |
+| **`Y`** | `Joy2 CD32 Yellow` |
+| **`L`** | `Joy2 CD32 RWD` |
+| **`R`** | `Joy2 CD32 FFW` |
+| **`GUIDE`** | `Joy2 CD32 Play` |
 
 ### Przykłady wyszukiwań (`X` / `F2`)
 - **`demo 2024`** • **`demo [PL]`** • **`demo [FI]`** • **`Top200`** • **`Spaceballs`** • **`Nah-Kolor`** • **`Banshee`**
