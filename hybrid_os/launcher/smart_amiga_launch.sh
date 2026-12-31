@@ -151,13 +151,19 @@ if [ -n "$ORIG_BIN" ] && [ -f "$ORIG_BIN" ] && [ "$RB_MNT" = "1" ] && [ -x "$RB/
     # Zwolnij nieuzywany page cache przed gra (brak swapa w 3.10.65)
     sync 2>/dev/null || true
     echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    GCDB="$USB/gamecontrollerdb.txt"
+    [ -f "$GCDB" ] || GCDB=""
     echo "[OK] Start: Redquark-Amiberry-Lite 5.8.10 (Mali-T720 GPU, nice -10) -> $TARGET"
     if [ "$EXT" = "lha" ]; then
+        HOME=/tmp EXTERNAL_FILES_DIR="$RB/usr/share/amiberry" \
+        SDL_GAMECONTROLLERCONFIG_FILE="$GCDB" \
         exec nice -n -10 "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
-            "$STOCK_BIN" -autoload "$TARGET" -G
+            "$STOCK_BIN" -autoload "$TARGET" -bind-joysticks -G
     else
+        HOME=/tmp EXTERNAL_FILES_DIR="$RB/usr/share/amiberry" \
+        SDL_GAMECONTROLLERCONFIG_FILE="$GCDB" \
         exec nice -n -10 "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
-            "$STOCK_BIN" -f "$UAE" -G
+            "$STOCK_BIN" -f "$UAE" -bind-joysticks -G
     fi
 else
     echo "[BLAD] Brak dostepu do /dev/nandb (Redquark-Amiberry-Lite 5.8.10 + Mali-T720)"

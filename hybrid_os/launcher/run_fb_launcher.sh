@@ -102,9 +102,14 @@ while true; do
                 cp -f "$RB/usr/bin/amiberry" /tmp/amiberry_gui && chmod 755 /tmp/amiberry_gui
                 sync 2>/dev/null || true
                 echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
-                HOME=/tmp nice -n -10 \
+                USB="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+                GCDB="$USB/gamecontrollerdb.txt"
+                [ -f "$GCDB" ] || GCDB=""
+                HOME=/tmp EXTERNAL_FILES_DIR="$RB/usr/share/amiberry" \
+                SDL_GAMECONTROLLERCONFIG_FILE="$GCDB" \
+                nice -n -10 \
                     "$RB/lib/ld-linux-armhf.so.3" --library-path "$RB/usr/lib:$RB/lib" \
-                    /tmp/amiberry_gui
+                    /tmp/amiberry_gui -bind-joysticks
                 rm -f /tmp/amiberry_gui
                 umount "$RB" 2>/dev/null || true
             else
