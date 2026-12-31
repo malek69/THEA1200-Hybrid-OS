@@ -1274,7 +1274,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
             "joyport1_amiberry_custom_none_y=Joy2 CD32 Yellow\n"
             "joyport1_amiberry_custom_none_leftshoulder=Joy2 CD32 RWD\n"
             "joyport1_amiberry_custom_none_rightshoulder=Joy2 CD32 FFW\n"
-            "joyport1_amiberry_custom_none_start=Joy2 CD32 Play\n");
+            "joyport1_amiberry_custom_none_guide=Joy2 CD32 Play\n");
     } else if (!strcasecmp(db_p1, "JOY")) {
         fprintf(cf, "joyport1=joy0\njoyport1mode=djoy\n");
     }
