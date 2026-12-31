@@ -809,8 +809,22 @@ static void load_favourites(void) {
     char *txt = read_file_alloc(p, 1 << 20, NULL);
     if (!txt) return;
     for (char *ln = strtok(txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
-        for (int i = 0; i < g_nall; i++) {
-            if (!strcmp(g_all[i]->name, ln)) g_all[i]->fav = 1;
+        char *tab = strchr(ln, '\t');
+        if (tab) {
+            *tab++ = 0;
+            for (int i = 0; i < g_nall; i++) {
+                if (!strcmp(g_all[i]->name, tab) && g_all[i]->source && !strcasecmp(g_all[i]->source, ln)) {
+                    g_all[i]->fav = 1;
+                    break;
+                }
+            }
+        } else {
+            for (int i = 0; i < g_nall; i++) {
+                if (!strcmp(g_all[i]->name, ln)) {
+                    g_all[i]->fav = 1;
+                    break;
+                }
+            }
         }
     }
     free(txt);
@@ -823,7 +837,12 @@ static void save_favourites(void) {
     FILE *f = fopen(p, "w");
     if (!f) return;
     for (int i = 0; i < g_nall; i++) {
-        if (g_all[i]->fav) fprintf(f, "%s\n", g_all[i]->name);
+        if (g_all[i]->fav) {
+            if (g_all[i]->source && *g_all[i]->source)
+                fprintf(f, "%s\t%s\n", g_all[i]->source, g_all[i]->name);
+            else
+                fprintf(f, "%s\n", g_all[i]->name);
+        }
     }
     fclose(f);
 }
@@ -1385,11 +1404,15 @@ static void launch_item(const Item *it) {
             fclose(f);
         }
     } else if (it->type == T_ADF) {
+        int adf_aga = (it->name && strcasestr(it->name, "AGA")) || (it->arch && !strcasecmp(it->arch, "A1200"));
+        if (adf_aga) model = "A1200R310";
         FILE *f = fopen(cfg, "w");
         if (!f) return;
         fprintf(f,
-            "floppy0=%s\nfloppy0type=0\ngfx_linemode=none\namiberry.gfx_auto_crop=true\n"
-            "amiberry.joyport_allow_quit=true\nsound_output=normal\nsound_max_buff=8192\n", it->path);
+            "floppy0=%s\nfloppy0type=0\n%s"
+            "gfx_linemode=none\namiberry.gfx_auto_crop=true\n"
+            "amiberry.joyport_allow_quit=true\nsound_output=normal\nsound_max_buff=8192\n",
+            it->path, adf_aga ? "chipset=aga\nchipmem_size=4\nfastmem_size=8\n" : "");
         fclose(f);
     } else if (it->slave) {
         if (!prepare_pack_slave(it, cfg)) return;
