@@ -1114,29 +1114,29 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     if (!sf) { free(pack_txt); return 0; }
     fprintf(sf,
         "FailAt 21\n"
+        "If EXISTS DH0:C\n"
+        "  DH0:C/Assign C: DH0:C >NIL:\n"
+        "  DH0:C/Path DH0:C ADD >NIL:\n"
+        "EndIf\n"
         "If NOT EXISTS RAM:T\n"
-        "  MakeDir RAM:T >NIL:\n"
+        "  DH0:C/MakeDir RAM:T >NIL:\n"
         "EndIf\n"
         "If NOT EXISTS RAM:ENV\n"
-        "  MakeDir RAM:ENV >NIL:\n"
+        "  DH0:C/MakeDir RAM:ENV >NIL:\n"
         "EndIf\n"
-        "Assign ENV: RAM:ENV >NIL:\n"
-        "Assign T: RAM:T >NIL:\n"
-        "If EXISTS DH0:C\n"
-        "  Assign C: DH0:C >NIL:\n"
-        "  Path DH0:C ADD >NIL:\n"
-        "EndIf\n"
+        "DH0:C/Assign ENV: RAM:ENV >NIL:\n"
+        "DH0:C/Assign T: RAM:T >NIL:\n"
         "If EXISTS DH0:System\n"
-        "  Path DH0:System ADD >NIL:\n"
+        "  DH0:C/Path DH0:System ADD >NIL:\n"
         "EndIf\n"
         "If EXISTS DH0:Libs\n"
-        "  Assign LIBS: DH0:Libs >NIL:\n"
+        "  DH0:C/Assign LIBS: DH0:Libs >NIL:\n"
         "EndIf\n"
         "If EXISTS DH0:Devs\n"
-        "  Assign DEVS: DH0:Devs >NIL:\n"
+        "  DH0:C/Assign DEVS: DH0:Devs >NIL:\n"
         "EndIf\n"
         "If EXISTS DH0:L\n"
-        "  Assign L: DH0:L >NIL:\n"
+        "  DH0:C/Assign L: DH0:L >NIL:\n"
         "EndIf\n"
         "CD \"%s\"\n",
         slave_dir);
@@ -1838,10 +1838,10 @@ static void extract_all_packs_offline(void) {
         const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         off += (size_t)snprintf(ags_script + off, sizeof ags_script - off,
             "FailAt 21\n"
-            "Assign C: DH0:C\n"
-            "Path DH0:C ADD\n"
-            "Assign T: RAM:\n"
-            "Assign ENV: RAM:\n"
+            "DH0:C/Assign C: DH0:C >NIL:\n"
+            "DH0:C/Path DH0:C ADD >NIL:\n"
+            "DH0:C/Assign T: RAM: >NIL:\n"
+            "DH0:C/Assign ENV: RAM: >NIL:\n"
             "Echo \"[HybridOS] Szybki skan AGS (0..Z, bez ALL)...\"\n"
             "Echo \"# AGS.idx\" >OUT:index/AGS.idx\n");
         for (int i = 0; letters[i] && off < sizeof ags_script - 320; i++) {
@@ -1889,7 +1889,7 @@ static void extract_all_packs_offline(void) {
         size_t off = 0;
         const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         off += (size_t)snprintf(amm_script + off, sizeof amm_script - off,
-            "FailAt 21\nAssign C: DH0:C\nPath DH0:C ADD\nAssign T: RAM:\nAssign ENV: RAM:\n"
+            "FailAt 21\nDH0:C/Assign C: DH0:C >NIL:\nDH0:C/Path DH0:C ADD >NIL:\nDH0:C/Assign T: RAM: >NIL:\nDH0:C/Assign ENV: RAM: >NIL:\n"
             "Echo \"[HybridOS] Szybki skan AMiNIMiga (0..Z)...\"\n"
             "Echo \"# AMiNIMiga.idx\" >OUT:index/AMiNIMiga.idx\n");
         for (int i = 0; letters[i] && off < sizeof amm_script - 420; i++) {
@@ -1918,7 +1918,7 @@ static void extract_all_packs_offline(void) {
         size_t off = 0;
         const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         off += (size_t)snprintf(av_script + off, sizeof av_script - off,
-            "FailAt 21\nAssign C: DH0:C\nPath DH0:C ADD\nAssign T: RAM:\nAssign ENV: RAM:\n"
+            "FailAt 21\nDH0:C/Assign C: DH0:C >NIL:\nDH0:C/Path DH0:C ADD >NIL:\nDH0:C/Assign T: RAM: >NIL:\nDH0:C/Assign ENV: RAM: >NIL:\n"
             "Echo \"[HybridOS] Szybki skan AmigaVision (0..Z)...\"\n"
             "Echo \"# AmigaVision.idx\" >OUT:index/AmigaVision.idx\n");
         for (int i = 0; letters[i] && off < sizeof av_script - 320; i++) {
