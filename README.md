@@ -22,6 +22,45 @@
 
 ---
 
+## Instalacja na USB i gdzie wrzucać paczki
+
+```text
+USB:/
+├── THEA1200_Hybrid_OS.adf          ← start z Media Access
+├── THEA1200_Hybrid_OS.cfg
+├── HybridOS/                       ← rozpakowane z THEA1200_Hybrid_OS_v0.0.1.zip
+│   ├── boot/run.sh
+│   ├── carousel/launcher
+│   ├── metadata.db.gz              ← rozpakuje się samo przy 1. starcie
+│   ├── whdload_db.xml.gz           ← rozpakuje się samo + podmieni starą bazę Retro
+│   ├── index/                      ← wygeneruje się samo offline na THEA1200
+│   ├── covers_ags.tar              ← wygeneruje się samo offline z AGS
+│   └── favourites.txt              ← Twoje ulubione (nietknięte przy aktualizacjach)
+│
+├── THEA1200/                       ← oficjalna paczka WHDLoad od Retro Games Ltd.
+│
+├── AGS/                            ← opcjonalnie (Amiga Game Selector)
+│   └── Amiga Game Selector.cfg
+├── AMiNIMiga/                      ← opcjonalnie (AMiNIMiga)
+│   └── AMiNIMiga-v212FH(TheA1200).cfg
+├── AmigaVision/                    ← opcjonalnie (AmigaVision)
+│   └── AmigaVision.cfg
+│
+├── Demos/                          ← luźne .hdf / .adf / .lha (+ opcjonalne .cfg/.nfo)
+├── Games/                          ← luźne gry
+├── WHDLoad/                        ← luźne .lha
+├── ADF/                            ← luźne .adf
+├── Programs/                       ← programy / użytki
+└── Covers/                         ← opcjonalne własne okładki (.png / .jpg / .iff)
+```
+
+1. Wrzuć na USB oficjalną paczkę **`THEA1200`** od Retro Games Ltd.
+2. Rozpakuj **`THEA1200_Hybrid_OS_v0.0.1.zip`** prosto do katalogu głównego USB.
+3. Opcjonalnie wrzuć swoje paczki (**`AGS`**, **`AMiNIMiga`**, **`AmigaVision`**).
+4. Na THEA1200 wybierz `Media Access` → **`THEA1200_Hybrid_OS.adf`** — przy pierwszym starcie otworzy się **Kreator pierwszego uruchomienia**.
+
+---
+
 ## Lekkie repozytorium — dane i okładki generujesz z własnych paczek
 
 Repozytorium ma ok. **`3,5 MB`** — nie zawiera okładek, Kickstartów, `.hdf` ani ciężkich obrazów Linuxa. Wszystko budujesz lokalnie skryptami z `tools/`:
