@@ -1368,6 +1368,7 @@ static void launch_item(const Item *it) {
         NULL
     };
 
+    log_msg("launch: %s | model=%s | cfg=%s", it->name, model, cfg);
     video_shutdown();
 
     sync();
@@ -1382,7 +1383,9 @@ static void launch_item(const Item *it) {
     int st = 0;
     if (pid > 0) while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
     set_cpu_turbo(0);
-    if ((st >> 8) != 0) show_toast("Emulator zakonczony kodem %d", st >> 8);
+    int rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+    log_msg("amiberry rc=%d (raw=%d) for %s", rc, st, it->name);
+    if (rc != 0) show_toast("Emulator zakonczony kodem %d", rc);
 
     video_init();
 }
