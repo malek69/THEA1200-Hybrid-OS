@@ -1314,16 +1314,30 @@ static void launch_item(const Item *it) {
             if (f) { fputs(txt, f); fclose(f); }
             free(txt);
         } else {
+            int is_rdb = 0;
+            FILE *hf = fopen(it->path, "rb");
+            if (hf) {
+                unsigned char sig[4] = {0};
+                if (fread(sig, 1, 4, hf) == 4 && memcmp(sig, "RDSK", 4) == 0) is_rdb = 1;
+                fclose(hf);
+            }
+            char kick_hdf[512] = "/usr/share/amiberry/kickstarts/kick40068_A1200.rom";
+            if (access(kick_hdf, R_OK)) {
+                snprintf(kick_hdf, sizeof kick_hdf, "/usr/share/amiberry/kickstarts/kick40068.A1200");
+                if (access(kick_hdf, R_OK))
+                    snprintf(kick_hdf, sizeof kick_hdf, "%s/THEA1200/Kickstarts/kick40068.A1200", g_usb);
+            }
             FILE *f = fopen(cfg, "w");
             if (!f) return;
             fprintf(f,
-                "kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068.A1200\n"
-                "chipset=aga\nchipmem_size=4\nfastmem_size=8\nz3mem_size=32\n"
+                "kickstart_rom_file=%s\n"
+                "chipset=aga\nchipmem_size=4\nfastmem_size=8\nz3mem_size=64\n"
                 "cpu_model=68020\ncpu_speed=max\ncachesize=0\n"
                 "immediate_blits=true\nwaiting_blits=disabled\nfast_copper=true\n"
                 "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
                 "sound_output=normal\nsound_max_buff=8192\n"
-                "hardfile2=rw,DH0:%s,32,1,2,512,0,,uae0\n", it->path);
+                "hardfile2=rw,DH0:%s,%s,512,0,,uae0\n",
+                kick_hdf, it->path, is_rdb ? "0,0,0" : "32,1,2");
             fclose(f);
         }
     } else if (it->type == T_ADF) {
