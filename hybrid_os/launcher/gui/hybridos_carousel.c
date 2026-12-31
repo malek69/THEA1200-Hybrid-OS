@@ -333,6 +333,34 @@ static void norm_key(const char *s, char *out, size_t cap) {
     out[j] = 0;
 }
 
+/* Fallback klucz bez sufiksow paczek/WHDLoad: aga, ecs, ocs, cd32, ntsc, pal, de, fr, it, es, pl, en, se, fix, whd, v123 */
+static void norm_key_base(const char *s, char *out, size_t cap) {
+    norm_key(s, out, cap);
+    size_t n = strlen(out);
+    /* Obetnij koncowe _v123 / v12... */
+    for (size_t i = 2; i + 1 < n; i++) {
+        if (out[i] == 'v' && isdigit((unsigned char)out[i + 1])) {
+            out[i] = 0;
+            n = i;
+            break;
+        }
+    }
+    static const char *const sufs[] = { "cd32", "ntsc", "amiga", "aga", "ecs", "ocs", "pal", "whd", "fix", "de", "fr", "it", "es", "pl", "en", "se" };
+    int changed = 1;
+    while (changed && n > 4) {
+        changed = 0;
+        for (size_t i = 0; i < sizeof sufs / sizeof sufs[0]; i++) {
+            size_t sl = strlen(sufs[i]);
+            if (n > sl + 2 && !strcmp(out + n - sl, sufs[i])) {
+                out[n - sl] = 0;
+                n -= sl;
+                changed = 1;
+                break;
+            }
+        }
+    }
+}
+
 static int extract_year(const char *s) {
     if (!s) return 0;
     for (const char *p = s; p[0] && p[1] && p[2] && p[3]; p++) {
@@ -545,6 +573,14 @@ static void apply_metadata(Item *it) {
         norm_key(it->file, k, sizeof k);
         m = strlen(k) >= 2 ? bsearch(&q, g_meta, (size_t)g_nmeta, sizeof(MetaRec), meta_cmp) : NULL;
     }
+    if (!m) {
+        norm_key_base(it->name, k, sizeof k);
+        m = strlen(k) >= 2 ? bsearch(&q, g_meta, (size_t)g_nmeta, sizeof(MetaRec), meta_cmp) : NULL;
+    }
+    if (!m && it->file) {
+        norm_key_base(it->file, k, sizeof k);
+        m = strlen(k) >= 2 ? bsearch(&q, g_meta, (size_t)g_nmeta, sizeof(MetaRec), meta_cmp) : NULL;
+    }
     if (!m) return;
     if (!it->year && m->year[0]) it->year = atoi(m->year);
     if (!it->genre && m->genre[0]) it->genre = strdup(m->genre);
@@ -597,9 +633,12 @@ static char *find_cover(const char *name) {
     if (!g_ncov || !name) return NULL;
     char k[64];
     norm_key(name, k, sizeof k);
-    if (strlen(k) < 2) return NULL;
     CoverRec q = { k };
-    CoverRec *hit = bsearch(&q, g_cov, (size_t)g_ncov, sizeof(CoverRec), cov_cmp);
+    CoverRec *hit = strlen(k) >= 2 ? bsearch(&q, g_cov, (size_t)g_ncov, sizeof(CoverRec), cov_cmp) : NULL;
+    if (!hit) {
+        norm_key_base(name, k, sizeof k);
+        hit = strlen(k) >= 2 ? bsearch(&q, g_cov, (size_t)g_ncov, sizeof(CoverRec), cov_cmp) : NULL;
+    }
     return hit ? strdup(hit->path) : NULL;
 }
 
