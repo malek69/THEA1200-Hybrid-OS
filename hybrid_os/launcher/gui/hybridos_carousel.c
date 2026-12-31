@@ -1224,7 +1224,13 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     }
     int is_060 = (it->name && strcasestr(it->name, "060")) ||
                  (it->slave && strcasestr(it->slave, "060"));
-    if (is_060) fprintf(cf, "cpu_model=68040\n");
+    int is_demo_ce = (it->cat == C_DEMO && !is_060 && it->name &&
+                      (strcasestr(it->name, "StateOfTheArt") || strcasestr(it->name, "State Of The Art") ||
+                       strcasestr(it->name, "DesertDream") || strcasestr(it->name, "Desert Dream") ||
+                       strcasestr(it->name, "Hardwired") || strcasestr(it->name, "Arte") ||
+                       strcasestr(it->name, "Enigma") || strcasestr(it->name, "JesusOnEs") ||
+                       strcasestr(it->name, "Jesus On Es")));
+    if (is_060) fprintf(cf, "cpu_model=68060\ncpu_no_unimplemented=true\nfpu_no_unimplemented=true\ncpu_compatible=false\n");
     else if (!has_cpu) fprintf(cf, "cpu_model=68020\n");
     if (!has_chip) fprintf(cf, "chipmem_size=4\n");
     if (!has_fast) fprintf(cf, "fastmem_size=8\n");
@@ -1307,7 +1313,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
             it->slave, db_loaded, cs_final, *db_p0 ? db_p0 : "-", *db_p1 ? db_p1 : "-", kick_path, z3_final);
     fprintf(cf, "kickstart_rom_file=%s\n", kick_path);
     if (*kick_ext) fprintf(cf, "kickstart_ext_rom_file=%s\n", kick_ext);
-    fprintf(cf, "chipset=%s\nz3mem_size=%d\n",
+    fprintf(cf, "chipset=%s\nz3mem_size=%d\nz3mem_start=0x40000000\n",
             !strcasecmp(cs_final, "AGA") ? "aga" : !strcasecmp(cs_final, "ECS") ? "ecs_agnus" : "aga", z3_final);
     if (!strcasecmp(db_ntsc, "TRUE")) fprintf(cf, "ntsc=true\n");
     if (!strcasecmp(db_p0, "CD32")) fprintf(cf, "joyport0mode=cd32joy\n");
@@ -1331,14 +1337,18 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     }
     fprintf(cf,
         "cpu_speed=max\ncachesize=%d\namiberry.force_jit=%s\n"
-        "blitter_cycle_exact=false\nimmediate_blits=%s\nfast_copper=%s\n"
-        "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
+        "%s"
+        "blitter_cycle_exact=%s\nimmediate_blits=%s\nwaiting_blits=%s\nfast_copper=%s\n"
+        "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\namiberry.open_gui=F10\n"
         "sound_output=normal\nsound_max_buff=16384\n"
         "filesystem2=ro,HBOOT0:HBOOT:%s,10\n",
         is_060 ? 16384 : 0,
         is_060 ? "true" : "false",
-        !strcasecmp(db_blit, "IMMEDIATE") ? "true" : "false",
-        !strcasecmp(db_fc, "TRUE") ? "true" : "false",
+        is_demo_ce ? "cpu_compatible=true\n" : "",
+        is_demo_ce ? "true" : "false",
+        is_demo_ce ? "false" : (!strcasecmp(db_blit, "IMMEDIATE") ? "true" : "false"),
+        is_demo_ce ? "automatic" : "disabled",
+        is_demo_ce ? "false" : (!strcasecmp(db_fc, "TRUE") ? "true" : "false"),
         boot_dir);
     fclose(cf);
     free(pack_txt);
@@ -1399,7 +1409,7 @@ static void launch_item(const Item *it) {
             if (!f) return;
             fprintf(f,
                 "kickstart_rom_file=%s\n"
-                "chipset=aga\nchipmem_size=4\nfastmem_size=8\nz3mem_size=64\n"
+                "chipset=aga\nchipmem_size=4\nfastmem_size=8\nz3mem_size=64\nz3mem_start=0x40000000\n"
                 "cpu_model=68020\ncpu_speed=max\ncachesize=0\n"
                 "immediate_blits=true\nwaiting_blits=disabled\nfast_copper=true\n"
                 "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
