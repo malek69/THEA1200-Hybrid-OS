@@ -1040,6 +1040,15 @@ static int item_cmp(const void *a, const void *b) {
 
 static void rebuild_view(void) {
     const Item *keep = g_nview > 0 && g_sel < g_nview ? g_view[g_sel] : NULL;
+    char live_buf[32];
+    char *live_toks[8];
+    int nlive = 0;
+    if (g_page == PAGE_SEARCH && g_search[0]) {
+        snprintf(live_buf, sizeof live_buf, "%s", g_search);
+        for (char *t = strtok(live_buf, " \t"); t && nlive < 8; t = strtok(NULL, " \t")) {
+            if (*t) live_toks[nlive++] = t;
+        }
+    }
     g_nview = 0;
     for (int i = 0; i < g_nall; i++) {
         Item *it = g_all[i];
@@ -1053,6 +1062,11 @@ static void rebuild_view(void) {
         int ok = 1;
         for (int f = 0; f < g_nfilters; f++) {
             if (!match_tag(it, g_filters[f])) { ok = 0; break; }
+        }
+        if (ok) {
+            for (int f = 0; f < nlive; f++) {
+                if (!match_tag(it, live_toks[f])) { ok = 0; break; }
+            }
         }
         if (ok) g_view[g_nview++] = it;
     }
@@ -2280,11 +2294,12 @@ static void handle_action(char act) {
             else { mark_setup_done(); g_page = PAGE_LIST; }
         }
     } else if (g_page == PAGE_SEARCH) {
-        if (act == 'B') g_page = PAGE_LIST;
-        else if (act == 'M') { add_search_tokens(g_search); rebuild_view(); g_page = PAGE_LIST; }
+        if (act == 'B') { g_search[0] = 0; g_search_len = 0; g_page = PAGE_LIST; rebuild_view(); }
+        else if (act == 'M') { add_search_tokens(g_search); g_search[0] = 0; g_search_len = 0; g_page = PAGE_LIST; rebuild_view(); }
         else if (act == 'Y') {
             if (g_search_len > 0) g_search[--g_search_len] = 0;
-            else if (g_nfilters > 0) { g_nfilters--; rebuild_view(); }
+            else if (g_nfilters > 0) g_nfilters--;
+            rebuild_view();
         }
         else if (act == 'L') {
             if (g_osk_at < OSK_ALPHA) {
@@ -2313,17 +2328,20 @@ static void handle_action(char act) {
                 if (g_search_len + 1 < (int)sizeof g_search) {
                     g_search[g_search_len++] = OSK_KEYS[g_osk_at][0];
                     g_search[g_search_len] = 0;
+                    rebuild_view();
                 }
             } else if (g_osk_at == OSK_ALPHA + 0) {
                 if (g_search_len > 0) g_search[--g_search_len] = 0;
-                else if (g_nfilters > 0) { g_nfilters--; rebuild_view(); }
+                else if (g_nfilters > 0) g_nfilters--;
+                rebuild_view();
             }
             else if (g_osk_at == OSK_ALPHA + 1) {
                 if (g_search_len > 0) { g_search[0] = 0; g_search_len = 0; }
-                else { g_nfilters = 0; rebuild_view(); }
+                else g_nfilters = 0;
+                rebuild_view();
             }
-            else if (g_osk_at == OSK_ALPHA + 2) { g_page = PAGE_LIST; }
-            else if (g_osk_at == OSK_ALPHA + 3) { add_search_tokens(g_search); rebuild_view(); g_page = PAGE_LIST; }
+            else if (g_osk_at == OSK_ALPHA + 2) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_LIST; rebuild_view(); }
+            else if (g_osk_at == OSK_ALPHA + 3) { add_search_tokens(g_search); g_search[0] = 0; g_search_len = 0; g_page = PAGE_LIST; rebuild_view(); }
         }
     } else if (g_page == PAGE_FILTERS) {
         if (act == 'B' || act == 'M') g_page = PAGE_LIST;
