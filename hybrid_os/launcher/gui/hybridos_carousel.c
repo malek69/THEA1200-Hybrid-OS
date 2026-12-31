@@ -1554,6 +1554,8 @@ static void extract_all_packs_offline(void) {
             "FailAt 21\n"
             "Assign C: DH0:C\n"
             "Path DH0:C ADD\n"
+            "Assign T: RAM:\n"
+            "Assign ENV: RAM:\n"
             "Echo \"[HybridOS] Szybki skan AGS (0..Z, bez ALL)...\"\n"
             "Echo \"# AGS.idx\" >OUT:index/AGS.idx\n");
         for (int i = 0; letters[i] && off < sizeof ags_script - 320; i++) {
@@ -1600,6 +1602,8 @@ static void extract_all_packs_offline(void) {
             "FailAt 21\n"
             "Assign C: DH0:C\n"
             "Path DH0:C ADD\n"
+            "Assign T: RAM:\n"
+            "Assign ENV: RAM:\n"
             "Echo \"[HybridOS] [####------] 40% Szybki skan gier AMiNIMiga...\"\n"
             "DH0:C/List \"DH4:AGames\" DIRS LFORMAT=\"%n\tDH4:AGames/%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%n\" >OUT:index/AMiNIMiga.idx\n"
             "Echo \"[HybridOS] [########--] 85% Szybki skan dem AMiNIMiga...\"\n"
@@ -1618,6 +1622,8 @@ static void extract_all_packs_offline(void) {
             "FailAt 21\n"
             "Assign C: DH0:C\n"
             "Path DH0:C ADD\n"
+            "Assign T: RAM:\n"
+            "Assign ENV: RAM:\n"
             "Echo \"[HybridOS] [####------] 40% Szybki skan gier AmigaVision...\"\n"
             "DH0:C/List \"DH1:WHD/G\" DIRS LFORMAT=\"%n\tDH1:WHD/G/%n\tAmigaVision/AmigaVision.cfg\tG\t%n\" >OUT:index/AmigaVision.idx\n"
             "Echo \"[HybridOS] [########--] 85% Szybki skan dem AmigaVision...\"\n"
