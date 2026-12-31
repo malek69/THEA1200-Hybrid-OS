@@ -1255,7 +1255,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     log_msg("launch slave %s (db=%d cs=%s p0=%s p1=%s kick=%s ram=8C+8F+%dZ3)",
             it->slave, db_loaded, cs_final, *db_p0 ? db_p0 : "-", *db_p1 ? db_p1 : "-", kick_path, z3_final);
     fprintf(cf, "kickstart_rom_file=%s\n", kick_path);
-    fprintf(cf, "chipset=%s\nz3mem_size=%d\n",
+    fprintf(cf, "chipset=%s\ncpu_24bit_addressing=false\nz3mem_size=%d\n",
             !strcasecmp(cs_final, "AGA") ? "aga" : !strcasecmp(cs_final, "ECS") ? "ecs_agnus" : "aga", z3_final);
     if (!strcasecmp(db_ntsc, "TRUE")) fprintf(cf, "ntsc=true\n");
     if (!strcasecmp(db_p0, "CD32")) fprintf(cf, "joyport0mode=cd32joy\n");
@@ -1331,7 +1331,7 @@ static void launch_item(const Item *it) {
             if (!f) return;
             fprintf(f,
                 "kickstart_rom_file=%s\n"
-                "chipset=aga\nchipmem_size=4\nfastmem_size=8\nz3mem_size=64\n"
+                "chipset=aga\ncpu_24bit_addressing=false\nchipmem_size=4\nfastmem_size=8\nz3mem_size=64\n"
                 "cpu_model=68020\ncpu_speed=max\ncachesize=0\n"
                 "immediate_blits=true\nwaiting_blits=disabled\nfast_copper=true\n"
                 "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
