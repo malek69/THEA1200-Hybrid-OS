@@ -1162,16 +1162,127 @@ static void rescan_usb(void) {
     show_toast("Odswiezono USB: %d pozycji, %d okladek", g_nall, g_ncov);
 }
 
+/* ---------- Offline ekstraktor danych i okladek z paczek na THEA1200 ---------- */
+static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const char *amiga_script) {
+    char cfg_src[512];
+    snprintf(cfg_src, sizeof cfg_src, "%s/%s", g_usb, cfg_rel);
+    if (access(cfg_src, R_OK)) return;
+
+    char *pack_txt = read_file_alloc(cfg_src, 256 << 10, NULL);
+    if (!pack_txt) return;
+
+    char eboot[512], esdir[540], eseq[580], ecfg[512], idx_dir[512], cov_dir[512];
+    snprintf(eboot, sizeof eboot, "%s/eboot", g_here);
+    snprintf(esdir, sizeof esdir, "%s/S", eboot);
+    snprintf(eseq, sizeof eseq, "%s/Startup-Sequence", esdir);
+    snprintf(ecfg, sizeof ecfg, "%s/extract.cfg", g_here);
+    snprintf(idx_dir, sizeof idx_dir, "%s/HybridOS/index", g_usb);
+    snprintf(cov_dir, sizeof cov_dir, "%s/HybridOS/covers", g_usb);
+    mkdir(g_here, 0755);
+    mkdir(eboot, 0755);
+    mkdir(esdir, 0755);
+    mkdir(idx_dir, 0755);
+    mkdir(cov_dir, 0755);
+
+    FILE *sf = fopen(eseq, "w");
+    if (!sf) { free(pack_txt); return; }
+    fputs(amiga_script, sf);
+    fclose(sf);
+
+    FILE *cf = fopen(ecfg, "w");
+    if (!cf) { free(pack_txt); return; }
+    for (char *ln = strtok(pack_txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
+        if (!strncmp(ln, "hardfile2=", 10) || !strncmp(ln, "kickstart_rom_file=", 19) ||
+            !strncmp(ln, "chipset=", 8) || !strncmp(ln, "chipmem_size=", 13) ||
+            !strncmp(ln, "fastmem_size=", 13) || !strncmp(ln, "z3mem_size=", 11) ||
+            !strncmp(ln, "cpu_model=", 10)) {
+            fprintf(cf, "%s\n", ln);
+        }
+    }
+    fprintf(cf,
+        "cpu_speed=max\ncachesize=0\n"
+        "filesystem2=ro,HBOOT0:HBOOT:%s,10\n"
+        "filesystem2=rw,HOUT0:OUT:%s/HybridOS,0\n",
+        eboot, g_usb);
+    fclose(cf);
+    free(pack_txt);
+
+    fill_rect(220, 290, 840, 120, COL_PANEL);
+    draw_border(220, 290, 840, 120, 3, COL_CYAN);
+    char msgbuf[128];
+    snprintf(msgbuf, sizeof msgbuf, "Wyciaganie danych z paczki %s...", pack_name);
+    draw_text(270, 336, msgbuf, 2, COL_CYAN_HI, 0);
+    present_fb();
+
+    char *arg[] = {
+        "/usr/bin/amiberry", "-G", "-ssoe",
+        "-s", "amiberry.ignore_gui=yes",
+        "--model", "A1200R310",
+        "--config-overlay", ecfg,
+        NULL
+    };
+    video_shutdown();
+    pid_t pid = fork();
+    if (pid == 0) {
+        execv("/usr/bin/amiberry", arg);
+        _exit(127);
+    }
+    int st = 0;
+    if (pid > 0) while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+    video_init();
+}
+
+static void extract_all_packs_offline(void) {
+    if (!*g_usb) return;
+    int ran = 0;
+    char p[512];
+
+    snprintf(p, sizeof p, "%s/AGS/Amiga Game Selector.cfg", g_usb);
+    if (!access(p, R_OK)) {
+        run_pack_extractor("AGS", "AGS/Amiga Game Selector.cfg",
+            "FailAt 21\n"
+            "DH0:C/List \"DH3:Game\" ALL DIRS LFORMAT=\"%n\t%p%n\tAGS/Amiga Game Selector.cfg\tG\t%n\" >OUT:index/AGS.idx\n"
+            "DH0:C/List \"DH3:Demo\" ALL DIRS LFORMAT=\"%n\t%p%n\tAGS/Amiga Game Selector.cfg\tD\t%n\" >>OUT:index/AGS.idx\n"
+            "DH0:C/Copy \"DH2:AGS2/-  Demos - 0-Z.ags/#?/#?-1.iff\" OUT:covers/ QUIET\n"
+            "DH0:C/Copy \"DH2:AGS2/+  Games - 0-Z.ags/#?/#?-1.iff\" OUT:covers/ QUIET\n"
+            "UAEQUIT\n");
+        ran++;
+    }
+    snprintf(p, sizeof p, "%s/AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg", g_usb);
+    if (!access(p, R_OK)) {
+        run_pack_extractor("AMiNIMiga", "AMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg",
+            "FailAt 21\n"
+            "DH0:C/List \"DH4:AGames\" ALL DIRS LFORMAT=\"%n\t%p%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%n\" >OUT:index/AMiNIMiga.idx\n"
+            "DH0:C/List \"DH5:WHD1:Demo\" ALL DIRS LFORMAT=\"%n\t%p%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%n\" >>OUT:index/AMiNIMiga.idx\n"
+            "UAEQUIT\n");
+        ran++;
+    }
+    snprintf(p, sizeof p, "%s/AmigaVision/AmigaVision.cfg", g_usb);
+    if (!access(p, R_OK)) {
+        run_pack_extractor("AmigaVision", "AmigaVision/AmigaVision.cfg",
+            "FailAt 21\n"
+            "DH0:C/List \"DH1:WHD/G\" ALL DIRS LFORMAT=\"%n\t%p%n\tAmigaVision/AmigaVision.cfg\tG\t%n\" >OUT:index/AmigaVision.idx\n"
+            "DH0:C/List \"DH1:WHD/D\" ALL DIRS LFORMAT=\"%n\t%p%n\tAmigaVision/AmigaVision.cfg\tD\t%n\" >>OUT:index/AmigaVision.idx\n"
+            "UAEQUIT\n");
+        ran++;
+    }
+
+    rescan_usb();
+    if (!ran) show_toast("Nie znaleziono paczek AGS/AMiNIMiga/AmigaVision");
+    else show_toast("Wyciagnieto dane z %d paczek! Razem: %d pozycji", ran, g_nall);
+}
+
 static void draw_menu_overlay(void) {
     static const char *const items[] = {
         "Filtry (dodaj / usun)",
         "Sortowanie",
         "Wyszukaj tekst",
         "Odswiez USB / przebuduj dane",
+        "Wyciagnij dane z paczek (offline)",
         "Linux Desktop & Settings (64-bit)",
         "Wyjdz z Hybrid OS"
     };
-    int n = 6, x = 300, y = 146, w = 680, h = 420;
+    int n = 7, x = 280, y = 122, w = 720, h = 472;
     fill_rect(x, y, w, h, COL_PANEL);
     draw_border(x, y, w, h, 3, COL_CYAN);
     draw_text(x + 32, y + 24, "MENU HYBRIDOS v3", 3, COL_WHITE, 0);
@@ -1185,7 +1296,8 @@ static void draw_menu_overlay(void) {
             char b[24]; snprintf(b, sizeof b, "%d aktyw.", g_nfilters);
             draw_text(x + w - 160, ry + 12, b, 2, COL_CYAN_HI, 0);
         }
-        if (i == 3) draw_text(x + w - 120, ry + 12, "F5", 2, COL_MUTED, 0);
+        if (i == 3) draw_text(x + w - 90, ry + 12, "F5", 2, COL_MUTED, 0);
+        if (i == 4) draw_text(x + w - 90, ry + 12, "F10", 2, COL_MUTED, 0);
     }
 }
 
@@ -1239,8 +1351,8 @@ static void handle_action(char act) {
         else if (act == 'M') g_page = PAGE_MENU;
         else if (act == 'A' && g_nview > 0) launch_item(g_view[g_sel]);
     } else if (g_page == PAGE_MENU) {
-        if (act == 'U') g_menu_at = (g_menu_at + 5) % 6;
-        else if (act == 'D') g_menu_at = (g_menu_at + 1) % 6;
+        if (act == 'U') g_menu_at = (g_menu_at + 6) % 7;
+        else if (act == 'D') g_menu_at = (g_menu_at + 1) % 7;
         else if (act == 'B' || act == 'M') g_page = PAGE_LIST;
         else if ((act == 'L' || act == 'R') && g_menu_at == 1) {
             g_sort = (SortMode)((g_sort + (act == 'L' ? SORT_N - 1 : 1)) % SORT_N);
@@ -1250,8 +1362,9 @@ static void handle_action(char act) {
             else if (g_menu_at == 1) { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
             else if (g_menu_at == 2) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
             else if (g_menu_at == 3) { rescan_usb(); g_page = PAGE_LIST; }
-            else if (g_menu_at == 4) { g_exit_code = 77; g_quit = 1; }
-            else if (g_menu_at == 5) { g_exit_code = 0; g_quit = 1; }
+            else if (g_menu_at == 4) { extract_all_packs_offline(); g_page = PAGE_LIST; }
+            else if (g_menu_at == 5) { g_exit_code = 77; g_quit = 1; }
+            else if (g_menu_at == 6) { g_exit_code = 0; g_quit = 1; }
         }
     } else if (g_page == PAGE_FILTERS) {
         if (act == 'B' || act == 'M') g_page = PAGE_LIST;
@@ -1318,6 +1431,7 @@ int main(int argc, char **argv) {
                     else if (k == SDLK_F4) act = 'S';
                     else if (k == SDLK_F5) { rescan_usb(); dirty = 1; }
                     else if (k == SDLK_F8) act = 'F';
+                    else if (k == SDLK_F10) { extract_all_packs_offline(); dirty = 1; }
                     else if (k == SDLK_F9) { if (g_nfilters) g_nfilters--; rebuild_view(); dirty = 1; }
                     else if (k == SDLK_m) act = 'M';
                 }
