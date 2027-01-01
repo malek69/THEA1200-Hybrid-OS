@@ -1441,12 +1441,16 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     char pack_fpu[32] = "";
     FILE *cf = fopen(out_cfg, "w");
     if (!cf) { free(pack_txt); return 0; }
+    /* CPU z ustawien paczki tylko dla demek i 060: paczka (np. AMiNIMiga) ma 68040 dla wlasnego systemu,
+       a gry startuja z naszego HBOOT i chodza na zwyklym A1200 */
+    int keep_cpu = it->cat == C_DEMO || (it->name && strcasestr(it->name, "060")) ||
+                   (it->slave && strcasestr(it->slave, "060"));
     for (char *ln = strtok(pack_txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
         if (!strncmp(ln, "hardfile2=", 10) || !strncmp(ln, "filesystem2=", 12)) {
             fprintf(cf, "%s\n", ln);
         } else if (!strncmp(ln, "cpu_model=", 10)) {
-            fprintf(cf, "%s\n", ln); has_cpu = 1;
-        } else if (!strncmp(ln, "fpu_model=", 10)) {
+            if (keep_cpu) { fprintf(cf, "%s\n", ln); has_cpu = 1; }
+        } else if (keep_cpu && !strncmp(ln, "fpu_model=", 10)) {
             snprintf(pack_fpu, sizeof pack_fpu, "%s", ln);
         } else if (!strncmp(ln, "chipmem_size=", 13)) {
             int v = atoi(ln + 13);

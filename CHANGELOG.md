@@ -9,6 +9,7 @@ Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja:
 - Karuzela: przyspieszające przewijanie przy trzymaniu kierunku.
 - 060: brak zapisów stanu.
 - FULL: poprawka wywalania się (kod 1) przy grach z 68040/060 i pamięcią Z3 (`MAP_NORESERVE`).
+- Gry z paczek uruchamiane na 68020 zamiast 68040 z ustawień paczki (demka bez zmian).
 - Nie sprawdzone jeszcze na konsoli.
 
 ## 0.0.2-alpha — karuzela i 060 (2027-01-01)
