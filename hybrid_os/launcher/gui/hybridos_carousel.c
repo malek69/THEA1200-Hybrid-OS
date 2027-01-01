@@ -739,6 +739,49 @@ static int cov_cmp(const void *a, const void *b) {
 
 static char g_tar_path[512];
 
+/* Okladki AGS maja pelne tytuly ("1943 - The Battle of Midway", "Art of Chess, The", "Aladdin AA"),
+ * a gry w paczkach skroty ("1943", "ArtOfChess", "AladdinAGA"). Drugi spis kluczy, uzywany
+ * tylko gdy dokladnej nazwy brak. */
+static CoverRec *g_alias;
+static int g_nalias;
+
+static void add_alias(const char *k, const char *path) {
+    if (strlen(k) < 3 || g_nalias >= MAX_COVERS) return;
+    if (!g_alias) g_alias = calloc(MAX_COVERS, sizeof(CoverRec));
+    if (!g_alias) return;
+    g_alias[g_nalias].key = strdup(k);
+    g_alias[g_nalias].path = strdup(path);
+    g_nalias++;
+}
+
+static void add_title_aliases(const char *stem, const char *path) {
+    char t[256], k[64], last[64] = "";
+    snprintf(t, sizeof t, "%s", stem);
+    char *the = strstr(t, ", The");
+    if (the) memmove(the, the + 5, strlen(the + 5) + 1);
+    if (!strncasecmp(t, "The ", 4)) memmove(t, t + 4, strlen(t + 4) + 1);
+    int aga = 0;
+    for (;;) {                       /* koncowe: US AA AGA CD32 CDTV NTSC PAL PD */
+        char *sp = strrchr(t, ' ');
+        if (!sp) break;
+        if (!strcmp(sp + 1, "AA") || !strcmp(sp + 1, "AGA")) aga = 1;
+        else if (strcmp(sp + 1, "US") && strcmp(sp + 1, "CD32") && strcmp(sp + 1, "CDTV") &&
+                 strcmp(sp + 1, "NTSC") && strcmp(sp + 1, "PAL") && strcmp(sp + 1, "PD")) break;
+        *sp = 0;
+    }
+    for (int pass = 0; pass < 2; pass++) {
+        norm_key(t, k, sizeof k);
+        if (strcmp(k, last)) {
+            add_alias(k, path);
+            if (aga && strlen(k) + 4 < sizeof k) { char ka[64]; snprintf(ka, sizeof ka, "%.59saga", k); add_alias(ka, path); }
+            snprintf(last, sizeof last, "%s", k);
+        }
+        char *dash = strstr(t, " - "); /* bez podtytulu / wydawcy */
+        if (!dash) break;
+        *dash = 0;
+    }
+}
+
 /* fname = nazwa pliku okladki, path = sciezka na dysku albo "tar:offset:rozmiar:nazwa" */
 static void add_cover(const char *fname, const char *path) {
     const char *ext = strrchr(fname, '.');
@@ -761,10 +804,12 @@ static void add_cover(const char *fname, const char *path) {
     g_cov[g_ncov].key = strdup(k);
     g_cov[g_ncov].path = strdup(path);
     g_ncov++;
+    add_title_aliases(stem, path);
 }
 
 static void sort_covers(const char *from) {
     if (g_ncov > 1) qsort(g_cov, (size_t)g_ncov, sizeof(CoverRec), cov_cmp);
+    if (g_nalias > 1) qsort(g_alias, (size_t)g_nalias, sizeof(CoverRec), cov_cmp);
     log_msg("okladki (%s): %d kluczy", from, g_ncov);
 }
 
@@ -844,6 +889,11 @@ static char *find_cover(const char *name) {
     if (!hit) {
         norm_key_base(name, k, sizeof k);
         hit = strlen(k) >= 2 ? bsearch(&q, g_cov, (size_t)g_ncov, sizeof(CoverRec), cov_cmp) : NULL;
+    }
+    if (!hit && g_nalias) {
+        norm_key(name, k, sizeof k);
+        hit = bsearch(&q, g_alias, (size_t)g_nalias, sizeof(CoverRec), cov_cmp);
+        if (!hit) { norm_key_base(name, k, sizeof k); hit = strlen(k) >= 3 ? bsearch(&q, g_alias, (size_t)g_nalias, sizeof(CoverRec), cov_cmp) : NULL; }
     }
     return hit ? strdup(hit->path) : NULL;
 }
@@ -1017,6 +1067,8 @@ static void free_loaded_data(void) {
         free(g_cov[i].path);
     }
     free(g_cov); g_cov = NULL; g_ncov = 0;
+    for (int i = 0; i < g_nalias; i++) { free(g_alias[i].key); free(g_alias[i].path); }
+    free(g_alias); g_alias = NULL; g_nalias = 0;
     g_usb[0] = 0;
 }
 
@@ -1328,7 +1380,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         "FailAt 21\n"
         "If EXISTS DH0:C\n"
         "  DH0:C/Assign C: DH0:C >NIL:\n"
-        "  DH0:C/Path DH0:C ADD >NIL:\n"
+        "  "
         "EndIf\n"
         "If EXISTS DH0:C/MakeDir\n"
         "  If NOT EXISTS RAM:T\n"
@@ -2505,7 +2557,7 @@ static int extract_all_packs_offline(void) {
         off += (size_t)snprintf(ags_script + off, sizeof ags_script - off,
             "FailAt 21\n"
             "DH0:C/Assign C: DH0:C >NIL:\n"
-            "DH0:C/Path DH0:C ADD >NIL:\n"
+            ""
             "DH0:C/Assign T: RAM: >NIL:\n"
             "DH0:C/Assign ENV: RAM: >NIL:\n"
             "Echo \"[HybridOS] Szybki skan AGS (0..Z, bez ALL)...\"\n"
@@ -2556,7 +2608,7 @@ static int extract_all_packs_offline(void) {
         size_t off = 0;
         const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         off += (size_t)snprintf(amm_script + off, sizeof amm_script - off,
-            "FailAt 21\nDH0:C/Assign C: DH0:C >NIL:\nDH0:C/Path DH0:C ADD >NIL:\nDH0:C/Assign T: RAM: >NIL:\nDH0:C/Assign ENV: RAM: >NIL:\n"
+            "FailAt 21\nDH0:C/Assign C: DH0:C >NIL:\nDH0:C/Assign T: RAM: >NIL:\nDH0:C/Assign ENV: RAM: >NIL:\n"
             "Echo \"[HybridOS] Szybki skan AMiNIMiga (0..Z)...\"\n"
             "Echo \"# AMiNIMiga.idx\" >OUT:index/AMiNIMiga.idx.new\n");
         for (int i = 0; letters[i] && off < sizeof amm_script - 420; i++) {
@@ -2586,7 +2638,7 @@ static int extract_all_packs_offline(void) {
         size_t off = 0;
         const char *letters = "0ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         off += (size_t)snprintf(av_script + off, sizeof av_script - off,
-            "FailAt 21\nDH0:C/Assign C: DH0:C >NIL:\nDH0:C/Path DH0:C ADD >NIL:\nDH0:C/Assign T: RAM: >NIL:\nDH0:C/Assign ENV: RAM: >NIL:\n"
+            "FailAt 21\nDH0:C/Assign C: DH0:C >NIL:\nDH0:C/Assign T: RAM: >NIL:\nDH0:C/Assign ENV: RAM: >NIL:\n"
             "Echo \"[HybridOS] Szybki skan AmigaVision (0..Z)...\"\n"
             "Echo \"# AmigaVision.idx\" >OUT:index/AmigaVision.idx.new\n");
         for (int i = 0; letters[i] && off < sizeof av_script - 320; i++) {
@@ -2654,7 +2706,7 @@ static int extract_all_packs_offline(void) {
         present_fb();
 
         char tcmd[640];
-        snprintf(tcmd, sizeof tcmd, "tar -cf \"%s/HybridOS/covers_ags.tar.tmp\" -C /tmp/hyb_cov_tmp . 2>/dev/null && "
+        snprintf(tcmd, sizeof tcmd, "tar -cf - -C /tmp/hyb_cov_tmp . 2>/dev/null | dd obs=1M of=\"%s/HybridOS/covers_ags.tar.tmp\" 2>/dev/null && "
                  "mv -f \"%s/HybridOS/covers_ags.tar.tmp\" \"%s/HybridOS/covers_ags.tar\"", g_usb, g_usb, g_usb);
         log_msg("pakowanie %d okladek do covers_ags.tar...", cov_ram);
         int rc = system(tcmd); (void)rc;
