@@ -91,6 +91,8 @@ export SDL_GAMECONTROLLERCONFIG="03000000591c00002400000010010000,THEGamepad,a:b
 uname -a
 C=/sys/devices/system/cpu/cpu0/cpufreq
 echo "[cpu] dostepne: $(cat $C/scaling_available_frequencies 2>/dev/null) rdzenie: $(cat /sys/devices/system/cpu/online 2>/dev/null)"
+OLDF=$(cat $C/scaling_max_freq 2>/dev/null)
+case "$VN" in *turbo*) echo 1800000 > $C/scaling_max_freq 2>/dev/null ;; esac # wariant testu
 MAXF=$(cat $C/scaling_max_freq 2>/dev/null)
 ( while :; do
     # straznik temperatury: od 80 C bez turbo, od 74 C w dol turbo wraca
@@ -121,6 +123,7 @@ TH=$!
 wait "$EMU"
 rc=$?
 kill "$MON" "$TH" 2>/dev/null
+[ -n "$OLDF" ] && echo "$OLDF" > $C/scaling_max_freq 2>/dev/null
 umount -l "$M" 2>/dev/null # nie trzymaj pendrive'a
 rm -f "$D/demo.hdf" "$D/demo.lha"
 echo "rc=$rc"
