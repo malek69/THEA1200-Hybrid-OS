@@ -34,7 +34,7 @@ static void draw_edit_overlay(void) {
     const char *labels[17] = {
         "Czyje ustawienia", "Rodzaj Amigi", "Pamiec",
         "Podkrecanie konsoli", "Emulator", "Baza: sprzet gry",
-        "Baza: kategoria", "Przycisk ZAPISZ robi",
+        "Baza: kategoria", "ZAPISZ (jak zapisac)",
         "Procesor (CPU)", "Predkosc procesora", "JIT (przyspieszanie)",
         "Pamiec Chip", "Pamiec Fast", "Pamiec Zorro III",
         "Dokladnosc grafiki", "Typ obrazu dysku", "Sterowanie w porcie 1"
@@ -70,7 +70,9 @@ static void draw_edit_overlay(void) {
         "Pamiec Chip (grafika i dzwiek).", "Pamiec Fast.", "Duza pamiec Zorro III (od 68020).",
         "Dokladniejsza emulacja grafiki: wolniej, mniej bledow.", "Jak czytac obraz dysku HDF.", "Czym steruje port 1." };
     draw_text(x + 28, y + h - 62, help[ed_row(g_ed_at)], 2, COL_WARN, 940);
-    int hx = draw_pad_hint(x + 28, y + h - 34, "A", COL_BTN_A, "ZAPISZ");
+    int on_save = ed_row(g_ed_at) == 7;
+    int hx = draw_pad_hint(x + 28, y + h - 34, "A", COL_BTN_A, on_save ? "ZAPISZ" : "Zmien");
+    if (!on_save) hx = draw_pad_hint(hx, y + h - 34, "Y", COL_BTN_Y, "ZAPISZ");
     hx = draw_pad_hint(hx, y + h - 34, "B", COL_RED, "Wstecz");
     hx = draw_pad_hint(hx, y + h - 34, "L/R", COL_PANEL2, "Prosty / Zaawansowany");
     draw_pad_hint(hx, y + h - 34, "+", COL_PANEL2, "Zmiana");
@@ -111,8 +113,12 @@ static void editor_save(void) {
 
 static void handle_edit_action(char act) {
     int n = ed_count();
-    if (act == 'U') g_ed_at = (g_ed_at + n - 1) % n;
-    else if (act == 'D') g_ed_at = (g_ed_at + 1) % n;
+    /* A na wierszu z wartoscia zmienia ja (jak w prawo); zapis: A na wierszu ZAPISZ albo Y */
+    if (act == 'A' && ed_row(g_ed_at) != 7) act = 'R';
+    else if (act == 'Y') act = 'A';
+    /* bez zawijania: z pierwszego wiersza nie skacze na ZAPISZ */
+    if (act == 'U') { if (g_ed_at > 0) g_ed_at--; }
+    else if (act == 'D') { if (g_ed_at < n - 1) g_ed_at++; }
     else if (act == 'B') {
         GameCfg a = g_ed; a.adv = g_ed_orig.adv; a.save_act = g_ed_orig.save_act;
         if (memcmp(&a, &g_ed_orig, sizeof a) || g_ed_arch != g_ed_orig_arch || g_ed_cat != g_ed_orig_cat) ask(CFM_SAVE);

@@ -51,6 +51,8 @@ W `MENU → Panel po prawej` możesz zamienić okładkę na samą tabelkę z dł
 ## 6. Ustawienia gry
 `MENU → Ustawienia tej gry`. Tryb prosty ma 5 pozycji, zaawansowany 17 (`L`/`R` przełącza). Wykluczające się opcje poprawiają się same.
 
+`←`/`→` albo `A` zmienia wartość. `Y` zapisuje z dowolnego miejsca, `A` na wierszu `ZAPISZ` też. `B` wychodzi i pyta, jeśli coś zmieniłeś.
+
 ![Proste](img/05-ustawienia-proste.png)
 ![Zaawansowane](img/06-ustawienia-zaawansowane.png)
 
