@@ -1926,7 +1926,7 @@ static void launch_item(const Item *it) {
 
     sync();
     write_sysfs("/proc/sys/vm/drop_caches", "3\n");
-    set_cpu_turbo((has_ucfg && ucfg.oc_mode == 1) ? 0 : 1);
+    set_cpu_turbo(has_ucfg && ucfg.oc_mode == 2); /* 1800 MHz tylko na zyczenie */
     char alog[512]; snprintf(alog, sizeof alog, "%s/HybridOS/%s", g_usb, use_full ? "amiberry_full.log" : "amiberry_last.log");
     time_t t0 = time(NULL);
     pid_t pid = fork();
