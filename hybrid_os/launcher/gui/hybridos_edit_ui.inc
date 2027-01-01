@@ -5,7 +5,7 @@ static void draw_card_cfg_badge(int rx, const Item *cur) {
     if (hc && cc.emu_ver == 1) is_f = 0;
     else if (hc && cc.emu_ver == 2) is_f = have_full();
     const char *src_lbl = (corig == 2) ? "Twoje ustawienia" : (corig == 1) ? "Domyslne formatu" : "Ustawienia z bazy";
-    uint32_t src_col = (corig == 2) ? COL_BTN_A : (corig == 1) ? COL_AMBER : COL_PICK_HI;
+    uint32_t src_col = (corig == 2) ? COL_OK : (corig == 1) ? COL_AMBER : COL_PICK_HI;
     /* jedna czytelna linia: czyje ustawienia i ktory emulator */
     (void)corig;
     int is060 = item_runs_060(cur, &cc, hc);
@@ -27,7 +27,7 @@ static void draw_edit_overlay(void) {
     char hdr[160];
     snprintf(hdr, sizeof hdr, "USTAWIENIA GRY: %s", cur->name);
     draw_text(x + 28, y + 18, hdr, 2, COL_CYAN_HI, 720);
-    draw_badge(x + w - 245, y + 14, g_ed.adv ? "TRYB ZAAWANSOWANY" : "TRYB PROSTY", g_ed.adv ? COL_AMBER : COL_BTN_A, COL_WHITE, 2);
+    draw_badge(x + w - 245, y + 14, g_ed.adv ? "TRYB ZAAWANSOWANY" : "TRYB PROSTY", g_ed.adv ? COL_AMBER : COL_OK, COL_WHITE, 2);
     fill_rect(x + 28, y + 48, w - 56, 2, COL_CYAN);
     int n = ed_count();
     if (g_ed_at >= n) g_ed_at = n - 1;
@@ -62,7 +62,7 @@ static void draw_edit_overlay(void) {
         if (i == 4 && ed060 && g_ed.emu_ver != 2) draw_emu_badge(x + 485, ry + (g_ed.adv ? 0 : 10), 2, 1);
         else if (i == 15 && cur->type != T_HDF) draw_badge(x + 485, ry + (g_ed.adv ? 0 : 10), "tylko HDF", COL_PANEL2, COL_WHITE, sc);
         else if (i == 4 && g_ed.emu_ver) draw_emu_badge(x + 485, ry + (g_ed.adv ? 0 : 10), g_ed.emu_ver == 2, 1);
-        else draw_badge(x + 485, ry + (g_ed.adv ? 0 : 10), val, (i == 7) ? COL_BTN_A : (on ? COL_PICK_HI : COL_PANEL2), COL_WHITE, sc);
+        else draw_badge(x + 485, ry + (g_ed.adv ? 0 : 10), val, (i == 7) ? COL_OK : (on ? COL_PICK_HI : COL_PANEL2), COL_WHITE, sc);
     }
     static const char *const help[17] = {
         "AUTO bierze ustawienia z bazy. UZYTKOWNIKA to Twoje wlasne.", "Jaka Amige udawac. Gry AGA wymagaja A1200.",
@@ -76,7 +76,7 @@ static void draw_edit_overlay(void) {
     int on_save = ed_row(g_ed_at) == 7;
     int hx = draw_pad_hint(x + 28, y + h - 34, "A", COL_BTN_A, on_save ? "ZAPISZ" : "Zmien");
     if (!on_save) hx = draw_pad_hint(hx, y + h - 34, "Y", COL_BTN_Y, "ZAPISZ");
-    hx = draw_pad_hint(hx, y + h - 34, "B", COL_RED, "Wstecz");
+    hx = draw_pad_hint(hx, y + h - 34, "B", COL_BTN_B, "Wstecz");
     hx = draw_pad_hint(hx, y + h - 34, "L/R", COL_PANEL2, "Prosty / Zaawansowany");
     draw_pad_hint(hx, y + h - 34, "+", COL_PANEL2, "Zmiana");
 }

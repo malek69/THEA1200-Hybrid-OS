@@ -73,10 +73,12 @@
 #define COL_RED     0xFF991B1BU
 #define COL_PICK    0xFF0369A1U
 #define COL_PICK_HI 0xFF0EA5E9U
-#define COL_BTN_A   0xFF16A34AU
-#define COL_BTN_B   0xFFDC2626U
-#define COL_BTN_X   0xFF2563EBU
-#define COL_BTN_Y   0xFFD97706U
+/* kolory jak na padzie THEA1200: A czerwony, B niebieski, X zielony, Y zolty */
+#define COL_BTN_A   0xFFDC2626U
+#define COL_BTN_B   0xFF2563EBU
+#define COL_BTN_X   0xFF16A34AU
+#define COL_BTN_Y   0xFFCA8A04U
+#define COL_OK      0xFF16A34AU
 #define COL_GREEN   0xFF4ADE80U
 #define COL_PURPLE  0xFF7C3AEDU
 #define COL_TEAL    0xFF0D9488U
@@ -588,7 +590,7 @@ static void fill_rect(int x, int y, int w, int h, uint32_t col);
  * Zwraca szerokosc; draw=0 tylko liczy. */
 static int draw_emu_badge(int x, int y, int kind, int draw) {
     static const char *const name[] = { "STOCK", "FULL", "060" };
-    const uint32_t bg[] = { COL_DIM, COL_BTN_A, COL_AMBER };
+    const uint32_t bg[] = { COL_DIM, COL_OK, COL_AMBER };
     int w = text_w(name[kind], 2) + 46;
     if (!draw) return w;
     fill_rrect(x, y, w, 28, 12, bg[kind]);
@@ -1824,8 +1826,66 @@ static long long stock_stamp(void) {
     return (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
 }
 
+/* Sciezka pierwszego *.slave w .lha (same naglowki, poziomy 0-2). Separator '/'. */
+static int lha_find_slave(const char *path, char *dir, size_t dcap, char *name, size_t ncap) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    long pos = 0; int found = 0;
+    unsigned char h[300];
+    for (int i = 0; i < 4000 && !found; i++) {
+        if (fseek(f, pos, SEEK_SET)) break;
+        size_t got = fread(h, 1, sizeof h, f);
+        if (got < 24 || (!h[0] && !h[1])) break;
+        int lvl = h[20];
+        if (lvl > 2 || (lvl < 2 && !h[0])) break;
+        uint32_t csize = h[7] | h[8] << 8 | h[9] << 16 | (uint32_t)h[10] << 24;
+        char fn[256] = "", dn[256] = "";
+        long hsize, ext = 0, extpos = 0;
+        if (lvl < 2) {
+            hsize = h[0] + 2;
+            int n = h[21];
+            if (22 + n > (int)got) break;
+            memcpy(fn, h + 22, n); fn[n] = 0;
+            if (lvl == 1 && hsize <= (long)got) { ext = h[hsize - 2] | h[hsize - 1] << 8; extpos = pos + hsize; }
+        } else {
+            hsize = h[0] | h[1] << 8;
+            ext = h[24] | h[25] << 8; extpos = pos + 26;
+        }
+        for (int k = 0; ext >= 3 && k < 16; k++) {
+            unsigned char x[260];
+            if (fseek(f, extpos, SEEK_SET)) break;
+            size_t want = ext < (long)sizeof x ? (size_t)ext : sizeof x;
+            if (fread(x, 1, want, f) != want) break;
+            if ((x[0] == 1 || x[0] == 2) && ext - 3 < 255) {
+                char *d = x[0] == 1 ? fn : dn;
+                memcpy(d, x + 1, ext - 3); d[ext - 3] = 0;
+                for (long j = 0; j < ext - 3; j++) if ((unsigned char)d[j] == 0xFF) d[j] = '/';
+            }
+            unsigned char nx[2];
+            if (fseek(f, extpos + ext - 2, SEEK_SET) || fread(nx, 1, 2, f) != 2) break;
+            extpos += ext;
+            ext = nx[0] | nx[1] << 8;
+        }
+        char full[600];
+        size_t dl = strlen(dn);
+        snprintf(full, sizeof full, "%s%s%s", dn, dl && dn[dl - 1] != '/' ? "/" : "", fn);
+        for (char *c = full; *c; c++) if (*c == '\\') *c = '/';
+        size_t l = strlen(full);
+        if (l > 6 && !strcasecmp(full + l - 6, ".slave")) {
+            char *sl = strrchr(full, '/');
+            if (sl) *sl = 0;
+            snprintf(dir, dcap, "%s", sl ? full : "");
+            snprintf(name, ncap, "%s", sl ? sl + 1 : full);
+            found = 1;
+        }
+        pos += hsize + (long)csize;
+    }
+    fclose(f);
+    return found;
+}
+
 /* Luzne .lha: to samo przygotowanie, ktore przed --autoload robi oryginalna karuzela */
-static int prepare_lha(const char *out_cfg) {
+static int prepare_lha(const char *lha, const char *out_cfg) {
     char src[600], dst[600], whdboot[600];
     snprintf(whdboot, sizeof whdboot, "%s/THEA1200/whdboot", g_usb);
     snprintf(src, sizeof src, "%s/boot-data.zip", whdboot);
@@ -1850,6 +1910,29 @@ static int prepare_lha(const char *out_cfg) {
     snprintf(dst, sizeof dst, "%s/HybridOS/saves/whdload", g_usb);
     mkdir(dst, 0755);
     setenv("WHDBOOT_SAVE_DATA", dst, 1);
+    snprintf(src, sizeof src, "%s/Savegames", dst);
+    mkdir(src, 0755);
+    /* Gier spoza bazy WHDBooter nie uruchamia (konczy w DOS) - wtedy startuje ten skrypt.
+       Dla gier z bazy WHDBooter nadpisuje go wlasnym. */
+    char sdir[256], sname[256];
+    if (lha_find_slave(lha, sdir, sizeof sdir, sname, sizeof sname)) {
+        mkdir("/tmp/amiberry/s", 0755);
+        FILE *q = fopen("/tmp/amiberry/s/startup-sequence", "w");
+        if (q) {
+            fprintf(q,
+                "FailAt 21\n"
+                "DH3:C/Assign C: DH3:C ADD\n"
+                "C:Assign ENV: RAM:\n"
+                "C:Assign T: RAM:\n"
+                "C:Assign LIBS: DH3:Libs ADD\n"
+                "C:Assign DEVS: DH3:Devs ADD\n"
+                "CD \"DH1:%s\"\n"
+                "DH0:C/WHDLoad \"%s\" PRELOAD SAVEPATH=DH2:Savegames/\n",
+                sdir, sname);
+            fclose(q);
+        }
+        log_msg("lha: slave %s/%s", sdir, sname);
+    } else log_msg("lha: brak .slave w %s", lha);
     snprintf(dst, sizeof dst, "%s/THEA1200", g_usb);
     setenv("SDCARD", dst, 1);
     setenv("EXTERNAL_FILES_DIR", "/usr/share/amiberry", 1);
@@ -1934,7 +2017,7 @@ static void launch_item(const Item *it) {
     } else if (it->slave) {
         if (!prepare_pack_slave(it, cfg)) return;
     } else if (it->type == T_WHD) {
-        if (!prepare_lha(cfg)) return;
+        if (!prepare_lha(it->path, cfg)) return;
     } else {
         return;
     }
@@ -2926,7 +3009,7 @@ static void draw_confirm_overlay(void) {
     draw_text(x + 40, y + 40, q[g_cfm][0], 3, COL_WHITE, w - 60);
     draw_text(x + 40, y + 100, q[g_cfm][1], 2, COL_MUTED, w - 60);
     int hx = draw_pad_hint(x + 40, y + 170, "A", COL_BTN_A, "TAK");
-    hx = draw_pad_hint(hx + 30, y + 170, "B", COL_RED, "NIE");
+    hx = draw_pad_hint(hx + 30, y + 170, "B", COL_BTN_B, "NIE");
     if (g_cfm == CFM_SAVE) draw_pad_hint(hx + 30, y + 170, "X", COL_BTN_X, "Wroc do edycji");
 }
 
@@ -2966,7 +3049,7 @@ static void draw_slots_overlay(void) {
         draw_text(x + 50, ry + 12, line, 2, i == g_slot_at ? COL_WHITE : COL_TEXT, w - 100);
     }
     int hx = draw_pad_hint(x + 40, y + h - 50, "A", COL_BTN_A, "URUCHOM");
-    draw_pad_hint(hx + 30, y + h - 50, "B", COL_RED, "WSTECZ");
+    draw_pad_hint(hx + 30, y + h - 50, "B", COL_BTN_B, "WSTECZ");
 }
 
 static void slots_action(char act) {
@@ -2997,7 +3080,7 @@ static void draw_save_overlay(void) {
         draw_text(x + 50, ry + 12, line, 2, i == g_slot_at ? COL_WHITE : COL_TEXT, w - 100);
     }
     int hx = draw_pad_hint(x + 40, y + h - 50, "A", COL_BTN_A, "WYBIERZ");
-    draw_pad_hint(hx + 30, y + h - 50, "B", COL_RED, "NIE ZAPISUJ");
+    draw_pad_hint(hx + 30, y + h - 50, "B", COL_BTN_B, "NIE ZAPISUJ");
 }
 
 static void save_action(char act) {
@@ -3040,7 +3123,7 @@ static void draw_help_overlay(void) {
         {"+|", COL_PANEL2, "poprzednia / nastepna gra"}, {"+-", COL_PANEL2, "skok o cala strone"},
         {"L/R", COL_PANEL2, "zakladki u gory"}, {"A", COL_BTN_A, "uruchom gre"},
         {"Y", COL_BTN_Y, "dodaj / usun z ulubionych"}, {"X", COL_BTN_X, "szukaj (klawiatura na ekranie)"},
-        {"MENU", COL_PICK, "menu: ustawienia gry, filtry, emulator"}, {"B", COL_RED, "wstecz (w oknach)"} };
+        {"MENU", COL_PICK, "menu: ustawienia gry, filtry, emulator"}, {"B", COL_BTN_B, "wstecz (w oknach)"} };
     const Row kbd[] = {
         {"GORA/DOL", COL_PANEL2, "poprzednia / nastepna gra"}, {"LEWO/PRAWO", COL_PANEL2, "skok o cala strone"},
         {"Q/E", COL_PANEL2, "zakladki u gory"}, {"ENTER", COL_BTN_A, "uruchom gre"},
@@ -3070,7 +3153,7 @@ static void draw_help_overlay(void) {
         draw_text(bx, y + 445, emu_what[k], 2, COL_TEXT, 0);
         bx += text_w(emu_what[k], 2) + 30;
     }
-    draw_pad_hint(x + 36, y + h - 44, "B", COL_RED, "Zamknij pomoc");
+    draw_pad_hint(x + 36, y + h - 44, "B", COL_BTN_B, "Zamknij pomoc");
 }
 
 /* Menu w dwoch poziomach: codzienne rzeczy na wierzchu, reszta w "Wiecej" */
@@ -3114,7 +3197,7 @@ static void draw_menu_overlay(void) {
     }
     draw_text(x + 36, y + h - 98, about[menu_id()], 2, COL_WARN, w - 72);
     int hx = draw_pad_hint(x + 36, y + h - 48, "A", COL_BTN_A, "Wybierz");
-    draw_pad_hint(hx, y + h - 48, "B", COL_RED, "Wstecz");
+    draw_pad_hint(hx, y + h - 48, "B", COL_BTN_B, "Wstecz");
 }
 
 static void toggle_emulator(void) {
@@ -3189,7 +3272,7 @@ static void draw_filters_overlay(void) {
         char neg[24]; snprintf(neg, sizeof neg, "-%s", FP_TAGS[i]);
         int active = !is_clear && !is_done && has_filter(FP_TAGS[i]);
         int without = !is_clear && !is_done && has_filter(neg);
-        uint32_t bg = is_clear ? COL_RED : is_done ? COL_BTN_A : active ? COL_PICK_HI : without ? 0xFF8A2A2AU : COL_PANEL2;
+        uint32_t bg = is_clear ? COL_RED : is_done ? COL_OK : active ? COL_PICK_HI : without ? 0xFF8A2A2AU : COL_PANEL2;
         if (i == g_fp_at) fill_rrect(tx - 3, ty - 3, cw + 6, ch + 6, 12, COL_WHITE);
         fill_rrect(tx, ty, cw, ch, 10, bg);
         const char *lbl = is_clear ? "WYCZYSC" : is_done ? "GOTOWE" : FP_TAGS[i];
@@ -3201,7 +3284,7 @@ static void draw_filters_overlay(void) {
     for (int i = 0; i <= PRE_N; i++) {
         int tx = gx + i * (cw + gap), save = (i == PRE_N);
         if (g_fp_at == FP_N + i) fill_rrect(tx - 3, py - 3, cw + 6, ch + 20, 12, COL_WHITE);
-        fill_rrect(tx, py, cw, ch + 14, 10, save ? COL_BTN_A : i == g_pre_edit ? COL_PICK_HI : COL_PANEL2);
+        fill_rrect(tx, py, cw, ch + 14, 10, save ? COL_OK : i == g_pre_edit ? COL_PICK_HI : COL_PANEL2);
         if (save) {
             char b[24];
             if (g_pre_edit >= 0) snprintf(b, sizeof b, "NADPISZ %d", g_pre_edit + 1); else snprintf(b, sizeof b, "+ ZAPISZ");
@@ -3217,7 +3300,7 @@ static void draw_filters_overlay(void) {
     hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Wybierz");
     hx = draw_pad_hint(hx, hy, "Y", COL_BTN_Y, "Wyczysc");
     hx = draw_pad_hint(hx, hy, "X", COL_BTN_X, "Szukaj / usun");
-    hx = draw_pad_hint(hx, hy, "B", COL_RED, "Gotowe");
+    hx = draw_pad_hint(hx, hy, "B", COL_BTN_B, "Gotowe");
     (void)hx;
 }
 
@@ -3343,7 +3426,7 @@ static void draw_search_overlay(void) {
     /* Dolny rzad przyciskow akcji: USUN | CZYSC | ANULUJ | SZUKAJ */
     int ay = gy + OSK_ROWS * (kh + gap) + 8;
     int bw = 212, bgap = 12;
-    uint32_t bcols[4] = { COL_BTN_Y, COL_RED, COL_PANEL2, COL_BTN_A };
+    uint32_t bcols[4] = { COL_BTN_Y, COL_RED, COL_PANEL2, COL_OK };
     for (int j = 0; j < 4; j++) {
         int idx = OSK_ALPHA + j;
         int bx = gx + j * (bw + bgap);
@@ -3363,7 +3446,7 @@ static void draw_search_overlay(void) {
         hx = draw_pad_hint(hx, hy, "A", COL_BTN_A, "Wpisz litere");
         hx = draw_pad_hint(hx, hy, "Y", COL_BTN_Y, "Usun znak");
         hx = draw_pad_hint(hx, hy, "MENU", COL_PICK, "Gotowe");
-        hx = draw_pad_hint(hx, hy, "B", COL_RED, "Wstecz");
+        hx = draw_pad_hint(hx, hy, "B", COL_BTN_B, "Wstecz");
     }
     (void)hx;
 }
