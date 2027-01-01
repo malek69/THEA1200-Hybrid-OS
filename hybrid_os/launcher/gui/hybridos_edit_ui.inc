@@ -8,7 +8,8 @@ static void draw_card_cfg_badge(int rx, const Item *cur) {
     uint32_t src_col = (corig == 2) ? COL_BTN_A : (corig == 1) ? COL_AMBER : COL_PICK_HI;
     fill_rrect(rx + 12, LIST_Y + 466, 384, 62, 8, COL_PANEL2);
     draw_badge(rx + 20, LIST_Y + 473, src_lbl, src_col, COL_WHITE, 1);
-    draw_badge(rx + 318, LIST_Y + 473, is_f ? "FULL" : "STOCK", is_f ? COL_BTN_A : COL_DIM, COL_WHITE, 1);
+    int is060 = hc && (cc.cpu == 5 || cc.profile == 6);
+    draw_badge(rx + 318, LIST_Y + 473, is060 ? "060" : is_f ? "FULL" : "STOCK", (is060 || is_f) ? COL_BTN_A : COL_DIM, COL_WHITE, 1);
     char csum[96];
     snprintf(csum, sizeof csum, "%s | %s | %s | [MENU/C] Edytuj",
         (hc && cc.profile > 0) ? ED_PROFS[cc.profile] : (cur->arch ? cur->arch : "A1200"),
@@ -70,7 +71,7 @@ static void handle_edit_action(char act) {
         int d = (act == 'R') ? 1 : -1;
         switch (g_ed_at) {
             case 0: g_ed.src_mode = (g_ed.src_mode + 2 + d) % 2; break;
-            case 1: g_ed.profile = (g_ed.profile + 6 + d) % 6; g_ed.src_mode = 1; break;
+            case 1: g_ed.profile = (g_ed.profile + 7 + d) % 7; g_ed.src_mode = 1; break;
             case 2: g_ed.mem_preset = (g_ed.mem_preset + 6 + d) % 6; g_ed.src_mode = 1; break;
             case 3: g_ed.oc_mode = (g_ed.oc_mode + 3 + d) % 3; g_ed.src_mode = 1; break;
             case 4: g_ed.emu_ver = (g_ed.emu_ver + 3 + d) % 3; g_ed.src_mode = 1; break;
@@ -87,6 +88,8 @@ static void handle_edit_action(char act) {
             case 15: g_ed.geom = (g_ed.geom + 3 + d) % 3; g_ed.src_mode = 1; break;
             case 16: g_ed.joy = (g_ed.joy + 4 + d) % 4; g_ed.src_mode = 1; break;
         }
+        const char *why = fix_cfg(&g_ed, g_ed_at);
+        if (why) show_toast("%s", why);
     } else if (act == 'A' && g_nview > 0) {
         Item *cur = g_view[g_sel];
         free(cur->arch); cur->arch = strdup(ED_ARCHS[g_ed_arch]);

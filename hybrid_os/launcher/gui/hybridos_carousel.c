@@ -1231,6 +1231,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
 
     /* Zapisz game.cfg: tylko czyste dyski paczki (bez duplikatow chipset/RAM/ntsc) */
     int has_chip = 0, has_fast = 0, has_cpu = 0, pack_z3 = 0;
+    char pack_fpu[32] = "";
     FILE *cf = fopen(out_cfg, "w");
     if (!cf) { free(pack_txt); return 0; }
     for (char *ln = strtok(pack_txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
@@ -1238,6 +1239,8 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
             fprintf(cf, "%s\n", ln);
         } else if (!strncmp(ln, "cpu_model=", 10)) {
             fprintf(cf, "%s\n", ln); has_cpu = 1;
+        } else if (!strncmp(ln, "fpu_model=", 10)) {
+            snprintf(pack_fpu, sizeof pack_fpu, "%s", ln);
         } else if (!strncmp(ln, "chipmem_size=", 13)) {
             int v = atoi(ln + 13);
             fprintf(cf, "chipmem_size=%d\n", (v < 4 || v > 8) ? 4 : v); has_chip = 1;
@@ -1261,6 +1264,7 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     else if (!has_cpu) fprintf(cf, "cpu_model=68020\n");
     if (!has_chip) fprintf(cf, "chipmem_size=4\n");
     if (!has_fast) fprintf(cf, "fastmem_size=8\n");
+    if (*pack_fpu) fprintf(cf, "%s\n", pack_fpu);
 
     /* Wybierz pewny, istniejacy Kickstart (CD32 / kick40068.A1200) */
     int is_cd32 = (it->name && strcasestr(it->name, "CD32")) ||
@@ -1283,54 +1287,55 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     char db_path[512];
     snprintf(db_path, sizeof db_path, "%s/THEA1200/whdboot/game-data/whdload_db.xml", g_usb);
     if (access(db_path, R_OK)) snprintf(db_path, sizeof db_path, "%s/HybridOS/whdload_db.xml.bak", g_usb);
-    FILE *dbf = fopen(db_path, "r");
-    if (dbf) {
-        char want_k[64], want_kb[64], line[512];
-        norm_key(it->name, want_k, sizeof want_k);
-        norm_key_base(it->name, want_kb, sizeof want_kb);
-        int matched = 0, in_hw = 0;
-        while (fgets(line, sizeof line, dbf)) {
-            if (strstr(line, "<game ")) {
-                char *fp = strstr(line, "filename=\"");
-                matched = 0; in_hw = 0;
-                if (fp) {
-                    fp += 10;
-                    char *fe = strchr(fp, '"');
-                    if (fe) {
-                        char fn[160], fk[64], fkb[64];
-                        size_t fl = (size_t)(fe - fp);
-                        if (fl >= sizeof fn) fl = sizeof fn - 1;
-                        memcpy(fn, fp, fl); fn[fl] = 0;
-                        norm_key(fn, fk, sizeof fk);
-                        norm_key_base(fn, fkb, sizeof fkb);
-                        if ((want_k[0] && !strcmp(fk, want_k)) ||
-                            (strlen(want_kb) >= 3 && !strcmp(fkb, want_kb))) {
-                            matched = 1;
-                        }
-                    }
-                }
-            } else if (matched && strstr(line, "<hardware>")) {
-                in_hw = 1;
-            } else if (matched && in_hw && strstr(line, "</hardware>")) {
-                db_loaded = 1;
-                break;
-            } else if (matched && in_hw) {
-                char *eq = strchr(line, '=');
-                if (eq) {
-                    *eq = 0;
-                    char *k = line; while (*k == ' ' || *k == '\t') k++;
-                    char *v = eq + 1; char *ve = strpbrk(v, "\r\n"); if (ve) *ve = 0;
-                    if (!strcasecmp(k, "CHIPSET")) snprintf(db_cs, sizeof db_cs, "%s", v);
-                    else if (!strcasecmp(k, "PORT0")) snprintf(db_p0, sizeof db_p0, "%s", v);
-                    else if (!strcasecmp(k, "PORT1")) snprintf(db_p1, sizeof db_p1, "%s", v);
-                    else if (!strcasecmp(k, "NTSC")) snprintf(db_ntsc, sizeof db_ntsc, "%s", v);
-                    else if (!strcasecmp(k, "BLITTER")) snprintf(db_blit, sizeof db_blit, "%s", v);
-                    else if (!strcasecmp(k, "FAST_COPPER")) snprintf(db_fc, sizeof db_fc, "%s", v);
-                    else if (!strcasecmp(k, "Z3_RAM")) db_z3 = atoi(v);
-                }
+    int db_cpu = 0, db_exact = 0, db_jit = 0;
+    char *xml = read_file_alloc(db_path, 24 << 20, NULL);
+    if (xml) {
+        /* 1. po katalogu gry (<subpath>), 2. po nazwie archiwum (stare dopasowanie) */
+        const char *dir = strrchr(slave_dir, '/');
+        dir = dir ? dir + 1 : slave_dir;
+        char tag[300];
+        snprintf(tag, sizeof tag, "<subpath>%s</subpath>", dir);
+        char *hit = strcasestr(xml, tag);
+        if (!hit) {
+            char want_k[64], want_kb[64];
+            norm_key(it->name, want_k, sizeof want_k);
+            norm_key_base(it->name, want_kb, sizeof want_kb);
+            for (char *g = strstr(xml, "<game "); g && !hit; g = strstr(g + 6, "<game ")) {
+                char *fp = strstr(g, "filename=\"");
+                char *fe = fp ? strchr(fp + 10, '"') : NULL;
+                if (!fe) break;
+                char fn[160], fk[64], fkb[64];
+                snprintf(fn, sizeof fn, "%.*s", (int)(fe - fp - 10), fp + 10);
+                norm_key(fn, fk, sizeof fk);
+                norm_key_base(fn, fkb, sizeof fkb);
+                if ((want_k[0] && !strcmp(fk, want_k)) || (strlen(want_kb) >= 3 && !strcmp(fkb, want_kb))) hit = g;
             }
         }
-        fclose(dbf);
+        char *end = hit ? strstr(hit, "</game>") : NULL;
+        char *hw = hit ? strstr(hit, "<hardware>") : NULL;
+        char *he = hw ? strstr(hw, "</hardware>") : NULL;
+        if (hw && he && end && he < end) {
+            db_loaded = 1;
+            *he = 0;
+            for (char *line = strtok(hw, "\r\n"); line; line = strtok(NULL, "\r\n")) {
+                char *eq = strchr(line, '=');
+                if (!eq) continue;
+                *eq = 0;
+                char *k = line; while (*k == ' ' || *k == '\t') k++;
+                char *v = eq + 1;
+                if (!strcasecmp(k, "CHIPSET")) snprintf(db_cs, sizeof db_cs, "%s", v);
+                else if (!strcasecmp(k, "PORT0")) snprintf(db_p0, sizeof db_p0, "%s", v);
+                else if (!strcasecmp(k, "PORT1")) snprintf(db_p1, sizeof db_p1, "%s", v);
+                else if (!strcasecmp(k, "NTSC")) snprintf(db_ntsc, sizeof db_ntsc, "%s", v);
+                else if (!strcasecmp(k, "BLITTER")) snprintf(db_blit, sizeof db_blit, "%s", v);
+                else if (!strcasecmp(k, "FAST_COPPER")) snprintf(db_fc, sizeof db_fc, "%s", v);
+                else if (!strcasecmp(k, "Z3_RAM")) db_z3 = atoi(v);
+                else if (!strcasecmp(k, "CPU")) db_cpu = atoi(v);
+                else if (!strcasecmp(k, "JIT")) db_jit = !strncasecmp(v, "TRUE", 4);
+                else if (!strcasecmp(k, "CPU_EXACT") || !strcasecmp(k, "CPU_COMPATIBLE")) db_exact |= !strncasecmp(v, "TRUE", 4);
+            }
+        }
+        free(xml);
     }
 
     int z3_final = db_z3 > pack_z3 ? db_z3 : pack_z3;
@@ -1343,6 +1348,8 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     fprintf(cf, "chipset=%s\nz3mem_size=%d\nz3mem_start=0x40000000\n",
             !strcasecmp(cs_final, "AGA") ? "aga" : !strcasecmp(cs_final, "ECS") ? "ecs_agnus" : "aga", z3_final);
     if (!strcasecmp(db_ntsc, "TRUE")) fprintf(cf, "ntsc=true\n");
+    if (db_cpu >= 68000 && !is_060) fprintf(cf, "cpu_model=%d\n", db_cpu);
+    if (db_exact && !is_060) fprintf(cf, "cpu_compatible=true\n");
     if (!strcasecmp(db_p0, "CD32")) fprintf(cf, "joyport0mode=cd32joy\n");
     if (!strcasecmp(db_p1, "CD32") || is_cd32) {
         fprintf(cf,
@@ -1369,8 +1376,8 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
         "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\namiberry.open_gui=F10\n"
         "sound_output=normal\nsound_max_buff=16384\n"
         "filesystem2=ro,HBOOT0:HBOOT:%s,10\n",
-        is_060 ? 16384 : 0,
-        is_060 ? "true" : "false",
+        (is_060 || (db_jit && !db_exact)) ? 16384 : 0,
+        (is_060 || (db_jit && !db_exact)) ? "true" : "false",
         is_demo_ce ? "cpu_compatible=true\n" : "",
         is_demo_ce ? "true" : "false",
         is_demo_ce ? "false" : (!strcasecmp(db_blit, "IMMEDIATE") ? "true" : "false"),
@@ -1502,6 +1509,11 @@ static void launch_item(const Item *it) {
     else if (has_ucfg && ucfg.emu_ver == 2) want_full = 1;
     int use_full = want_full && !access(full_emu, R_OK);
     if (has_ucfg) apply_user_cfg_to_file(it, &ucfg, cfg, &model, want_full);
+    if (it->type != T_HDF && cfg_wants_060(cfg)) {
+        FILE *f = fopen(cfg, "a");
+        if (f) { fprintf(f, "\ncpu_model=68040\n"); fclose(f); }
+        log_msg("060: %s to nie HDF - uruchamiam na 68040", it->name);
+    }
     keep_fpu(cfg);
     if (use_full && access(full_run, X_OK)) {
         long flen = 0;

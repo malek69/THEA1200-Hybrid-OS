@@ -12,7 +12,7 @@ static int g_fmt_has[3] = {0, 0, 0}, g_ed_at = 0, g_ed_arch = 2, g_ed_cat = 0;
 
 static const char *const ED_ARCHS[] = { "A500", "A600", "A1200", "A4000", "CD32" };
 static const char *const ED_CATS[]  = { "Gra (Game)", "Demo", "Program (App)" };
-static const char *const ED_PROFS[] = { "AUTO (Baza THEA1200)", "A500 Legacy (68000 OCS)", "A500+/A600 (68000 ECS)", "A1200 Bazowa (68020 AGA)", "A1200 + JIT (68040 Turbo)", "CD32 Konsola (AGA)" };
+static const char *const ED_PROFS[] = { "AUTO (Baza THEA1200)", "A500 Legacy (68000 OCS)", "A500+/A600 (68000 ECS)", "A1200 Bazowa (68020 AGA)", "A1200 + JIT (68040 Turbo)", "CD32 Konsola (AGA)", "A1200 + 68060 (demo HDF)" };
 static const char *const ED_MEMS[]  = { "AUTO (z Bazy)", "512K Chip", "1M Chip", "2M Chip + 8M Fast", "4M Chip + 8M Fast + 32M Z3", "4M Chip + 8M Fast + 64M Z3" };
 static const char *const ED_OCS[]   = { "AUTO", "Bazowy 1488 MHz (bez OC)", "Podkrecony 1800 MHz (Turbo)" };
 static const char *const ED_EMUS[]  = { "Globalna", "STOCK (THEA1200)", "FULL (5.9.7)" };
@@ -49,6 +49,48 @@ static int resolve_item_cfg(const Item *it, GameCfg *out, int *out_origin) {
         *out = g_fmt_def[it->type]; if (out_origin) *out_origin = 1; return 1;
     }
     return 0;
+}
+
+/* Poprawia wykluczajace sie opcje. keep = numer pozycji edytora, ktora uzytkownik wlasnie zmienil
+   (jej nie ruszamy), -1 = przy wczytywaniu. Zwraca opis poprawki albo NULL. */
+static const char *fix_cfg(GameCfg *c, int keep) {
+    const char *why = NULL;
+#define CLAMP(f, n) if (c->f < 0 || c->f >= (n)) c->f = 0
+    CLAMP(profile, 7); CLAMP(mem_preset, 6); CLAMP(oc_mode, 3); CLAMP(emu_ver, 3); CLAMP(cpu, 6); CLAMP(speed, 3);
+    CLAMP(jit, 4); CLAMP(chip, 6); CLAMP(fast, 5); CLAMP(z3, 6); CLAMP(blit, 3); CLAMP(geom, 3); CLAMP(joy, 4);
+#undef CLAMP
+    int p000 = (c->profile == 1 || c->profile == 2);
+    if (p000 && c->cpu >= 2) {
+        if (keep == 8) { c->profile = 0; p000 = 0; why = "Profil -> AUTO (wybrano mocniejszy CPU)"; }
+        else { c->cpu = 0; why = "CPU -> AUTO (profil A500 to 68000)"; }
+    }
+    if (c->profile == 6 && c->cpu && c->cpu != 5) {
+        if (keep == 8) { c->profile = 0; why = "Profil -> AUTO (wybrano inny CPU)"; }
+        else { c->cpu = 0; why = "CPU -> AUTO (profil 68060)"; }
+    }
+    if (c->cpu == 1 || p000) { /* 68000: bez JIT i bez 32-bitowej pamieci */
+        if (c->jit > 1) {
+            if (keep == 10) { c->cpu = 2; if (p000) c->profile = 0; why = "CPU -> 68020 (JIT wymaga 68020+)"; }
+            else { c->jit = 1; why = "JIT wylaczony (68000)"; }
+        }
+        if (c->cpu == 1 || c->profile == 1 || c->profile == 2) {
+            if (c->z3 > 1) { c->z3 = 1; why = "Zorro III = 0 (68000)"; }
+            if (c->mem_preset >= 4) { c->mem_preset = 3; why = "Pamiec bez Zorro III (68000)"; }
+        }
+    }
+    if (c->jit > 1 && (c->blit == 2 || c->speed == 1)) { /* JIT kontra cycle-exact / predkosc real */
+        if (keep == 14 || keep == 9) { c->jit = 1; why = "JIT wylaczony (cycle-exact / real)"; }
+        else { if (c->blit == 2) c->blit = 0; if (c->speed == 1) c->speed = 0; why = "Wylaczone cycle-exact / real (JIT)"; }
+    }
+    if (c->chip == 5 && c->fast > 1) { /* 8 MB Chip zajmuje miejsce Fast RAM Zorro II */
+        if (keep == 12) { c->chip = 4; why = "Chip -> 4 MB (miejsce na Fast)"; }
+        else { c->fast = 1; why = "Fast = 0 MB (Chip 8 MB)"; }
+    }
+    if ((c->profile == 6 || c->cpu == 5) && c->blit == 2) {
+        if (keep == 14) { c->cpu = 4; if (c->profile == 6) c->profile = 0; why = "CPU -> 68040 (cycle-exact)"; }
+        else { c->blit = 0; why = "Cycle-exact wylaczony (68060)"; }
+    }
+    return why;
 }
 
 static void save_game_profiles(void) {
@@ -90,6 +132,7 @@ static void load_game_profiles(const char *usb) {
             if (sscanf(t + 1, "%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",
                 &c.adv, &c.src_mode, &c.profile, &c.mem_preset, &c.oc_mode, &c.emu_ver,
                 &c.cpu, &c.speed, &c.jit, &c.chip, &c.fast, &c.z3, &c.blit, &c.geom, &c.joy) >= 6) {
+                fix_cfg(&c, -1);
                 if (g_ngcfgs >= g_capgcfgs) {
                     g_capgcfgs = g_capgcfgs ? g_capgcfgs * 2 : 64;
                     g_gcfgs = (GameCfg *)realloc(g_gcfgs, (size_t)g_capgcfgs * sizeof(GameCfg));
@@ -108,7 +151,7 @@ static void load_game_profiles(const char *usb) {
             if (sscanf(ln, "%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",
                 &t, &c.adv, &c.src_mode, &c.profile, &c.mem_preset, &c.oc_mode, &c.emu_ver,
                 &c.cpu, &c.speed, &c.jit, &c.chip, &c.fast, &c.z3, &c.blit, &c.geom, &c.joy) >= 7 && t >= 0 && t < 3) {
-                g_fmt_def[t] = c; g_fmt_has[t] = 1;
+                fix_cfg(&c, -1); g_fmt_def[t] = c; g_fmt_has[t] = 1;
             }
         }
         fclose(ff);
@@ -181,6 +224,7 @@ static void apply_user_cfg_to_file(const Item *it, const GameCfg *uc, const char
     else if (uc->profile == 3) fprintf(uf, "chipset=aga\ncpu_model=68020\ncpu_speed=max\ncachesize=0\n");
     else if (uc->profile == 4) fprintf(uf, "chipset=aga\ncpu_model=68040\ncpu_speed=max\ncachesize=16384\namiberry.force_jit=true\n");
     else if (uc->profile == 5) fprintf(uf, "chipset=aga\ncpu_model=68020\njoyport1mode=cd32joy\n");
+    else if (uc->profile == 6) fprintf(uf, "chipset=aga\ncpu_model=68060\ncpu_speed=max\ncachesize=16384\namiberry.force_jit=true\n");
     if (uc->mem_preset == 1) fprintf(uf, "chipmem_size=1\nfastmem_size=0\nz3mem_size=0\n");
     else if (uc->mem_preset == 2) fprintf(uf, "chipmem_size=2\nfastmem_size=0\nz3mem_size=0\n");
     else if (uc->mem_preset == 3) fprintf(uf, "chipmem_size=4\nfastmem_size=8\nz3mem_size=0\n");
