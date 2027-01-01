@@ -2124,6 +2124,7 @@ static void launch_item(const Item *it) {
     int want_full = g_use_full_emu;
     if (has_ucfg && ucfg.emu_ver == 1) want_full = 0;
     else if (has_ucfg && ucfg.emu_ver == 2) want_full = 1;
+    int want_turbo = has_ucfg && ucfg.oc_mode == 2; /* 1800 MHz tylko na zyczenie */
     if (lha_mode == 3) has_ucfg = 0; /* demo 060 z .lha: staly, sprawdzony zestaw ustawien */
     int use_full = want_full && !is_lha && !access(full_emu, R_OK);
     /* Domyslne formatu nie moga odebrac 060 demu, ktore ma je we wlasnym .cfg */
@@ -2272,7 +2273,7 @@ static void launch_item(const Item *it) {
 
     sync();
     write_sysfs("/proc/sys/vm/drop_caches", "3\n");
-    set_cpu_turbo(has_ucfg && ucfg.oc_mode == 2 ? 2 : 1); /* 1800 MHz tylko na zyczenie */
+    set_cpu_turbo(want_turbo ? 2 : 1);
     char alog[512]; snprintf(alog, sizeof alog, "%s/HybridOS/%s", g_usb, use_full ? "amiberry_full.log" : "amiberry_last.log");
     time_t t0 = time(NULL);
     long long stamp0 = stock_stamp();
