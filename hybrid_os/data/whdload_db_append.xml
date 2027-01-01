@@ -1,0 +1,50 @@
+	<game filename="BadappleA1200_AGA_THEA1200" sha1="79890bdfb76cd5f58c7b1a3ea88fa1f4f8a0e93a"><name>BadappleA1200_AGA_THEA1200</name><subpath>BadappleA1200_AGA</subpath><slave_count>1</slave_count><slave_default>BadappleA1200_AGA.slave</slave_default><slave_libraries>False</slave_libraries><slave number="1"><filename>BadappleA1200_AGA.slave</filename><datapath /><custom></custom></slave><hardware>CHIPSET=AGA
+CPU=68040
+JIT=TRUE
+FAST_RAM=8
+PRIMARY_CONTROL=JOYSTICK
+PORT0=MOUSE
+PORT1=JOY
+SCREEN_AUTOHEIGHT=TRUE
+SCREEN_CENTERH=SMART
+SCREEN_CENTERV=SMART</hardware></game>
+	<game filename="MedianA1200_AGA_THEA1200" sha1="c4e5020775d4cf46a855aaec8259911857483a60"><name>MedianA1200_AGA_THEA1200</name><subpath>MedianA1200_AGA</subpath><slave_count>1</slave_count><slave_default>MedianA1200_AGA.slave</slave_default><slave_libraries>False</slave_libraries><slave number="1"><filename>MedianA1200_AGA.slave</filename><datapath /><custom></custom></slave><hardware>CHIPSET=AGA
+CPU=68040
+JIT=TRUE
+FAST_RAM=8
+PRIMARY_CONTROL=JOYSTICK
+PORT0=MOUSE
+PORT1=JOY
+SCREEN_AUTOHEIGHT=TRUE
+SCREEN_CENTERH=SMART
+SCREEN_CENTERV=SMART</hardware></game>
+	<game filename="Intrinsicgravity_THEA1200" sha1="c4d1959bd8802e06a75b879901f645cb5d375e7f"><name>Intrinsicgravity_THEA1200</name><subpath>Intrinsicgravity</subpath><slave_count>1</slave_count><slave_default>Intrinsicgravity.slave</slave_default><slave_libraries>False</slave_libraries><slave number="1"><filename>Intrinsicgravity.slave</filename><datapath /><custom></custom></slave><hardware>CHIPSET=AGA
+CPU=68040
+JIT=TRUE
+FAST_RAM=8
+PRIMARY_CONTROL=JOYSTICK
+PORT0=MOUSE
+PORT1=JOY
+SCREEN_AUTOHEIGHT=TRUE
+SCREEN_CENTERH=SMART
+SCREEN_CENTERV=SMART</hardware></game>
+	<game filename="FlukeA1200_AGA_THEA1200" sha1="c28008053cae5c6c92ea3b4e579245988cda1f24"><name>FlukeA1200_AGA_THEA1200</name><subpath>FlukeA1200_AGA</subpath><slave_count>1</slave_count><slave_default>FlukeA1200_AGA.slave</slave_default><slave_libraries>False</slave_libraries><slave number="1"><filename>FlukeA1200_AGA.slave</filename><datapath /><custom></custom></slave><hardware>CHIPSET=AGA
+CPU=68020
+JIT=FALSE
+FAST_RAM=8
+PRIMARY_CONTROL=JOYSTICK
+PORT0=MOUSE
+PORT1=JOY
+SCREEN_AUTOHEIGHT=TRUE
+SCREEN_CENTERH=SMART
+SCREEN_CENTERV=SMART</hardware></game>
+	<game filename="Fluke2_AGA_THEA1200" sha1="638b923d87297582ec7d76028e59dbb305be3a13"><name>Fluke2_AGA_THEA1200</name><subpath>Fluke2_AGA</subpath><slave_count>1</slave_count><slave_default>Fluke2_AGA.slave</slave_default><slave_libraries>False</slave_libraries><slave number="1"><filename>Fluke2_AGA.slave</filename><datapath /><custom></custom></slave><hardware>CHIPSET=AGA
+CPU=68020
+JIT=FALSE
+FAST_RAM=8
+PRIMARY_CONTROL=JOYSTICK
+PORT0=MOUSE
+PORT1=JOY
+SCREEN_AUTOHEIGHT=TRUE
+SCREEN_CENTERH=SMART
+SCREEN_CENTERV=SMART</hardware></game>
