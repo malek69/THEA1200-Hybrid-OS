@@ -1,0 +1,57 @@
+#!/bin/sh
+# run060.sh <game.cfg> - demo na 68060: 64-bit Amiberry 8 (JIT) z obrazem na /dev/fb0
+U=$(cd "$(dirname "$0")" && pwd)
+M=/tmp/a8root
+D=/tmp/run060
+exec >"$U/amiberry060.log" 2>&1
+HDF=$(grep '^hardfile2=' "$1" | tail -n 1)
+[ -n "$HDF" ] || { echo "brak hardfile2 w $1"; exit 2; }
+mkdir -p "$M" "$D"
+if [ ! -x "$M/bin/amiberry" ]; then
+    mount -t squashfs -o loop,ro "$U/thea_amiberry8_a53.sqxz" "$M" 2>/dev/null || {
+        L=$(losetup -f); losetup -r "$L" "$U/thea_amiberry8_a53.sqxz" && mount -t squashfs -o ro "$L" "$M"; }
+fi
+[ -x "$M/bin/amiberry" ] || { echo "nie moge zamontowac thea_amiberry8_a53.sqxz"; exit 3; }
+cp -f "$U/lib_aarch64/libthea_fb060.so" "$D/" || exit 4
+K=/usr/share/amiberry/kickstarts
+[ -r "$K/kick40068.A1200" ] || K="$U/../THEA1200/Kickstarts"
+cat > "$D/060.uae" <<CFG
+kickstart_rom_file=$K/kick40068.A1200
+chipset=aga
+chipset_compatible=A1200
+cpu_model=68060
+fpu_model=68060
+cpu_24bit_addressing=false
+cpu_compatible=false
+cycle_exact=false
+cpu_speed=max
+cpu_no_unimplemented=true
+fpu_no_unimplemented=true
+cachesize=16384
+compfpu=true
+chipmem_size=4
+fastmem_size=8
+z3mem_size=32
+immediate_blits=true
+fast_copper=true
+use_gui=no
+sound_output=normal
+sound_max_buff=8192
+joyport0=mouse
+joyport1=joy0
+joyport1mode=djoy
+amiberry.joyport_allow_quit=true
+$HDF
+CFG
+export HOME="$D" XDG_CONFIG_HOME="$D" XDG_RUNTIME_DIR="$D"
+export SDL_VIDEO_DRIVER=dummy SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
+export SDL_AUDIO_DRIVER=alsa SDL_AUDIODRIVER=alsa
+export SDL_GAMECONTROLLERCONFIG="03000000591c00002400000010010000,THEGamepad,a:b2,b:b1,x:b3,y:b0,back:b8,start:b9,leftshoulder:b4,rightshoulder:b5,leftx:a0,lefty:a1,platform:Linux,"
+uname -a
+"$M/lib64/ld-linux-aarch64.so.1" --library-path "$M/lib64" --preload "$D/libthea_fb060.so" \
+    "$M/bin/amiberry" --log -G -f "$D/060.uae"
+rc=$?
+echo "rc=$rc"
+free -m
+dmesg | tail -n 15
+exit $rc

@@ -1403,6 +1403,17 @@ static void keep_fpu(const char *cfg) {
     fclose(f);
 }
 
+/* Demo z cpu_model=68060 (ostatnia linia wygrywa) idzie przez run060.sh: 64-bit Amiberry 8 */
+static int cfg_wants_060(const char *cfg) {
+    char *b = read_file_alloc(cfg, 256 << 10, NULL), *p;
+    int w = 0;
+    if (!b) return 0;
+    for (p = b; p; p = strchr(p, '\n'), p = p ? p + 1 : NULL)
+        if (!strncmp(p, "cpu_model=", 10)) w = !strncmp(p + 10, "68060", 5);
+    free(b);
+    return w;
+}
+
 static void launch_item(const Item *it) {
     if (!it || !it->path) return;
     char cfg[512];
@@ -1552,6 +1563,12 @@ static void launch_item(const Item *it) {
         NULL
     };
     char **arg = use_full ? arg_full : arg_stock;
+    char run060[512], img060[512];
+    snprintf(run060, sizeof run060, "%s/HybridOS/run060.sh", g_usb);
+    snprintf(img060, sizeof img060, "%s/HybridOS/thea_amiberry8_a53.sqxz", g_usb);
+    char *arg_060[] = { "/bin/sh", run060, cfg, NULL };
+    int use_060 = cfg_wants_060(cfg) && !access(run060, R_OK) && !access(img060, R_OK);
+    if (use_060) { arg = arg_060; use_full = 0; }
 
     /* Zapisz kopie game.cfg do diagnostyki na USB */
     {
@@ -1563,7 +1580,7 @@ static void launch_item(const Item *it) {
             free(gb);
         }
     }
-    log_msg("launch: %s | emu=%s | model=%s | cfg=%s", it->name, use_full ? "full_usb" : "stock", model, cfg);
+    log_msg("launch: %s | emu=%s | model=%s | cfg=%s", it->name, use_060 ? "060" : use_full ? "full_usb" : "stock", model, cfg);
     video_shutdown();
 
     sync();
