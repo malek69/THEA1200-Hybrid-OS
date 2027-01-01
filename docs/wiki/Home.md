@@ -1,9 +1,11 @@
 # Wiki — THEA1200 Hybrid OS (`0.0.2-alpha`)
 
-Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwracalnego softmodu z USB (`TimeMachine`, zero zapisów na eMMC) na czystej licencji **`MIT`**.
+Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwracalnego softmodu z USB (`TimeMachine`, zero zapisów na eMMC) z własnym kodem na licencji **`MIT`**.
 
 ## Spis treści i indeks dokumentacji
 - **[Instrukcja obsługi ze zrzutami](Instrukcja.md)** — instalacja, pierwsze uruchomienie, sterowanie, filtry, ustawienia
+- **[Emulatory STOCK, FULL, 060](Emulatory.md)**
+- **[Rozwiązywanie problemów](Rozwiazywanie-problemow.md)**
 - **[Demka na 68060](060.md)** — jak działają, wyjście, wydajność, log
 - [Audyt przed 0.0.2](audyty/AUDYT_0.0.2.md) • [Audyt wcześniejszy](audyty/AUDYT.md)
 - [Wirtualna THEA1200](../../virtual/README.md) • [Zrzuty pamięci konsoli](../../virtual/DUMPS.md)
@@ -18,13 +20,13 @@ Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwrac
 - [Testy na żywym `THEA1200`, logi i Roadmap](Tests-and-Logs.md) — co działa, co czeka na test pod `0.0.2`, diagnostyka
 
 ## Szybkie linki do repozytorium
-- [README projektu](../../README.md) | [Changelog](../../CHANGELOG.md) | [Licencje (`MIT`)](../../THIRD_PARTY_NOTICES.md) | [LICENSE](../../LICENSE)
+- [README projektu](../../README.md) | [Changelog](../../CHANGELOG.md) | [Licencje](../../THIRD_PARTY_NOTICES.md) | [LICENSE](../../LICENSE)
 - [Wydania (Releases)](https://github.com/malek69/THEA1200-Hybrid-OS/releases)
 
-## Najważniejsze fakty (`v0.0.1` + zmiany `origin/main`)
+## Najważniejsze fakty
 - **Sprzęt docelowy:** `THEA1200` (`Allwinner H6`, `4× Cortex-A53`, `471 MB RAM`, `Mali-T720`, `Linux 3.10.65`).
 - **Karuzela:** `32-bit armhf`, `134 KB` (`-O3 -mcpu=cortex-a53 -mfpu=neon-vfpv4`), sprzętowy backend **`EGL/GLESv2` (`Mali-T720`)**, ring-cache `16` okładek w RAM, dekodery `stb_image.h` + własny `IFF/ILBM`.
 - **Ekstraktor 100% offline:** szybki skan `0..Z` na samym `THEA1200` (`AGS`: `4 909`, `AMiNIMiga`: `1 459`, `AmigaVision`: `4 075`, `covers_ags.tar`: `4 251` okładek `.iff`).
 - **Bazy danych:** `metadata.db` (**`13 254` wpisów**: `LaunchBox` + `AGS` + `Demozoo` + `Top200`) oraz `whdload_db.xml` (**`11 454` gier**) z automatycznym backupem `whdload_db.xml.retro_orig`.
 - **Bezpieczeństwo:** `TimeMachine` — **zero zapisów na `/dev/nandb` / eMMC**. Po wyjęciu pendrive'a konsola wraca do stanu fabrycznego.
-- **Licencja:** **100% `MIT`** — zero kodu `AGM`/`GPLv3`, zero ROM-ów, zero paczek gier.
+- **Licencja:** kod projektu `MIT`, emulatory FULL i 060 w paczce `GPL-3.0`; zero ROM-ów i paczek gier.

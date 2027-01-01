@@ -3,7 +3,8 @@
 **Lekki, odwracalny softmod z USB dla konsoli THEA1200 (`Allwinner H6`, `4× Cortex-A53`, `471 MB RAM`, `Mali-T720`, `Linux 3.10.65`).**
 
 > **100% bezpiecznie (`TimeMachine`):** zero zapisów na eMMC konsoli. Po wyjęciu pendrive'a THEA1200 wraca do stanu fabrycznego.
-> **100% licencja `MIT`:** zero kodu `AGM`/`GPLv3`, zero ROM-ów i zero paczek gier w repozytorium.
+> **Kod projektu na licencji `MIT`.** Dołączone w paczce emulatory FULL i 060 są na `GPL-3.0`. Bez ROM-ów i paczek gier.
+> **Wersja alfa:** karuzela działa na konsoli, FULL i 060 są eksperymentalne.
 
 ## Cała dokumentacja w jednym miejscu
 
@@ -24,11 +25,22 @@ Wszystkie instrukcje (układ USB, pierwsze uruchomienie offline, dodawanie włas
 
 ## Szybki start
 
-1. Pobierz paczkę `THEA1200_Hybrid_OS_v0.0.1.zip` z [Releases](https://github.com/malek69/THEA1200-Hybrid-OS/releases) i rozpakuj ją do katalogu głównego pendrive'a USB z oficjalną paczką [THEA1200 WHDLoad](https://retrogames.biz/support/thea1200/whdload/) (**wymagana**: bez niej konsola nie widzi zawartości pendrive'a).
+1. Pobierz paczkę `THEA1200_Hybrid_OS_0.0.2-alpha.zip` z [Releases](https://github.com/malek69/THEA1200-Hybrid-OS/releases) i rozpakuj ją do katalogu głównego pendrive'a USB z oficjalną paczką [THEA1200 WHDLoad](https://retrogames.biz/support/thea1200/whdload/) (**wymagana**: bez niej konsola nie widzi zawartości pendrive'a).
 2. Opcjonalnie wrzuć swoje paczki (`AGS` / `MegaAGS`, `AMiNIMiga`, `AmigaVision`) oraz luźne gry/dema do `Games/`, `Demos/`, `ADF/`, `WHDLoad/`.
 3. Uruchom `AutoStart_HybridOS.adf` z poziomu `Media Access` na THEA1200 i przejdź przez kreator pierwszego uruchomienia (100% offline).
 
-## Najważniejsze cechy (`v0.0.1`)
+**Przy pełnych paczkach (`AGS`, `AMiNIMiga`, `AmigaVision`) pierwsze uruchomienie, z budową bazy i okładek, trwa około 10 minut.** To jednorazowe, nie wyłączaj konsoli.
+
+## Trzy emulatory
+| Emulator | Do czego |
+|---|---|
+| **STOCK** | wbudowany w konsolę, domyślny |
+| **FULL** | Amiberry-Lite z paczki, gdy coś nie działa na STOCK |
+| **060** | Amiberry 8 z paczki, dema na 68060 (HDF) |
+
+Opis i wymagania: [docs/wiki/Emulatory.md](docs/wiki/Emulatory.md). Kłopoty: [Rozwiązywanie problemów](docs/wiki/Rozwiazywanie-problemow.md).
+
+## Najważniejsze cechy
 
 - **Natywna karuzela `32-bit armhf` (`EGL/GLESv2`, `Mali-T720`, `~134 KB`, `MIT`)** — płynna praca, ring-cache `16` okładek w RAM, dekoder PNG/JPG (`stb_image.h`) oraz amigowego IFF/ILBM.
 - **Pełna obsługa pada `THEGamepad`** — zakładki `All | Fav | Games | Demos | Apps | WHD | ADF | HDF`, klawiatura ekranowa `SZUKAJ`, wielokrotne filtry `AND`, mapowanie pada `CD32 → THEGamepad` (`GUIDE = Play`).
@@ -40,5 +52,5 @@ Wszystkie instrukcje (układ USB, pierwsze uruchomienie offline, dodawanie włas
 ## Pozostałe pliki repozytorium
 - [docs/wiki/Home.md](docs/wiki/Home.md) — **kompletna dokumentacja**
 - [CHANGELOG.md](CHANGELOG.md) — historia zmian
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — audyt licencji (`MIT`)
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — licencje, w tym emulatorów
 - [LICENSE](LICENSE) — licencja `MIT`

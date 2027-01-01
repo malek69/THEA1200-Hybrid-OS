@@ -1,6 +1,6 @@
 # Licencje i noty prawne — THEA1200 Hybrid OS
 
-Całe repozytorium **THEA1200 Hybrid OS** jest objęte czystą licencją **MIT License** (zobacz [LICENSE](LICENSE)) — **zero kodu GPLv3 w repozytorium**.
+Kod **THEA1200 Hybrid OS** jest objęty licencją **MIT** (zobacz [LICENSE](LICENSE)). Wyjątek: łata `hybrid_os/build/amiberry-lite-thea1200.patch` (zmiana w Amiberry-Lite) i tekst `GPL-3.0.txt` podlegają `GPL-3.0`.
 
 ## 1. Autorski kod projektu (MIT)
 - `hybrid_os/launcher/gui/hybridos_carousel.c` — własna natywna karuzela (`32-bit armhf`, `SDL2` + `malifb` + `THEGamepad`, wielokrotne filtry `AND`, skanowanie USB, `prepare_pack_slave()`).
