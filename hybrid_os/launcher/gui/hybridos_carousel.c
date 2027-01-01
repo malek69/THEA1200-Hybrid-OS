@@ -1678,10 +1678,26 @@ static int cfg_wants_060(const char *cfg) {
     return w;
 }
 
-/* Czy ten tytul naprawde ruszy na 68060 (tylko HDF) */
+static int lha_find_slave(const char *path, char *dir, size_t dcap, char *name, size_t ncap,
+                          char *exe, size_t ecap);
+
+/* Luzne .lha z samym .exe (bez .slave) - uruchamiane na 060; wynik ostatniego sprawdzenia */
+static int lha_is_060(const Item *it) {
+    static const char *last; static int res;
+    if (it->type != T_WHD || it->slave || !it->path) return 0;
+    if (it->path != last) {
+        char d[256] = "", n[256] = "", e[300] = "";
+        res = !lha_find_slave(it->path, d, sizeof d, n, sizeof n, e, sizeof e) && e[0];
+        last = it->path;
+    }
+    return res;
+}
+
+/* Czy ten tytul naprawde ruszy na 68060 (HDF albo .lha z samym .exe) */
 static int item_runs_060(const Item *it, const GameCfg *uc, int has_uc) {
-    if (!it || it->type != T_HDF) return 0;
-    if (!have_060()) return 0;
+    if (!it || !have_060()) return 0;
+    if (it->type == T_WHD && lha_is_060(it)) return !(has_uc && uc->emu_ver == 1);
+    if (it->type != T_HDF) return 0;
     if (has_uc && (uc->emu_ver == 1 || uc->emu_ver == 2) && uc->src_mode == 1 && find_game_cfg_idx(uc->key) >= 0) return 0;
     if (has_uc && (uc->cpu == 5 || (!uc->cpu && uc->profile == 6))) return 1;
     if (has_uc && (uc->cpu || uc->profile)) return 0;
@@ -1694,7 +1710,7 @@ static int item_runs_060(const Item *it, const GameCfg *uc, int has_uc) {
 
 static int item_is_060(const Item *it) {
     if (strstr(it->name, "060")) return 1;
-    if (it->type != T_HDF) return 0;
+    if (it->type != T_HDF && !lha_is_060(it)) return 0;
     GameCfg c; int o = 0;
     int h = resolve_item_cfg(it, &c, &o);
     return item_runs_060(it, &c, h);
@@ -2521,7 +2537,7 @@ static void draw_info(int rx, int y, int bottom, const Item *cur) {
     if (cur->year > 0) snprintf(rok, sizeof rok, "%d", cur->year);
     snprintf(paczka, sizeof paczka, "%s, %s", cur->source ? cur->source : "USB", fmt);
     const char *cpu = "wg ustawien";
-    if (item_is_060(cur)) cpu = cur->type == T_HDF ? "68060" : "68040 (060: HDF)";
+    if (item_is_060(cur)) cpu = cur->type == T_HDF || lha_is_060(cur) ? "68060" : "68040 (060: HDF)";
     else {
         GameCfg c; int o = 0;
         if (resolve_item_cfg(cur, &c, &o) && c.profile > 0) cpu = ED_PROFS[c.profile];
