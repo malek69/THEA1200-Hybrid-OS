@@ -176,8 +176,8 @@ static void apply_user_cfg_to_file(const Item *it, const GameCfg *uc, const char
     else if (uc->profile >= 3) *pmodel = "A1200R310";
     FILE *uf = fopen(cfg, "a");
     if (!uf) return;
-    if (uc->profile == 1) fprintf(uf, "chipset=ocs\ncpu_model=68000\ncpu_speed=real\ncachesize=0\n");
-    else if (uc->profile == 2) fprintf(uf, "chipset=ecs_agnus\ncpu_model=68000\ncpu_speed=real\ncachesize=0\n");
+    if (uc->profile == 1) fprintf(uf, "chipset=ocs\ncpu_model=68000\nz3mem_size=0\ncpu_speed=real\ncachesize=0\n");
+    else if (uc->profile == 2) fprintf(uf, "chipset=ecs_agnus\ncpu_model=68000\nz3mem_size=0\ncpu_speed=real\ncachesize=0\n");
     else if (uc->profile == 3) fprintf(uf, "chipset=aga\ncpu_model=68020\ncpu_speed=max\ncachesize=0\n");
     else if (uc->profile == 4) fprintf(uf, "chipset=aga\ncpu_model=68040\ncpu_speed=max\ncachesize=16384\namiberry.force_jit=true\n");
     else if (uc->profile == 5) fprintf(uf, "chipset=aga\ncpu_model=68020\njoyport1mode=cd32joy\n");
@@ -187,7 +187,7 @@ static void apply_user_cfg_to_file(const Item *it, const GameCfg *uc, const char
     else if (uc->mem_preset == 4) fprintf(uf, "chipmem_size=4\nfastmem_size=8\nz3mem_size=32\nz3mem_start=0x40000000\n");
     else if (uc->mem_preset == 5) fprintf(uf, "chipmem_size=4\nfastmem_size=8\nz3mem_size=64\nz3mem_start=0x40000000\n");
     const char *cpus[] = {"", "68000", "68020", "68030", "68040", "68060"};
-    if (uc->cpu >= 1 && uc->cpu <= 5) fprintf(uf, "cpu_model=%s\n", cpus[uc->cpu]);
+    if (uc->cpu == 1) fprintf(uf, "cpu_model=68000\nz3mem_size=0\n"); else if (uc->cpu >= 2 && uc->cpu <= 5) fprintf(uf, "cpu_model=%s\n", cpus[uc->cpu]);
     if (uc->speed == 1) fprintf(uf, "cpu_speed=real\n"); else if (uc->speed == 2) fprintf(uf, "cpu_speed=max\n");
     if (uc->jit == 1) fprintf(uf, "cachesize=0\namiberry.force_jit=false\n");
     else if (uc->jit == 2) fprintf(uf, "cachesize=8192\namiberry.force_jit=true\n");

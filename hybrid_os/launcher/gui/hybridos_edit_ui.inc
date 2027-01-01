@@ -10,7 +10,7 @@ static void draw_card_cfg_badge(int rx, const Item *cur) {
     draw_badge(rx + 20, LIST_Y + 473, src_lbl, src_col, COL_WHITE, 1);
     draw_badge(rx + 318, LIST_Y + 473, is_f ? "FULL" : "STOCK", is_f ? COL_BTN_A : COL_DIM, COL_WHITE, 1);
     char csum[96];
-    snprintf(csum, sizeof csum, "%s | %s | %s | [C/F3] Edytuj",
+    snprintf(csum, sizeof csum, "%s | %s | %s | [MENU/C] Edytuj",
         (hc && cc.profile > 0) ? ED_PROFS[cc.profile] : (cur->arch ? cur->arch : "A1200"),
         (hc && cc.oc_mode == 1) ? "1488MHz" : "OC 1.8G",
         (cur->type == T_WHD) ? "LHA" : (cur->type == T_HDF) ? "HDF" : "ADF");
@@ -57,7 +57,7 @@ static void draw_edit_overlay(void) {
         draw_text(x + 36, ry + (g_ed.adv ? 8 : 16), labels[i], sc, on ? COL_WHITE : COL_TEXT, 440);
         draw_badge(x + 485, ry + (g_ed.adv ? 3 : 10), val, (i == 7) ? COL_BTN_A : (on ? COL_PICK_HI : COL_PANEL2), COL_WHITE, sc);
     }
-    draw_text(x + 28, y + h - 28, "[L/R] Zmien wartosc   [TAB/L1/R1] Prosty <-> Zaawansowany   [A/ENTER] Zapisz   [B/ESC] Powrot", 1, COL_MUTED, 940);
+    draw_text(x + 28, y + h - 28, "[D-Pad] Wybor/Zmiana   [L1/R1] Prosty/Zaaw.   [A] Zapisz   [B] Powrot", 1, COL_MUTED, 940);
 }
 
 static void handle_edit_action(char act) {

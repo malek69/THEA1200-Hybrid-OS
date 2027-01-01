@@ -2231,6 +2231,7 @@ static void extract_all_packs_offline(void) {
 #include "hybridos_edit_ui.inc"
 static void draw_menu_overlay(void) {
     static const char *const items[] = {
+        "Ustawienia gry i Bazy THEA1200",
         "Filtry (dodaj / usun)",
         "Wyciagnij dane z paczek (offline)",
         "Odswiez USB / przebuduj dane",
@@ -2240,26 +2241,27 @@ static void draw_menu_overlay(void) {
         "Linux Desktop & Settings (64-bit)",
         "Wyjdz z Hybrid OS"
     };
-    int n = 8, x = 280, y = 98, w = 720, h = 520;
+    int n = 9, x = 280, y = 74, w = 720, h = 568;
     fill_rrect(x, y, w, h, 18, COL_PANEL);
-    draw_text(x + 36, y + 26, "MENU HYBRIDOS v0.0.1", 2, COL_CYAN_HI, 0);
-    fill_rect(x + 36, y + 58, w - 72, 2, COL_CYAN);
+    draw_text(x + 36, y + 24, "MENU HYBRIDOS v0.0.1", 2, COL_CYAN_HI, 0);
+    fill_rect(x + 36, y + 54, w - 72, 2, COL_CYAN);
     for (int i = 0; i < n; i++) {
-        int ry = y + 82 + i * 49;
+        int ry = y + 74 + i * 52;
         int on = (i == g_menu_at);
         if (on) {
-            fill_rrect(x + 24, ry, w - 48, 42, 10, COL_PICK);
-            fill_rect(x + 26, ry + 8, 4, 26, COL_CYAN_HI);
+            fill_rrect(x + 24, ry, w - 48, 44, 10, COL_PICK);
+            fill_rect(x + 26, ry + 8, 4, 28, COL_CYAN_HI);
         }
-        draw_text(x + 42, ry + 13, items[i], 2, on ? COL_WHITE : COL_TEXT, 0);
-        if (i == 3) draw_badge(x + w - 120, ry + 7, SORT_NAMES[g_sort], COL_PANEL2, COL_CYAN_HI, 2);
-        if (i == 5) draw_badge(x + w - 118, ry + 7, g_use_full_emu ? "FULL" : "STOCK", g_use_full_emu ? COL_BTN_A : COL_PANEL2, COL_WHITE, 2);
-        if (i == 0 && g_nfilters) {
+        draw_text(x + 42, ry + 14, items[i], 2, on ? COL_WHITE : COL_TEXT, 0);
+        if (i == 0) draw_badge(x + w - 134, ry + 8, "PROSTY/ZAAW", COL_BTN_A, COL_WHITE, 1);
+        if (i == 4) draw_badge(x + w - 120, ry + 8, SORT_NAMES[g_sort], COL_PANEL2, COL_CYAN_HI, 2);
+        if (i == 6) draw_badge(x + w - 118, ry + 8, g_use_full_emu ? "FULL" : "STOCK", g_use_full_emu ? COL_BTN_A : COL_PANEL2, COL_WHITE, 2);
+        if (i == 1 && g_nfilters) {
             char b[24]; snprintf(b, sizeof b, "%d aktyw.", g_nfilters);
-            draw_badge(x + w - 150, ry + 7, b, COL_PICK_HI, COL_WHITE, 2);
+            draw_badge(x + w - 150, ry + 8, b, COL_PICK_HI, COL_WHITE, 2);
         }
-        if (i == 1) draw_badge(x + w - 88, ry + 7, "F10", COL_AMBER, COL_WHITE, 2);
-        if (i == 2) draw_badge(x + w - 78, ry + 7, "F5", COL_PANEL2, COL_MUTED, 2);
+        if (i == 2) draw_badge(x + w - 88, ry + 8, "F10", COL_AMBER, COL_WHITE, 2);
+        if (i == 3) draw_badge(x + w - 78, ry + 8, "F5", COL_PANEL2, COL_MUTED, 2);
     }
 }
 
@@ -2463,13 +2465,13 @@ static void handle_action(char act) {
         else if (act == 'C' && g_nview > 0) open_item_editor(g_view[g_sel]);
         else if (act == 'A' && g_nview > 0) launch_item(g_view[g_sel]);
     } else if (g_page == PAGE_MENU) {
-        if (act == 'U') g_menu_at = (g_menu_at + 7) % 8;
-        else if (act == 'D') g_menu_at = (g_menu_at + 1) % 8;
+        if (act == 'U') g_menu_at = (g_menu_at + 8) % 9;
+        else if (act == 'D') g_menu_at = (g_menu_at + 1) % 9;
         else if (act == 'B' || act == 'M') g_page = PAGE_LIST;
-        else if ((act == 'L' || act == 'R') && g_menu_at == 3) {
+        else if ((act == 'L' || act == 'R') && g_menu_at == 4) {
             g_sort = (SortMode)((g_sort + (act == 'L' ? SORT_N - 1 : 1)) % SORT_N);
             rebuild_view();
-        } else if ((act == 'L' || act == 'R') && g_menu_at == 5) {
+        } else if ((act == 'L' || act == 'R') && g_menu_at == 6) {
             g_use_full_emu = !g_use_full_emu;
             if (*g_usb) {
                 char em[512]; snprintf(em, sizeof em, "%s/HybridOS/emu_mode.txt", g_usb);
@@ -2477,12 +2479,13 @@ static void handle_action(char act) {
             }
             show_toast("Emulator: %s", g_use_full_emu ? "FULL (USB armhf)" : "STOCK (THEA1200)");
         } else if (act == 'A') {
-            if (g_menu_at == 0) g_page = PAGE_FILTERS;
-            else if (g_menu_at == 1) { extract_all_packs_offline(); g_page = PAGE_LIST; }
-            else if (g_menu_at == 2) { rescan_usb(); g_page = PAGE_LIST; }
-            else if (g_menu_at == 3) { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
-            else if (g_menu_at == 4) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
-            else if (g_menu_at == 5) {
+            if (g_menu_at == 0 && g_nview > 0) open_item_editor(g_view[g_sel]);
+            else if (g_menu_at == 1) g_page = PAGE_FILTERS;
+            else if (g_menu_at == 2) { extract_all_packs_offline(); g_page = PAGE_LIST; }
+            else if (g_menu_at == 3) { rescan_usb(); g_page = PAGE_LIST; }
+            else if (g_menu_at == 4) { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
+            else if (g_menu_at == 5) { g_search[0] = 0; g_search_len = 0; g_page = PAGE_SEARCH; }
+            else if (g_menu_at == 6) {
                 g_use_full_emu = !g_use_full_emu;
                 if (*g_usb) {
                     char em[512]; snprintf(em, sizeof em, "%s/HybridOS/emu_mode.txt", g_usb);
@@ -2490,8 +2493,8 @@ static void handle_action(char act) {
                 }
                 show_toast("Emulator: %s", g_use_full_emu ? "FULL (USB armhf)" : "STOCK (THEA1200)");
             }
-            else if (g_menu_at == 6) { g_exit_code = 77; g_quit = 1; }
-            else if (g_menu_at == 7) { g_exit_code = 0; g_quit = 1; }
+            else if (g_menu_at == 7) { g_exit_code = 77; g_quit = 1; }
+            else if (g_menu_at == 8) { g_exit_code = 0; g_quit = 1; }
         }
     } else if (g_page == PAGE_EDIT) {
         handle_edit_action(act);
