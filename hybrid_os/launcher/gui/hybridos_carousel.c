@@ -1556,6 +1556,20 @@ static void keep_fpu(const char *cfg) {
     fclose(f);
 }
 
+/* FULL startuje z 24-bitowym adresowaniem i gubi pamiec Zorro III (Last Train: blad ExpMem) */
+static void keep_z3(const char *cfg) {
+    char *b = read_file_alloc(cfg, 256 << 10, NULL), *p;
+    int z3 = 0;
+    if (!b) return;
+    for (p = b; p; p = strchr(p, '\n'), p = p ? p + 1 : NULL)
+        if (!strncmp(p, "z3mem_size=", 11)) z3 = atoi(p + 11);
+    free(b);
+    FILE *f = z3 > 0 ? fopen(cfg, "a") : NULL;
+    if (!f) return;
+    fprintf(f, "\ncpu_24bit_addressing=false\n");
+    fclose(f);
+}
+
 /* Demo z cpu_model=68060 (ostatnia linia wygrywa) idzie przez run060.sh: 64-bit Amiberry 8 */
 static int cfg_wants_060(const char *cfg) {
     char *b = read_file_alloc(cfg, 256 << 10, NULL), *p;
@@ -1777,6 +1791,7 @@ static void launch_item(const Item *it) {
         no060 = it->type != T_HDF ? 1 : 2;
     }
     keep_fpu(cfg);
+    if (use_full) keep_z3(cfg);
     if (use_full && access(full_run, X_OK)) {
         long flen = 0;
         char *fbuf = read_file_alloc(full_emu, 16 << 20, &flen);

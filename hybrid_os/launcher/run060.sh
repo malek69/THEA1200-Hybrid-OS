@@ -18,6 +18,14 @@ fi
 cp -f "$U/lib_aarch64/libthea_fb060.so" "$D/" || exit 4
 K=/usr/share/amiberry/kickstarts
 [ -r "$K/kick40068.A1200" ] || K="$U/../THEA1200/Kickstarts"
+# Demo do RAM: na starcie czyta najwiecej, a pendrive przycina emulacje (tylko male HDF;
+# zapisy dema na dysk po wyjsciu przepadaja)
+P=${HDF#*:}; P=${P%%,*}
+rm -f "$D/demo.hdf"
+if [ -f "$P" ] && [ "$(wc -c < "$P")" -le 67108864 ] && cp "$P" "$D/demo.hdf"; then
+    HDF=${HDF%%"$P"*}$D/demo.hdf${HDF#*"$P"}
+    echo "[ram] $P wczytane do RAM"
+fi
 cat > "$D/060.uae" <<CFG
 kickstart_rom_file=$K/kick40068.A1200
 chipset=aga
@@ -36,12 +44,8 @@ chipmem_size=4
 fastmem_size=8
 z3mem_size=32
 immediate_blits=true
-gfx_resolution=lores
-gfx_linemode=none
 fast_copper=true
 cpu_threaded=false
-collision_level=none
-sound_interpol=none
 use_gui=no
 sound_output=normal
 sound_max_buff=8192
@@ -58,9 +62,17 @@ export SDL_VIDEO_DRIVER=dummy SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
 export SDL_AUDIO_DRIVER=alsa SDL_AUDIODRIVER=alsa
 export SDL_GAMECONTROLLERCONFIG="03000000591c00002400000010010000,THEGamepad,a:b2,b:b1,x:b3,y:b0,back:b8,start:b9,leftshoulder:b4,rightshoulder:b5,leftx:a0,lefty:a1,platform:Linux,"
 uname -a
+C=/sys/devices/system/cpu/cpufreq/policy0
+( while :; do
+    echo "[cpu] $(cat $C/scaling_cur_freq 2>/dev/null) kHz, $(cat $C/scaling_governor 2>/dev/null), temp $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)"
+    sleep 5
+  done ) &
+MON=$!
 "$M/lib64/ld-linux-aarch64.so.1" --library-path "$M/lib64" --preload "$D/libthea_fb060.so" \
     "$M/bin/amiberry" --log -G -f "$D/060.uae"
 rc=$?
+kill "$MON" 2>/dev/null
+rm -f "$D/demo.hdf"
 echo "rc=$rc"
 free -m
 dmesg | tail -n 15
