@@ -40,7 +40,6 @@ gfx_resolution=lores
 gfx_linemode=none
 fast_copper=true
 cpu_threaded=false
-gfx_framerate=2
 collision_level=none
 sound_interpol=none
 use_gui=no
