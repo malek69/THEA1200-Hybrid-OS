@@ -114,7 +114,7 @@ typedef enum { T_WHD = 0, T_ADF, T_HDF } ItemType;
 typedef enum { C_GAME = 0, C_DEMO, C_APP } ItemCat;
 typedef enum { TAB_ALL = 0, TAB_FAV, TAB_GAMES, TAB_DEMOS, TAB_APPS, TAB_WHD, TAB_ADF, TAB_HDF, TAB_N } Tab;
 typedef enum { SORT_AZ = 0, SORT_ZA, SORT_YR_NEW, SORT_YR_OLD, SORT_PACK, SORT_N } SortMode;
-typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH, PAGE_WELCOME, PAGE_EDIT, PAGE_HELP, PAGE_CONFIRM, PAGE_SLOTS } Page;
+typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH, PAGE_WELCOME, PAGE_EDIT, PAGE_HELP, PAGE_CONFIRM, PAGE_SLOTS, PAGE_SAVE } Page;
 enum { CFM_EXTRACT = 1, CFM_LINUX, CFM_EXIT, CFM_SAVE, CFM_RESTORE };
 
 typedef struct {
@@ -1758,11 +1758,43 @@ static void state_dir(const Item *it, char *out, size_t n) {
     snprintf(out, n, "%s/HybridOS/saves/%s_%d", g_usb, name, (int)it->type);
 }
 
+static int g_slot_full; /* czy okno zapisow dotyczy FULL czy stocka */
+
+static int item_wants_full(const Item *it) {
+    char emu[600]; GameCfg c; int orig = 0;
+    snprintf(emu, sizeof emu, "%s/HybridOS/amiberry_lite_mali_armhf", g_usb);
+    int want = g_use_full_emu;
+    if (resolve_item_cfg(it, &c, &orig)) { if (c.emu_ver == 1) want = 0; else if (c.emu_ver == 2) want = 1; }
+    return want && !access(emu, R_OK);
+}
+
 static time_t slot_time(const Item *it, int slot) {
     char d[600], p[640]; struct stat st;
     state_dir(it, d, sizeof d);
-    snprintf(p, sizeof p, "%s/slot%d.uss", d, slot);
+    snprintf(p, sizeof p, "%s/slot%d%s.uss", d, slot, g_slot_full ? "" : ".stock");
     return stat(p, &st) == 0 && st.st_size > 0 ? st.st_mtime : 0;
+}
+
+static int copy_state(const char *from, const char *to) {
+    char tmp[700], buf[65536]; size_t n; int ok = 1;
+    FILE *a = fopen(from, "rb"); if (!a) return 0;
+    snprintf(tmp, sizeof tmp, "%s.tmp", to);
+    FILE *b = fopen(tmp, "wb"); if (!b) { fclose(a); return 0; }
+    while ((n = fread(buf, 1, sizeof buf, a)) > 0) if (fwrite(buf, 1, n, b) != n) { ok = 0; break; }
+    if (ferror(a)) ok = 0;
+    fclose(a);
+    if (fclose(b)) ok = 0;
+    if (ok && rename(tmp, to)) ok = 0;
+    if (!ok) unlink(tmp);
+    return ok;
+}
+
+/* Stock zapisuje stan przy wyjsciu (-ssoe) do /tmp/amiberry/restore.*, jak w oryginalnym menu */
+static const char *const STK_EXT[3] = { "uss", "uae", "png" };
+static long long stock_stamp(void) {
+    struct stat st;
+    if (stat("/tmp/amiberry/restore.uss", &st) || !st.st_size) return 0;
+    return (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
 }
 
 static void launch_item(const Item *it) {
@@ -1910,6 +1942,18 @@ static void launch_item(const Item *it) {
         char up[600]; snprintf(up, sizeof up, "%s/HybridOS/saves", g_usb);
         mkdir(up, 0755); mkdir(sdir, 0755);
     }
+    int stock_restore = 0;
+    if (resume && !use_full) {
+        mkdir("/tmp/amiberry", 0755);
+        stock_restore = 1;
+        for (int i = 0; i < 2; i++) { /* uss i uae sa konieczne */
+            char a[700], b[64];
+            snprintf(a, sizeof a, "%s/slot%d.stock.%s", sdir, resume, STK_EXT[i]);
+            snprintf(b, sizeof b, "/tmp/amiberry/restore.%s", STK_EXT[i]);
+            if (!copy_state(a, b)) stock_restore = 0;
+        }
+        if (!stock_restore) show_toast("Nie udalo sie wczytac zapisu");
+    }
 
     char *arg_stock[] = {
         "/usr/bin/amiberry", "-G", "-ssoe",
@@ -1921,8 +1965,13 @@ static void launch_item(const Item *it) {
         "-s", "amiberry.allow_escape_quit_reset=yes",
         "-s", "amiberry.quit_key_hold_time=0",
         "-s", "amiberry.joyport_allow_quit=yes",
+        NULL, /* miejsce na -restore */
         NULL
     };
+    if (stock_restore) {
+        int n = 0; while (arg_stock[n]) n++;
+        arg_stock[n] = "-restore";
+    }
     char cfg_full[512]; snprintf(cfg_full, sizeof cfg_full, "%s/game_full.uae", g_here);
     if (use_full) {
         /* Ten sam katalog co Amiberry stock; nieistniejaca sciezka = FULL konczy sie kodem 1 */
@@ -1984,6 +2033,7 @@ static void launch_item(const Item *it) {
     set_cpu_turbo(has_ucfg && ucfg.oc_mode == 2 ? 2 : 1); /* 1800 MHz tylko na zyczenie */
     char alog[512]; snprintf(alog, sizeof alog, "%s/HybridOS/%s", g_usb, use_full ? "amiberry_full.log" : "amiberry_last.log");
     time_t t0 = time(NULL);
+    long long stamp0 = stock_stamp();
     pid_t pid = fork();
     if (pid == 0) {
         int lfd = open(alog, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -2012,6 +2062,9 @@ static void launch_item(const Item *it) {
     set_cpu_turbo(0);
     int rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
     log_msg("amiberry rc=%d (raw=%d) for %s after %ld s", rc, st, it->name, (long)(time(NULL) - t0));
+    if (!use_full && !use_060 && stock_stamp() && stock_stamp() != stamp0) {
+        g_slot_item = it; g_slot_full = 0; g_slot_at = 0; g_page = PAGE_SAVE;
+    }
     if (use_full || rc != 0) {
         char dlog[600]; snprintf(dlog, sizeof dlog, "%s/HybridOS/linux_diag.log", g_usb);
         FILE *df = fopen(dlog, "w");
@@ -2818,6 +2871,7 @@ static int slot_rows(int *slots) {
 
 static void start_item(const Item *it) {
     g_slot_item = it; g_slot_at = 0; g_resume_slot = 0;
+    g_slot_full = item_wants_full(it);
     int slots[SLOT_N + 1];
     if (slot_rows(slots) > 1) g_page = PAGE_SLOTS;
     else launch_item(it);
@@ -2852,6 +2906,50 @@ static void slots_action(char act) {
     else if (act == 'D') g_slot_at = (g_slot_at + 1) % n;
     else if (act == 'B') g_page = PAGE_LIST;
     else if (act == 'A') { g_page = PAGE_LIST; g_resume_slot = slots[g_slot_at]; launch_item(g_slot_item); }
+}
+
+/* Po wyjsciu ze stocka: do ktorego slotu zapisac */
+static void draw_save_overlay(void) {
+    int x = 300, y = 150, w = 680, h = 420;
+    fill_rrect(x - 4, y - 4, w + 8, h + 8, 20, COL_CYAN);
+    fill_rrect(x, y, w, h, 18, COL_PANEL);
+    draw_text(x + 40, y + 30, "ZAPISAC GRE?", 3, COL_WHITE, w - 60);
+    draw_text(x + 40, y + 72, g_slot_item->name, 2, COL_MUTED, w - 80);
+    for (int i = 0; i <= SLOT_N; i++) {
+        char line[64] = "NIE ZAPISUJ";
+        if (i) {
+            time_t t = slot_time(g_slot_item, i); struct tm tm;
+            if (t) { localtime_r(&t, &tm); snprintf(line, sizeof line, "SLOT %d    %02d.%02d.%d  %02d:%02d  (nadpisz)", i,
+                     tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900, tm.tm_hour, tm.tm_min); }
+            else snprintf(line, sizeof line, "SLOT %d    PUSTY", i);
+        }
+        int ry = y + 110 + i * 46;
+        if (i == g_slot_at) fill_rrect(x + 30, ry, w - 60, 40, 10, COL_PICK);
+        draw_text(x + 50, ry + 12, line, 2, i == g_slot_at ? COL_WHITE : COL_TEXT, w - 100);
+    }
+    int hx = draw_pad_hint(x + 40, y + h - 50, "A", COL_BTN_A, "WYBIERZ");
+    draw_pad_hint(hx + 30, y + h - 50, "B", COL_RED, "NIE ZAPISUJ");
+}
+
+static void save_action(char act) {
+    if (act == 'U') g_slot_at = (g_slot_at + SLOT_N) % (SLOT_N + 1);
+    else if (act == 'D') g_slot_at = (g_slot_at + 1) % (SLOT_N + 1);
+    else if (act == 'B' || (act == 'A' && !g_slot_at)) g_page = PAGE_LIST;
+    else if (act == 'A') {
+        char d[600], up[600]; int ok = 1;
+        state_dir(g_slot_item, d, sizeof d);
+        snprintf(up, sizeof up, "%s/HybridOS/saves", g_usb);
+        mkdir(up, 0755); mkdir(d, 0755);
+        for (int i = 0; i < 3; i++) {
+            char a[64], b[700];
+            snprintf(a, sizeof a, "/tmp/amiberry/restore.%s", STK_EXT[i]);
+            snprintf(b, sizeof b, "%s/slot%d.stock.%s", d, g_slot_at, STK_EXT[i]);
+            if (!copy_state(a, b) && i < 2) ok = 0;
+        }
+        sync();
+        show_toast(ok ? "Zapisano" : "Blad zapisu na pendrive");
+        g_page = PAGE_LIST;
+    }
 }
 
 static void confirm_action(char act) {
@@ -2892,7 +2990,7 @@ static void draw_help_overlay(void) {
     }
     static const char *const notes[] = {
         "",
-        "W grze maly przycisk pada: FULL = zapisy, 060 = wyjscie (1 s).",
+        "Zapisy: maly przycisk w grze (stock pyta po wyjsciu, FULL ma menu).",
         "Pendrive musi miec paczke THEA1200 WHDLoad od Retro Games.",
         "Gra nie dziala? W jej ustawieniach zmien profil lub emulator." };
     for (int i = 1; i < 4; i++) draw_text(x + 48, y + 452 + i * 28, notes[i], 2, COL_MUTED, 860);
@@ -3256,6 +3354,8 @@ static void handle_action(char act) {
         confirm_action(act);
     } else if (g_page == PAGE_SLOTS) {
         slots_action(act);
+    } else if (g_page == PAGE_SAVE) {
+        save_action(act);
     } else if (g_page == PAGE_EDIT) {
         handle_edit_action(act);
     } else if (g_page == PAGE_WELCOME) {
@@ -3523,6 +3623,7 @@ int main(int argc, char **argv) {
                 else if (g_page == PAGE_HELP) draw_help_overlay();
                 else if (g_page == PAGE_CONFIRM) draw_confirm_overlay();
                 else if (g_page == PAGE_SLOTS) draw_slots_overlay();
+                else if (g_page == PAGE_SAVE) draw_save_overlay();
             }
             present_fb();
             dirty = 0;
