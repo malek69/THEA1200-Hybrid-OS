@@ -5,7 +5,7 @@ Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja:
 ## 0.0.3-alpha — zapisy gier (2027-01-01)
 
 - STOCK: po wyjściu z gry pytanie „Zapisać grę?” (4 sloty na tytuł); przy starcie wybór slotu.
-- FULL: menu w grze (mały przycisk pada): Zapisz, Wczytaj, Wróć, Wyjdź; 4 sloty.
+- FULL: HOME otwiera menu w grze (Zapisz, Wczytaj, Wróć, Wyjdź; 4 sloty), drugie HOME wychodzi do karuzeli, F10 też otwiera menu.
 - Karuzela: przyspieszające przewijanie przy trzymaniu kierunku; przytrzymanie `A` = ustawienia gry.
 - 060: brak zapisów stanu.
 - Nie sprawdzone jeszcze na konsoli.

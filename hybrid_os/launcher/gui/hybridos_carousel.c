@@ -1992,7 +1992,7 @@ static void launch_item(const Item *it) {
         snprintf(fcmd, sizeof fcmd,
             "mkdir -p /tmp/amiberry/conf && printf 'write_logfile=yes\n' > /tmp/amiberry/conf/amiberry.conf && "
             "{ printf '%%s' '%s'; sed 's|/usr/share/amiberry/kickstarts|%s|g; /joyport_allow_quit/d; /manhattan\\./d' '%s'; "
-            "printf 'use_gui=no\namiberry.write_logfile=yes\namiberry.logfile_path=%s/HybridOS/amiberry_full_internal.log\n'; } > '%s'",
+            "printf 'use_gui=no\namiberry.write_logfile=yes\namiberry.logfile_path=%s/HybridOS/amiberry_full_internal.log\namiberry.open_gui=F10\n'; } > '%s'",
             base, kdir, cfg, g_usb, cfg_full);
         (void)system(fcmd);
     }
@@ -2991,7 +2991,7 @@ static void draw_help_overlay(void) {
     }
     static const char *const notes[] = {
         "",
-        "Zapisy: maly przycisk w grze (stock pyta po wyjsciu, FULL ma menu).",
+        "HOME w grze: stock wychodzi i pyta o zapis; FULL: HOME, HOME = wyjscie.",
         "Pendrive musi miec paczke THEA1200 WHDLoad od Retro Games.",
         "Gra nie dziala? W jej ustawieniach zmien profil lub emulator." };
     for (int i = 1; i < 4; i++) draw_text(x + 48, y + 452 + i * 28, notes[i], 2, COL_MUTED, 860);
@@ -3589,6 +3589,9 @@ int main(int argc, char **argv) {
                     int ny = e.jaxis.value < -16000 ? -1 : e.jaxis.value > 16000 ? 1 : 0;
                     if (ny != last_jy) { last_jy = ny; held_axis(ny, 'U', 'D'); if (ny < 0) act = 'U'; else if (ny > 0) act = 'D'; }
                 }
+            } else if (e.type == SDL_JOYBUTTONDOWN && g_pad && e.jbutton.button >= 6) {
+                log_msg("pad: przycisk %d", e.jbutton.button); /* ktory to HOME */
+                if (e.jbutton.button >= 8) act = 'M'; /* 6 i 7 przychodza tez jako START/BACK */
             } else if (e.type == SDL_JOYBUTTONDOWN && !g_pad) {
                 if (e.jbutton.button == 0) act = 'A';
                 else if (e.jbutton.button == 1) act = 'B';
