@@ -259,6 +259,28 @@ index 0000000..4e7acb3
 +#pragma once
 +bool thea_menu_enabled();
 +void thea_menu();
+diff --git a/src/osdep/amiberry_mem.cpp b/src/osdep/amiberry_mem.cpp
+index 49eb6e3..e367344 100644
+--- a/src/osdep/amiberry_mem.cpp
++++ b/src/osdep/amiberry_mem.cpp
+@@ -105,7 +105,7 @@ void alloc_AmigaMem(void)
+ 		abort();
+ 	}
+ 	additional_mem = static_cast<uae_u8*>(mmap(regs.natmem_offset + Z3BASE_REAL, ADDITIONAL_MEMSIZE + BARRIER,
+-	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0));
++	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0)); /* THEA1200: 471 MB RAM, bez tego jadro 3.10 odmawia i Z3 laduje w pustke */
+ 	if (additional_mem != MAP_FAILED)
+ 	{
+ 		// Allocation successful -> we can use natmem_offset for entire memory access at real address
+@@ -124,7 +124,7 @@ void alloc_AmigaMem(void)
+ 	}
+ 
+ 	additional_mem = static_cast<uae_u8*>(mmap(regs.natmem_offset + Z3BASE_UAE, ADDITIONAL_MEMSIZE + BARRIER,
+-	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0));
++	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0)); /* THEA1200: 471 MB RAM, bez tego jadro 3.10 odmawia i Z3 laduje w pustke */
+ 	if (additional_mem != MAP_FAILED)
+ 	{
+ 		// Allocation successful -> we can use natmem_offset for entire memory access at fake address
 diff --git a/src/osdep/amiberry.cpp b/src/osdep/amiberry.cpp
 index 56ff8cc..8381826 100644
 --- a/src/osdep/amiberry.cpp

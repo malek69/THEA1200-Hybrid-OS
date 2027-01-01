@@ -312,7 +312,6 @@ static int g_sel, g_menu_at, g_fp_at, g_wel_at, g_scrolling;
 static int g_use_full_emu; /* 0 = stock /usr/bin/amiberry, 1 = HybridOS/amiberry_lite_mali_armhf */
 static int g_osk_at; /* kursor klawiatury ekranowej w oknie SZUKAJ */
 static char g_held_act;
-static uint32_t g_a_down; /* A wcisniete na liscie: krotko = graj, 0,7 s = ustawienia gry */
 static int g_menu_sub;
 static int g_cfm; /* co potwierdzamy w oknie PAGE_CONFIRM */
 static int g_kbd; /* 1 = ostatnio uzyto klawiatury: pokazujemy nazwy klawiszy zamiast przyciskow pada */
@@ -2970,7 +2969,7 @@ static void draw_help_overlay(void) {
     typedef struct { const char *btn; uint32_t col; const char *what; } Row;
     const Row pad[] = {
         {"+|", COL_PANEL2, "poprzednia / nastepna gra"}, {"+-", COL_PANEL2, "skok o cala strone"},
-        {"L/R", COL_PANEL2, "zakladki u gory"}, {"A", COL_BTN_A, "uruchom gre"}, {"A 1s", COL_BTN_A, "przytrzymaj: ustawienia tej gry"},
+        {"L/R", COL_PANEL2, "zakladki u gory"}, {"A", COL_BTN_A, "uruchom gre"},
         {"Y", COL_BTN_Y, "dodaj / usun z ulubionych"}, {"X", COL_BTN_X, "szukaj (klawiatura na ekranie)"},
         {"MENU", COL_PICK, "menu: ustawienia gry, filtry, emulator"}, {"B", COL_RED, "wstecz (w oknach)"} };
     const Row kbd[] = {
@@ -2980,7 +2979,7 @@ static void draw_help_overlay(void) {
         {"C", COL_PANEL2, "ustawienia tej gry"}, {"F4/F8", COL_PANEL2, "sortowanie / filtry"},
         {"ESC", COL_RED, "wstecz (w oknach)"}, {"H", COL_AMBER, "ta pomoc"} };
     const Row *rows = g_kbd ? kbd : pad;
-    int n = g_kbd ? 11 : 9, x = 160, y = 40, w = 960, h = 640, step = g_kbd ? 33 : 40;
+    int n = g_kbd ? 11 : 8, x = 160, y = 40, w = 960, h = 640, step = g_kbd ? 33 : 40;
     fill_rrect(x, y, w, h, 18, COL_PANEL);
     draw_text(x + 36, y + 24, g_kbd ? "POMOC - KLAWIATURA" : "POMOC - PAD THEA1200", 3, COL_WHITE, 0);
     fill_rect(x + 36, y + 62, w - 72, 2, COL_CYAN);
@@ -3471,7 +3470,7 @@ int main(int argc, char **argv) {
     int dirty = 1, toast_on = 0;
     while (!g_quit) {
         SDL_Event e;
-        int got = SDL_WaitEventTimeout(&e, g_held_act || g_a_down ? 15 : (g_msg_until > SDL_GetTicks() ? 50 : 120));
+        int got = SDL_WaitEventTimeout(&e, g_held_act ? 15 : (g_msg_until > SDL_GetTicks() ? 50 : 120));
         while (got) {
             char act = 0;
             if (e.type == SDL_QUIT) g_quit = 1;
@@ -3530,10 +3529,6 @@ int main(int argc, char **argv) {
                     } else act = 'A';
                 }
             } else if (e.type == SDL_CONTROLLERBUTTONUP) {
-                if (e.cbutton.button == SDL_CONTROLLER_BUTTON_A && g_a_down) {
-                    g_a_down = 0;
-                    if (g_page == PAGE_LIST) act = 'A';
-                }
                 if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_UP ||
                     e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_DOWN ||
                     e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT ||
@@ -3549,9 +3544,7 @@ int main(int argc, char **argv) {
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: act = 'R'; held_start(act); break;
                     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: act = '['; break;
                     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: act = ']'; break;
-                    case SDL_CONTROLLER_BUTTON_A:
-                        if (g_page == PAGE_LIST) g_a_down = SDL_GetTicks() | 1; else act = 'A';
-                        break;
+                    case SDL_CONTROLLER_BUTTON_A: act = 'A'; break;
                     case SDL_CONTROLLER_BUTTON_B: act = 'B'; break;
                     case SDL_CONTROLLER_BUTTON_Y: act = 'Y'; break;
                     case SDL_CONTROLLER_BUTTON_X: act = 'X'; break;
@@ -3611,8 +3604,6 @@ int main(int argc, char **argv) {
             }
             got = SDL_PollEvent(&e);
         }
-        if (g_a_down && g_page != PAGE_LIST) g_a_down = 0;
-        if (g_a_down && SDL_GetTicks() - g_a_down >= 700) { g_a_down = 0; handle_action('C'); dirty = 1; }
         /* w menu powtarzamy tylko gora/dol; lewo/prawo przelaczaloby tam opcje w kolko */
         if (g_held_act && SDL_GetTicks() >= g_held_next && (g_page == PAGE_LIST || g_held_act == 'U' || g_held_act == 'D')) {
             uint32_t now = SDL_GetTicks();
