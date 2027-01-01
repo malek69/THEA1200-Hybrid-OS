@@ -22,7 +22,7 @@ import zipfile
 def norm_key(s: str) -> str:
     s = (s or "").lower()
     s = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", s)
-    return re.sub(r"[^a-z0-9]", "", s)[:48]
+    return re.sub(r"[^a-z0-9]", "", s)[:63]
 
 
 def load_launchbox(zip_path: str, db: dict) -> int:

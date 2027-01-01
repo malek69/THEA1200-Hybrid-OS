@@ -8,7 +8,7 @@ static void draw_card_cfg_badge(int rx, const Item *cur) {
     uint32_t src_col = (corig == 2) ? COL_BTN_A : (corig == 1) ? COL_AMBER : COL_PICK_HI;
     fill_rrect(rx + 12, LIST_Y + 466, 384, 62, 8, COL_PANEL2);
     draw_badge(rx + 20, LIST_Y + 473, src_lbl, src_col, COL_WHITE, 1);
-    int is060 = hc && (cc.cpu == 5 || cc.profile == 6);
+    int is060 = item_runs_060(cur, &cc, hc);
     draw_badge(rx + 318, LIST_Y + 473, is060 ? "060" : is_f ? "FULL" : "STOCK", (is060 || is_f) ? COL_BTN_A : COL_DIM, COL_WHITE, 1);
     char csum[96];
     snprintf(csum, sizeof csum, "%s | %s | %s | [MENU/C] Edytuj",
@@ -92,20 +92,22 @@ static void handle_edit_action(char act) {
         if (why) show_toast("%s", why);
     } else if (act == 'A' && g_nview > 0) {
         Item *cur = g_view[g_sel];
-        free(cur->arch); cur->arch = strdup(ED_ARCHS[g_ed_arch]);
-        cur->cat = g_ed_cat;
-        save_db_override(cur);
+        if (g_ed.save_act == 2) drop_db_override(cur);
+        else if (!cur->arch || strcasecmp(cur->arch, ED_ARCHS[g_ed_arch]) || cur->cat != g_ed_cat) {
+            free(cur->arch); cur->arch = strdup(ED_ARCHS[g_ed_arch]);
+            cur->cat = g_ed_cat;
+            save_db_override(cur);
+        }
         if (g_ed.save_act == 2) {
             int idx = find_game_cfg_idx(g_ed.key);
             if (idx >= 0) { memmove(&g_gcfgs[idx], &g_gcfgs[idx + 1], (size_t)(g_ngcfgs - idx - 1) * sizeof(GameCfg)); g_ngcfgs--; }
             save_game_profiles();
-            show_toast("Przywrocono z Bazy THEA1200");
+            show_toast("Przywrocono. Arch/kategoria po Odswiez USB");
         } else if (g_ed.save_act == 1 && cur->type >= 0 && cur->type < 3) {
             g_ed.src_mode = 1; g_fmt_def[cur->type] = g_ed; g_fmt_has[cur->type] = 1;
             save_game_profiles();
             show_toast("Zapisano domyslne dla formatu");
         } else {
-            g_ed.src_mode = 1;
             int idx = find_game_cfg_idx(g_ed.key);
             if (idx >= 0) g_gcfgs[idx] = g_ed;
             else {
@@ -113,7 +115,9 @@ static void handle_edit_action(char act) {
                 g_gcfgs[g_ngcfgs++] = g_ed;
             }
             save_game_profiles();
-            show_toast(g_ed.adv ? "Zapisano ustawienia ZAAWANSOWANE" : "Zapisano ustawienia PROSTE");
+            if (g_ed.src_mode && cur->type != T_HDF && (g_ed.cpu == 5 || g_ed.profile == 6))
+                show_toast("68060 tylko dla HDF - ten tytul ruszy na 68040");
+            else show_toast(!g_ed.src_mode ? "Zapisano: AUTO" : g_ed.adv ? "Zapisano ustawienia ZAAWANSOWANE" : "Zapisano ustawienia PROSTE");
         }
         rebuild_view(); g_page = PAGE_LIST;
     }

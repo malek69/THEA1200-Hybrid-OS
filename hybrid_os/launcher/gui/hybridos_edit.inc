@@ -96,7 +96,7 @@ static const char *fix_cfg(GameCfg *c, int keep) {
 static void save_game_profiles(void) {
     if (!*g_usb) return;
     char pth[512]; snprintf(pth, sizeof pth, "%s/HybridOS/game_profiles.tsv", g_usb);
-    FILE *f = fopen(pth, "w");
+    FILE *f = atomic_open(pth);
     if (f) {
         for (int i = 0; i < g_ngcfgs; i++) {
             GameCfg *c = &g_gcfgs[i];
@@ -104,10 +104,10 @@ static void save_game_profiles(void) {
                 c->key, c->adv, c->src_mode, c->profile, c->mem_preset, c->oc_mode, c->emu_ver,
                 c->cpu, c->speed, c->jit, c->chip, c->fast, c->z3, c->blit, c->geom, c->joy);
         }
-        fclose(f);
+        atomic_close(f, pth);
     }
     char fpth[512]; snprintf(fpth, sizeof fpth, "%s/HybridOS/format_defaults.tsv", g_usb);
-    FILE *ff = fopen(fpth, "w");
+    FILE *ff = atomic_open(fpth);
     if (ff) {
         for (int t = 0; t < 3; t++) if (g_fmt_has[t]) {
             GameCfg *c = &g_fmt_def[t];
@@ -115,7 +115,7 @@ static void save_game_profiles(void) {
                 t, c->adv, c->src_mode, c->profile, c->mem_preset, c->oc_mode, c->emu_ver,
                 c->cpu, c->speed, c->jit, c->chip, c->fast, c->z3, c->blit, c->geom, c->joy);
         }
-        fclose(ff);
+        atomic_close(ff, fpth);
     }
 }
 
@@ -178,6 +178,20 @@ static void save_db_override(const Item *it) {
     rename(tmp, pth);
 }
 
+static void drop_db_override(const Item *it) {
+    if (!*g_usb || !it) return;
+    char k[256]; item_cfg_key(it, k, sizeof k);
+    char pth[512], ln[512]; snprintf(pth, sizeof pth, "%s/HybridOS/db_overrides.tsv", g_usb);
+    FILE *fin = fopen(pth, "r");
+    if (!fin) return;
+    FILE *fout = atomic_open(pth);
+    size_t kl = strlen(k);
+    while (fout && fgets(ln, sizeof ln, fin))
+        if (strncasecmp(ln, k, kl) || ln[kl] != '\t') fputs(ln, fout);
+    fclose(fin);
+    if (fout) atomic_close(fout, pth);
+}
+
 static void apply_db_overrides(const char *usb) {
     char pth[512]; snprintf(pth, sizeof pth, "%s/HybridOS/db_overrides.tsv", usb);
     FILE *f = fopen(pth, "r");
@@ -214,9 +228,19 @@ static void open_item_editor(const Item *it) {
     g_ed_at = 0; g_page = PAGE_EDIT;
 }
 
+static void drop_hardfile(const char *cfg, const char *hdf) {
+    char *txt = read_file_alloc(cfg, 256 << 10, NULL);
+    FILE *f = txt ? fopen(cfg, "w") : NULL;
+    for (char *ln = f ? strtok(txt, "\n") : NULL; ln; ln = strtok(NULL, "\n"))
+        if (strncmp(ln, "hardfile2=", 10) || !strstr(ln, hdf)) fprintf(f, "%s\n", ln);
+    if (f) fclose(f);
+    free(txt);
+}
+
 static void apply_user_cfg_to_file(const Item *it, const GameCfg *uc, const char *cfg, const char **pmodel, int use_full) {
     if (uc->profile == 1 || uc->profile == 2) *pmodel = "A500R130";
     else if (uc->profile >= 3) *pmodel = "A1200R310";
+    if (uc->geom && it->type == T_HDF) drop_hardfile(cfg, it->path);
     FILE *uf = fopen(cfg, "a");
     if (!uf) return;
     if (uc->profile == 1) fprintf(uf, "chipset=ocs\ncpu_model=68000\nz3mem_size=0\ncpu_speed=real\ncachesize=0\n");

@@ -3,6 +3,15 @@
 Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja: [docs/WIKI.md](docs/WIKI.md).
 
 ## [Unreleased] — kandydat na `0.0.2`
+### 2027-01-01 (sprawdzone w emulatorze, nie na konsoli)
+- **Eksperymentalnie:** 68060 dla dem HDF (64-bit Amiberry 8, `run060.sh`) i obraz FULL na Mali (`libhybvideo.so`).
+- Okładki czytane prosto z `covers_ags.tar` (koniec rozpakowywania ~185 MB do RAM).
+- Baza `whdload_db` dopasowywana po katalogu gry; używane też `CPU` i `JIT`.
+- Wykluczające się ustawienia poprawiane automatycznie; da się zapisać `AUTO`.
+- Skan paczek: limit czasu, przerwanie `SELECT+START`/`F12`, stary indeks zostaje po nieudanym skanie; naprawione dema AMiNIMiga.
+- Bezpieczniejsze zapisy plików, aktualizacja baz po nowej paczce, nazwa gry nie trafia do powłoki.
+- `tools/build_release.sh` buduje paczkę z źródeł.
+
 ### Do przekompilowania (`armhf`) i przetestowania na żywym `THEA1200`
 - **Złoty profil `Redquark Amiberry-Lite`:** zawsze `--model A1200R310`, `chipmem_size=4`, `cpu_model=68040 + JIT` (`cachesize=16384`) zamiast niedziałających `--model A4000`, `cpu_model=68060` i `cpu_24bit_addressing=false`.
 - **AmigaDOS (`DH0:C/Assign`):** jawne wywołania `DH0:C/Assign`, `DH0:C/Path`, `If EXISTS DH0:C/MakeDir` z `>NIL:` oraz `RAM:T` / `RAM:ENV` (naprawa `Assign: Unknown command`).

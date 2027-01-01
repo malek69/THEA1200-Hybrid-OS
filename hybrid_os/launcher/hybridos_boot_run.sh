@@ -70,21 +70,32 @@ if [ -f "$USB/HybridOS/fast_boot_opt.sh" ]; then
   say "HybridOS v3 fast_boot_opt applied (no OSD daemon)"
 fi
 
-# Rozpakuj skompresowane bazy przy pierwszym uruchomieniu (jesli obecne .gz)
-if [ -f "$USB/HybridOS/metadata.db.gz" ] && [ ! -f "$USB/HybridOS/metadata.db" ]; then
-  $b gunzip -c "$USB/HybridOS/metadata.db.gz" > "$USB/HybridOS/metadata.db" 2>/dev/null && say "metadata.db unpacked" || true
-fi
-if [ -f "$USB/HybridOS/whdload_db.xml.gz" ] && [ ! -f "$USB/HybridOS/whdload_db.xml.bak" ]; then
-  $b gunzip -c "$USB/HybridOS/whdload_db.xml.gz" > "$USB/HybridOS/whdload_db.xml.bak" 2>/dev/null && say "whdload_db.xml.bak unpacked" || true
-fi
+# Rozpakuj bazy z .gz: przy pierwszym uruchomieniu i po kazdej aktualizacji paczki
+unpack() { # $1 = plik.gz, $2 = cel
+  [ -f "$1" ] || return 0
+  sum=$($b md5sum "$1" | $b cut -d' ' -f1)
+  [ -f "$2" ] && [ "$sum" = "$($b cat "$2.ver" 2>/dev/null)" ] && return 0
+  if $b gunzip -c "$1" >"$2.tmp" 2>/dev/null; then
+    [ ! -f "$2" ] || $b mv -f "$2" "$2.prev"
+    $b mv -f "$2.tmp" "$2" && echo "$sum" >"$2.ver" && say "$2 updated"
+  else
+    $b rm -f "$2.tmp"
+  fi
+}
+unpack "$USB/HybridOS/metadata.db.gz" "$USB/HybridOS/metadata.db"
+unpack "$USB/HybridOS/whdload_db.xml.gz" "$USB/HybridOS/whdload_db.xml.bak"
 
-# Auto-podmiana whdload_db.xml na nowsza wersje z HybridOS/whdload_db.xml.bak (z bezpiecznym backupem oryginalu Retro)
+# Podmiana whdload_db.xml tylko wtedy, gdy kopia oryginalu Retro na pewno istnieje
 RETRO_DB="$USB/THEA1200/whdboot/game-data/whdload_db.xml"
 HYB_DB="$USB/HybridOS/whdload_db.xml.bak"
 if [ -f "$RETRO_DB" ] && [ -f "$HYB_DB" ]; then
-  if [ ! -f "${RETRO_DB}.retro_orig" ]; then
-    $b cp -f "$RETRO_DB" "${RETRO_DB}.retro_orig" 2>/dev/null || true
-    $b cp -f "$HYB_DB" "$RETRO_DB" 2>/dev/null && say "whdload_db.xml upgraded (backup: whdload_db.xml.retro_orig)" || true
+  ORIG="${RETRO_DB}.retro_orig"
+  if [ ! -f "$ORIG" ]; then
+    $b cp -f "$RETRO_DB" "$ORIG.tmp" 2>/dev/null && $b mv -f "$ORIG.tmp" "$ORIG" || $b rm -f "$ORIG.tmp"
+  fi
+  if [ -f "$ORIG" ] && ! $b cmp -s "$HYB_DB" "$RETRO_DB"; then
+    $b cp -f "$HYB_DB" "$RETRO_DB.tmp" 2>/dev/null && $b mv -f "$RETRO_DB.tmp" "$RETRO_DB" && say "whdload_db.xml upgraded"
+    $b rm -f "$RETRO_DB.tmp"
   fi
 fi
 

@@ -6,8 +6,9 @@ D=/tmp/run060
 exec >"$U/amiberry060.log" 2>&1
 HDF=$(grep '^hardfile2=' "$1" | tail -n 1)
 [ -n "$HDF" ] || { echo "brak hardfile2 w $1"; exit 2; }
-# wybory z edytora karuzeli, ktore maja sens takze tutaj
-JOY=$(grep -E '^(joyport1mode|ntsc)=' "$1" | tail -n 2)
+# ntsc z configu tytulu; wybory z edytora karuzeli w pliku $2 (bez CPU/dyskow/Kickstartu)
+NTSC=$(grep '^ntsc=' "$1" | tail -n 1)
+EXTRA=$([ -r "$2" ] && grep -vE '^(cpu_model|fpu_model|cpu_compatible|kickstart|hardfile2)' "$2")
 mkdir -p "$M" "$D"
 if [ ! -x "$M/bin/amiberry" ]; then
     mount -t squashfs -o loop,ro "$U/thea_amiberry8_a53.sqxz" "$M" 2>/dev/null || {
@@ -44,7 +45,8 @@ joyport1=joy0
 joyport1mode=djoy
 amiberry.joyport_allow_quit=true
 $HDF
-$JOY
+$NTSC
+$EXTRA
 CFG
 export HOME="$D" XDG_CONFIG_HOME="$D" XDG_RUNTIME_DIR="$D"
 export SDL_VIDEO_DRIVER=dummy SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software

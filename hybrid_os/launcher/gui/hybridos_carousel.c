@@ -19,6 +19,8 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <linux/input.h>
+#include <time.h>
 #include <fcntl.h>
 #include <glob.h>
 #include <stdarg.h>
@@ -44,6 +46,7 @@
 
 #define SCR_W       1280
 #define SCR_H       720
+#define HYB_VERSION "0.0.2-test"
 #define MAX_ITEMS   32768
 #define MAX_FILTERS 8
 #define MAX_META    32768
@@ -608,6 +611,19 @@ static int meta_cmp(const void *a, const void *b) {
     return strcmp(((const MetaRec *)a)->key, ((const MetaRec *)b)->key);
 }
 
+/* Zapis przez plik .tmp i rename: wyjecie zasilania nie zeruje starego pliku */
+static FILE *atomic_open(const char *p) {
+    char tmp[600]; snprintf(tmp, sizeof tmp, "%s.tmp", p);
+    return fopen(tmp, "w");
+}
+static void atomic_close(FILE *f, const char *p) {
+    char tmp[600]; snprintf(tmp, sizeof tmp, "%s.tmp", p);
+    int bad = fflush(f) || ferror(f);
+    if (!bad) (void)fsync(fileno(f));
+    bad |= fclose(f) != 0;
+    if (!bad) (void)rename(tmp, p); else (void)unlink(tmp);
+}
+
 #include "hybridos_edit.inc"
 static void load_metadata(const char *usb) {
     char p[512];
@@ -662,37 +678,102 @@ static int cov_cmp(const void *a, const void *b) {
     return strcmp(((const CoverRec *)a)->key, ((const CoverRec *)b)->key);
 }
 
+static char g_tar_path[512];
+
+/* fname = nazwa pliku okladki, path = sciezka na dysku albo "tar:offset:rozmiar:nazwa" */
+static void add_cover(const char *fname, const char *path) {
+    const char *ext = strrchr(fname, '.');
+    if (fname[0] == '.' || !ext || (strcasecmp(ext, ".png") && strcasecmp(ext, ".jpg") &&
+                 strcasecmp(ext, ".jpeg") && strcasecmp(ext, ".iff"))) return;
+    if (!g_cov) g_cov = calloc(MAX_COVERS, sizeof(CoverRec));
+    if (g_ncov >= MAX_COVERS) return;
+    char stem[256];
+    size_t slen = (size_t)(ext - fname);
+    if (slen >= sizeof stem) slen = sizeof stem - 1;
+    memcpy(stem, fname, slen);
+    stem[slen] = 0;
+    /* Obetnij sufiksy AGS "-1", "-2", "-3" z nazw okladek */
+    if (slen > 2 && stem[slen - 2] == '-' && (stem[slen - 1] == '1' || stem[slen - 1] == '2' || stem[slen - 1] == '3')) {
+        stem[slen - 2] = 0;
+    }
+    char k[64];
+    norm_key(stem, k, sizeof k);
+    if (strlen(k) < 2) return;
+    g_cov[g_ncov].key = strdup(k);
+    g_cov[g_ncov].path = strdup(path);
+    g_ncov++;
+}
+
+static void sort_covers(const char *from) {
+    if (g_ncov > 1) qsort(g_cov, (size_t)g_ncov, sizeof(CoverRec), cov_cmp);
+    log_msg("okladki (%s): %d kluczy", from, g_ncov);
+}
+
 static void load_covers_dir(const char *dir) {
     DIR *d = opendir(dir);
     if (!d) return;
-    if (!g_cov) g_cov = calloc(MAX_COVERS, sizeof(CoverRec));
     struct dirent *e;
-    while ((e = readdir(d)) && g_ncov < MAX_COVERS) {
-        if (e->d_name[0] == '.') continue;
-        const char *ext = strrchr(e->d_name, '.');
-        if (!ext || (strcasecmp(ext, ".png") && strcasecmp(ext, ".jpg") &&
-                     strcasecmp(ext, ".jpeg") && strcasecmp(ext, ".iff"))) continue;
-        char stem[256];
-        size_t slen = (size_t)(ext - e->d_name);
-        if (slen >= sizeof stem) slen = sizeof stem - 1;
-        memcpy(stem, e->d_name, slen);
-        stem[slen] = 0;
-        /* Obetnij sufiksy AGS "-1", "-2", "-3" z nazw okladek */
-        if (slen > 2 && stem[slen - 2] == '-' && (stem[slen - 1] == '1' || stem[slen - 1] == '2' || stem[slen - 1] == '3')) {
-            stem[slen - 2] = 0;
-        }
-        char k[64];
-        norm_key(stem, k, sizeof k);
-        if (strlen(k) < 2) continue;
+    while ((e = readdir(d))) {
         char full[512];
         snprintf(full, sizeof full, "%s/%s", dir, e->d_name);
-        g_cov[g_ncov].key = strdup(k);
-        g_cov[g_ncov].path = strdup(full);
-        g_ncov++;
+        add_cover(e->d_name, full);
     }
     closedir(d);
-    if (g_ncov > 1) qsort(g_cov, (size_t)g_ncov, sizeof(CoverRec), cov_cmp);
-    log_msg("okladki (%s): %d kluczy", dir, g_ncov);
+    sort_covers(dir);
+}
+
+/* Czyta tylko naglowki tar (ustar / GNU long name) i pamieta polozenie kazdej okladki */
+static void load_covers_tar(const char *tar) {
+    FILE *f = fopen(tar, "rb");
+    if (!f) return;
+    snprintf(g_tar_path, sizeof g_tar_path, "%s", tar);
+    unsigned char h[512];
+    char longname[400] = "";
+    long long off = 0;
+    while (fread(h, 1, 512, f) == 512 && h[0]) {
+        char num[13]; memcpy(num, h + 124, 12); num[12] = 0;
+        long long size = strtoll(num, NULL, 8);
+        if (size < 0) break;
+        long long data = off + 512, pad = (size + 511) / 512 * 512;
+        if (h[156] == 'L') {
+            size_t n = size < (long long)sizeof longname - 1 ? (size_t)size : sizeof longname - 1;
+            if (fread(longname, 1, n, f) != n) break;
+            longname[n] = 0;
+        } else {
+            if (h[156] == '0' || h[156] == 0) {
+                char name[400];
+                if (longname[0]) snprintf(name, sizeof name, "%s", longname);
+                else snprintf(name, sizeof name, "%.100s", (const char *)h);
+                const char *base = strrchr(name, '/');
+                base = base ? base + 1 : name;
+                char p[512];
+                snprintf(p, sizeof p, "tar:%lld:%lld:%s", data, size, base);
+                add_cover(base, p);
+            }
+            longname[0] = 0;
+        }
+        off = data + pad;
+        if (fseeko(f, (off_t)off, SEEK_SET)) break;
+    }
+    fclose(f);
+    sort_covers(tar);
+}
+
+/* Okladka z tar trafia na chwile do jednego malego pliku w /tmp */
+static const char *cover_file(const char *cover, char *buf, size_t cap) {
+    if (strncmp(cover, "tar:", 4)) return cover;
+    long long off = 0, size = 0;
+    if (sscanf(cover + 4, "%lld:%lld:", &off, &size) != 2 || size <= 0 || size > (8 << 20)) return NULL;
+    const char *ext = strrchr(cover, '.');
+    snprintf(buf, cap, "/tmp/hyb_cover_one%s", ext ? ext : "");
+    FILE *in = fopen(g_tar_path, "rb"), *out = fopen(buf, "wb");
+    char *data = malloc((size_t)size);
+    int ok = in && out && data && !fseeko(in, (off_t)off, SEEK_SET) &&
+             fread(data, 1, (size_t)size, in) == (size_t)size && fwrite(data, 1, (size_t)size, out) == (size_t)size;
+    free(data);
+    if (in) fclose(in);
+    if (out) fclose(out);
+    return ok ? buf : NULL;
 }
 
 static char *find_cover(const char *name) {
@@ -842,7 +923,7 @@ static void save_favourites(void) {
     if (!*g_usb) return;
     char p[512];
     snprintf(p, sizeof p, "%s/HybridOS/favourites.txt", g_usb);
-    FILE *f = fopen(p, "w");
+    FILE *f = atomic_open(p);
     if (!f) return;
     for (int i = 0; i < g_nall; i++) {
         if (g_all[i]->fav) {
@@ -852,7 +933,7 @@ static void save_favourites(void) {
                 fprintf(f, "%s\n", g_all[i]->name);
         }
     }
-    fclose(f);
+    atomic_close(f, p);
 }
 
 static void clear_cover_cache(void);
@@ -945,15 +1026,7 @@ static void find_usb_and_load(void) {
     load_covers_dir("/tmp/covers_amiga");
     char tar_cov[512];
     snprintf(tar_cov, sizeof tar_cov, "%s/HybridOS/covers_ags.tar", g_usb);
-    if (!access(tar_cov, R_OK)) {
-        mkdir("/tmp/hyb_cov_tmp", 0755);
-        if (count_files_in_dir("/tmp/hyb_cov_tmp") == 0) {
-            char cmd[640];
-            snprintf(cmd, sizeof cmd, "tar -xf \"%s\" -C /tmp/hyb_cov_tmp 2>/dev/null", tar_cov);
-            int rc = system(cmd); (void)rc;
-        }
-    }
-    load_covers_dir("/tmp/hyb_cov_tmp");
+    load_covers_tar(tar_cov);
     char alt_cov[512];
     snprintf(alt_cov, sizeof alt_cov, "%s/HybridOS/covers", g_usb);
     load_covers_dir(alt_cov);
@@ -1421,6 +1494,18 @@ static int cfg_wants_060(const char *cfg) {
     return w;
 }
 
+/* Czy ten tytul naprawde ruszy na 68060 (tylko HDF) */
+static int item_runs_060(const Item *it, const GameCfg *uc, int has_uc) {
+    if (!it || it->type != T_HDF) return 0;
+    if (has_uc && (uc->cpu == 5 || (!uc->cpu && uc->profile == 6))) return 1;
+    if (has_uc && (uc->cpu || uc->profile)) return 0;
+    char p[600]; snprintf(p, sizeof p, "%s", it->path);
+    char *dot = strrchr(p, '.');
+    if (!dot) return 0;
+    snprintf(dot, sizeof p - (size_t)(dot - p), ".cfg");
+    return cfg_wants_060(p);
+}
+
 static void launch_item(const Item *it) {
     if (!it || !it->path) return;
     char cfg[512];
@@ -1508,11 +1593,15 @@ static void launch_item(const Item *it) {
     if (has_ucfg && ucfg.emu_ver == 1) want_full = 0;
     else if (has_ucfg && ucfg.emu_ver == 2) want_full = 1;
     int use_full = want_full && !access(full_emu, R_OK);
-    if (has_ucfg) apply_user_cfg_to_file(it, &ucfg, cfg, &model, want_full);
+    /* Domyslne formatu nie moga odebrac 060 demu, ktore ma je we wlasnym .cfg */
+    if (has_ucfg && uorig == 1 && item_runs_060(it, &ucfg, 0)) { ucfg.cpu = 0; ucfg.profile = 0; }
+    if (has_ucfg) apply_user_cfg_to_file(it, &ucfg, cfg, &model, use_full);
+    int no060 = 0;
     if (it->type != T_HDF && cfg_wants_060(cfg)) {
         FILE *f = fopen(cfg, "a");
         if (f) { fprintf(f, "\ncpu_model=68040\n"); fclose(f); }
         log_msg("060: %s to nie HDF - uruchamiam na 68040", it->name);
+        no060 = 1;
     }
     keep_fpu(cfg);
     if (use_full && access(full_run, X_OK)) {
@@ -1578,9 +1667,17 @@ static void launch_item(const Item *it) {
     char run060[512], img060[512];
     snprintf(run060, sizeof run060, "%s/HybridOS/run060.sh", g_usb);
     snprintf(img060, sizeof img060, "%s/HybridOS/thea_amiberry8_a53.sqxz", g_usb);
-    char *arg_060[] = { "/bin/sh", run060, cfg, NULL };
+    char user060[512]; snprintf(user060, sizeof user060, "%s/user060.uae", g_here);
+    char *arg_060[] = { "/bin/sh", run060, cfg, user060, NULL };
     int use_060 = cfg_wants_060(cfg) && !access(run060, R_OK) && !access(img060, R_OK);
-    if (use_060) { arg = arg_060; use_full = 0; }
+    if (use_060) {
+        arg = arg_060; use_full = 0;
+        /* same wybory z edytora - run060.sh dopisze je do swojego configu */
+        FILE *u = fopen(user060, "w");
+        if (u) fclose(u);
+        const char *m = model;
+        if (has_ucfg) apply_user_cfg_to_file(it, &ucfg, user060, &m, 0);
+    }
 
     /* Zapisz kopie game.cfg do diagnostyki na USB */
     {
@@ -1628,19 +1725,24 @@ static void launch_item(const Item *it) {
     int rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
     log_msg("amiberry rc=%d (raw=%d) for %s after %ld s", rc, st, it->name, (long)(time(NULL) - t0));
     if (use_full || rc != 0) {
+        char dlog[600]; snprintf(dlog, sizeof dlog, "%s/HybridOS/linux_diag.log", g_usb);
+        FILE *df = fopen(dlog, "w");
+        if (df) {
+            fprintf(df, "=== %s emu=%s rc=%d raw=%d ===\n", it->name, use_060 ? "060" : use_full ? "full_usb" : "stock", rc, st);
+            fclose(df);
+        }
         char dcmd[1024];
         snprintf(dcmd, sizeof dcmd,
-            "{ echo '=== %s emu=%s rc=%d raw=%d ==='; "
-            "free -m 2>/dev/null; "
+            "{ free -m 2>/dev/null; "
             "echo '--- mount ---'; mount 2>/dev/null | grep -E 'usb|tmp'; "
             "%s"
-            "echo '--- dmesg ---'; dmesg 2>/dev/null | tail -n 25; } >'%s/HybridOS/linux_diag.log' 2>&1",
-            it->name, use_full ? "full_usb" : "stock", rc, st,
+            "echo '--- dmesg ---'; dmesg 2>/dev/null | tail -n 25; } >>'%s/HybridOS/linux_diag.log' 2>&1",
             use_full ? "echo '--- ldd ---'; LD_LIBRARY_PATH=\"$LD_LIBRARY_PATH:/tmp/mnt/usb0/HybridOS/lib_armhf\" ldd /tmp/hyb_amiberry_full 2>&1; " : "",
             g_usb);
         (void)system(dcmd);
     }
     if (rc != 0) show_toast("Emulator zakonczony kodem %d", rc);
+    else if (no060) show_toast("68060 tylko dla HDF - uzyto 68040");
 
     video_init();
 }
@@ -1779,10 +1881,13 @@ static void load_selected_cover(const Item *it) {
     }
 
     uint32_t *out_px = NULL;
-    const char *ext = strrchr(it->cover, '.');
+    char one[64];
+    const char *cover = cover_file(it->cover, one, sizeof one);
+    if (!cover) return;
+    const char *ext = strrchr(cover, '.');
     if (ext && !strcasecmp(ext, ".iff")) {
         int w = 0, h = 0;
-        uint32_t *im = decode_ilbm(it->cover, &w, &h);
+        uint32_t *im = decode_ilbm(cover, &w, &h);
         if (!im || w <= 0 || h <= 0) { free(im); return; }
         out_px = malloc((size_t)dw * (size_t)dh * 4);
         if (!out_px) { free(im); return; }
@@ -1795,7 +1900,7 @@ static void load_selected_cover(const Item *it) {
 #ifdef HAVE_STB_IMAGE
     else {
         int w = 0, h = 0, n = 0;
-        unsigned char *im = stbi_load(it->cover, &w, &h, &n, 4);
+        unsigned char *im = stbi_load(cover, &w, &h, &n, 4);
         if (!im || w <= 0 || h <= 0) { if (im) stbi_image_free(im); return; }
         out_px = malloc((size_t)dw * (size_t)dh * 4);
         if (!out_px) { stbi_image_free(im); return; }
@@ -1966,13 +2071,65 @@ static void rescan_usb(void) {
 }
 
 /* ---------- Offline ekstraktor danych i okladek z paczek na THEA1200 ---------- */
-static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const char *amiga_script) {
+/* SELECT+START (1 s) albo F12 przerywa skan; pad czytany wprost z evdev, bo SDL jest wylaczony */
+static int wait_or_cancel(pid_t pid, int max_s) {
+    int fds[16], n = 0, sel = 0, start = 0, held = 0, st = 0;
+    for (int i = 0; i < 16; i++) {
+        char p[32]; snprintf(p, sizeof p, "/dev/input/event%d", i);
+        int fd = open(p, O_RDONLY | O_NONBLOCK);
+        if (fd >= 0) fds[n++] = fd;
+    }
+    time_t t0 = time(NULL);
+    int ok = 1;
+    for (;;) {
+        pid_t r = waitpid(pid, &st, WNOHANG);
+        if (r == pid || (r < 0 && errno != EINTR)) break;
+        int f12 = 0;
+        for (int i = 0; i < n; i++) {
+            struct input_event e;
+            while (read(fds[i], &e, sizeof e) == (ssize_t)sizeof e) {
+                if (e.type != EV_KEY) continue;
+                if (e.code == BTN_JOYSTICK + 8 || e.code == BTN_SELECT) sel = e.value != 0;
+                if (e.code == BTN_JOYSTICK + 9 || e.code == BTN_START) start = e.value != 0;
+                if (e.code == KEY_F12 && e.value) f12 = 1;
+            }
+        }
+        held = (sel && start) ? held + 1 : 0;
+        if (f12 || held >= 10 || time(NULL) - t0 > max_s) {
+            log_msg("extractor przerwany (%s)", time(NULL) - t0 > max_s ? "limit czasu" : "pad/F12");
+            kill(pid, SIGKILL);
+            while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+            ok = 0;
+            break;
+        }
+        usleep(100000);
+    }
+    for (int i = 0; i < n; i++) close(fds[i]);
+    return ok;
+}
+
+/* Nowy indeks zastepuje stary tylko, gdy skrypt Amigi doszedl do konca */
+static int commit_index(const char *pack) {
+    char done[560], neu[560], idx[560], ln[600];
+    snprintf(done, sizeof done, "%s/HybridOS/index/%s.done", g_usb, pack);
+    snprintf(neu, sizeof neu, "%s/HybridOS/index/%s.idx.new", g_usb, pack);
+    snprintf(idx, sizeof idx, "%s/HybridOS/index/%s.idx", g_usb, pack);
+    int lines = 0;
+    FILE *f = fopen(neu, "r");
+    if (f) { while (lines < 2 && fgets(ln, sizeof ln, f)) lines++; fclose(f); }
+    int ok = !access(done, F_OK) && lines >= 2 && !rename(neu, idx);
+    (void)unlink(done);
+    if (!ok) (void)unlink(neu);
+    return ok;
+}
+
+static int run_pack_extractor(const char *pack_name, const char *cfg_rel, const char *amiga_script) {
     char cfg_src[512];
     snprintf(cfg_src, sizeof cfg_src, "%s/%s", g_usb, cfg_rel);
-    if (access(cfg_src, R_OK)) return;
+    if (access(cfg_src, R_OK)) return 0;
 
     char *pack_txt = read_file_alloc(cfg_src, 256 << 10, NULL);
-    if (!pack_txt) return;
+    if (!pack_txt) return 0;
 
     char eboot[512], esdir[540], eseq[580], ecfg[512], idx_dir[512], cov_dir[512], ram_cov[128];
     snprintf(eboot, sizeof eboot, "%s/eboot", g_here);
@@ -1990,7 +2147,7 @@ static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const
     mkdir(ram_cov, 0755);
 
     FILE *sf = fopen(eseq, "w");
-    if (!sf) { free(pack_txt); return; }
+    if (!sf) { free(pack_txt); return 0; }
     fputs(amiga_script, sf);
     fclose(sf);
 
@@ -2007,7 +2164,7 @@ static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const
     free(aq_buf);
 
     FILE *cf = fopen(ecfg, "w");
-    if (!cf) { free(pack_txt); return; }
+    if (!cf) { free(pack_txt); return 0; }
     for (char *ln = strtok(pack_txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
         if (!strncmp(ln, "hardfile2=", 10) ||
             !strncmp(ln, "chipset=", 8) || !strncmp(ln, "chipmem_size=", 13) ||
@@ -2056,9 +2213,11 @@ static void run_pack_extractor(const char *pack_name, const char *cfg_rel, const
         execv("/usr/bin/amiberry", arg);
         _exit(127);
     }
-    int st = 0;
-    if (pid > 0) while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+    int ran = pid > 0 && wait_or_cancel(pid, 20 * 60);
     video_init();
+    int ok = commit_index(pack_name);
+    log_msg("extractor %s: %s", pack_name, ran && ok ? "OK" : "nieudany, zostaje stary indeks");
+    return ran && ok;
 }
 
 static void count_idx_stats(const char *idx_path, int *out_g, int *out_d) {
@@ -2123,8 +2282,8 @@ static void draw_extract_progress(int step, int total, const char *names[], int 
 }
 
 static int find_first_cfg(const char *usb, const char *pack_dir, char *out_rel, size_t cap);
-static void extract_all_packs_offline(void) {
-    if (!*g_usb) return;
+static int extract_all_packs_offline(void) {
+    if (!*g_usb) return 0;
     const char *pnames[3], *pcfgs[3], *pscripts[3];
     int total = 0;
 
@@ -2140,16 +2299,16 @@ static void extract_all_packs_offline(void) {
             "DH0:C/Assign T: RAM: >NIL:\n"
             "DH0:C/Assign ENV: RAM: >NIL:\n"
             "Echo \"[HybridOS] Szybki skan AGS (0..Z, bez ALL)...\"\n"
-            "Echo \"# AGS.idx\" >OUT:index/AGS.idx\n");
+            "Echo \"# AGS.idx\" >OUT:index/AGS.idx.new\n");
         for (int i = 0; letters[i] && off < sizeof ags_script - 320; i++) {
             char ch = letters[i];
             off += (size_t)snprintf(ags_script + off, sizeof ags_script - off,
                 "Echo \"[AGS] Litera %c...\"\n"
                 "If EXISTS DH3:Game/%c\n"
-                "  DH0:C/List DH3:Game/%c DIRS LFORMAT=\"%%n\tDH3:Game/%c/%%n\tAGS/Amiga Game Selector.cfg\tG\t%%n\" >>OUT:index/AGS.idx\n"
+                "  DH0:C/List DH3:Game/%c DIRS LFORMAT=\"%%n\tDH3:Game/%c/%%n\tAGS/Amiga Game Selector.cfg\tG\t%%n\" >>OUT:index/AGS.idx.new\n"
                 "EndIf\n"
                 "If EXISTS DH3:Demo/%c\n"
-                "  DH0:C/List DH3:Demo/%c DIRS LFORMAT=\"%%n\tDH3:Demo/%c/%%n\tAGS/Amiga Game Selector.cfg\tD\t%%n\" >>OUT:index/AGS.idx\n"
+                "  DH0:C/List DH3:Demo/%c DIRS LFORMAT=\"%%n\tDH3:Demo/%c/%%n\tAGS/Amiga Game Selector.cfg\tD\t%%n\" >>OUT:index/AGS.idx.new\n"
                 "EndIf\n",
                 ch, ch, ch, ch, ch, ch, ch);
         }
@@ -2165,6 +2324,7 @@ static void extract_all_packs_offline(void) {
             "Echo \"[HybridOS] Kopiuje okladki gier AGS do RAM...\"\n"
             "DH0:C/Execute RAM:cp_gam.sh\n"
             "Echo \"[HybridOS] [##########] 100%% AGS GOTOWE!\"\n"
+            "Echo ok >OUT:index/AGS.done\n"
             "If EXISTS HBOOT0:AmiQuit\n"
             "  HBOOT0:AmiQuit\n"
             "EndIf\n");
@@ -2188,24 +2348,25 @@ static void extract_all_packs_offline(void) {
         off += (size_t)snprintf(amm_script + off, sizeof amm_script - off,
             "FailAt 21\nDH0:C/Assign C: DH0:C >NIL:\nDH0:C/Path DH0:C ADD >NIL:\nDH0:C/Assign T: RAM: >NIL:\nDH0:C/Assign ENV: RAM: >NIL:\n"
             "Echo \"[HybridOS] Szybki skan AMiNIMiga (0..Z)...\"\n"
-            "Echo \"# AMiNIMiga.idx\" >OUT:index/AMiNIMiga.idx\n");
+            "Echo \"# AMiNIMiga.idx\" >OUT:index/AMiNIMiga.idx.new\n");
         for (int i = 0; letters[i] && off < sizeof amm_script - 420; i++) {
             char ch = letters[i];
             off += (size_t)snprintf(amm_script + off, sizeof amm_script - off,
                 "Echo \"[AMiNIMiga] Litera %c...\"\n"
                 "If EXISTS DH4:AGames/%c\n"
-                "  DH0:C/List DH4:AGames/%c DIRS LFORMAT=\"%%n\tDH4:AGames/%c/%%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%%n\" >>OUT:index/AMiNIMiga.idx\n"
+                "  DH0:C/List DH4:AGames/%c DIRS LFORMAT=\"%%n\tDH4:AGames/%c/%%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%%n\" >>OUT:index/AMiNIMiga.idx.new\n"
                 "EndIf\n"
-                "If EXISTS DH5:WHD1:Demo/%c\n"
-                "  DH0:C/List DH5:WHD1:Demo/%c DIRS LFORMAT=\"%%n\tDH5:WHD1:Demo/%c/%%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%%n\" >>OUT:index/AMiNIMiga.idx\n"
+                "If EXISTS WHD1:Demo/%c\n"
+                "  DH0:C/List WHD1:Demo/%c DIRS LFORMAT=\"%%n\tWHD1:Demo/%c/%%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tD\t%%n\" >>OUT:index/AMiNIMiga.idx.new\n"
                 "EndIf\n"
                 "If EXISTS DH5:Game/%c\n"
-                "  DH0:C/List DH5:Game/%c DIRS LFORMAT=\"%%n\tDH5:Game/%c/%%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%%n\" >>OUT:index/AMiNIMiga.idx\n"
+                "  DH0:C/List DH5:Game/%c DIRS LFORMAT=\"%%n\tDH5:Game/%c/%%n\tAMiNIMiga/AMiNIMiga-v212FH(TheA1200).cfg\tG\t%%n\" >>OUT:index/AMiNIMiga.idx.new\n"
                 "EndIf\n",
                 ch, ch, ch, ch, ch, ch, ch, ch, ch, ch);
         }
         off += (size_t)snprintf(amm_script + off, sizeof amm_script - off,
             "Echo \"[HybridOS] [##########] 100%% AMiNIMiga GOTOWE!\"\n"
+            "Echo ok >OUT:index/AMiNIMiga.done\n"
             "If EXISTS HBOOT0:AmiQuit\n  HBOOT0:AmiQuit\nEndIf\n");
     }
 
@@ -2217,21 +2378,22 @@ static void extract_all_packs_offline(void) {
         off += (size_t)snprintf(av_script + off, sizeof av_script - off,
             "FailAt 21\nDH0:C/Assign C: DH0:C >NIL:\nDH0:C/Path DH0:C ADD >NIL:\nDH0:C/Assign T: RAM: >NIL:\nDH0:C/Assign ENV: RAM: >NIL:\n"
             "Echo \"[HybridOS] Szybki skan AmigaVision (0..Z)...\"\n"
-            "Echo \"# AmigaVision.idx\" >OUT:index/AmigaVision.idx\n");
+            "Echo \"# AmigaVision.idx\" >OUT:index/AmigaVision.idx.new\n");
         for (int i = 0; letters[i] && off < sizeof av_script - 320; i++) {
             char ch = letters[i];
             off += (size_t)snprintf(av_script + off, sizeof av_script - off,
                 "Echo \"[AmigaVision] Litera %c...\"\n"
                 "If EXISTS DH1:WHD/G/%c\n"
-                "  DH0:C/List DH1:WHD/G/%c DIRS LFORMAT=\"%%n\tDH1:WHD/G/%c/%%n\tAmigaVision/AmigaVision.cfg\tG\t%%n\" >>OUT:index/AmigaVision.idx\n"
+                "  DH0:C/List DH1:WHD/G/%c DIRS LFORMAT=\"%%n\tDH1:WHD/G/%c/%%n\tAmigaVision/AmigaVision.cfg\tG\t%%n\" >>OUT:index/AmigaVision.idx.new\n"
                 "EndIf\n"
                 "If EXISTS DH1:WHD/D/%c\n"
-                "  DH0:C/List DH1:WHD/D/%c DIRS LFORMAT=\"%%n\tDH1:WHD/D/%c/%%n\tAmigaVision/AmigaVision.cfg\tD\t%%n\" >>OUT:index/AmigaVision.idx\n"
+                "  DH0:C/List DH1:WHD/D/%c DIRS LFORMAT=\"%%n\tDH1:WHD/D/%c/%%n\tAmigaVision/AmigaVision.cfg\tD\t%%n\" >>OUT:index/AmigaVision.idx.new\n"
                 "EndIf\n",
                 ch, ch, ch, ch, ch, ch, ch);
         }
         off += (size_t)snprintf(av_script + off, sizeof av_script - off,
             "Echo \"[HybridOS] [##########] 100%% AmigaVision GOTOWE!\"\n"
+            "Echo ok >OUT:index/AmigaVision.done\n"
             "If EXISTS HBOOT0:AmiQuit\n  HBOOT0:AmiQuit\nEndIf\n");
     }
 
@@ -2248,17 +2410,22 @@ static void extract_all_packs_offline(void) {
         total++;
     }
 
-    if (!total) { show_toast("Nie znaleziono paczek AGS/AMiNIMiga/AmigaVision"); return; }
+    if (!total) { show_toast("Nie znaleziono paczek AGS/AMiNIMiga/AmigaVision"); return 0; }
 
     int done_g[3] = {0}, done_d[3] = {0}, state[3] = {0};
     char cov_dir[512];
     snprintf(cov_dir, sizeof cov_dir, "%s/HybridOS/covers", g_usb);
 
+    int good = 0, ags_ok = 0;
+    (void)system("rm -rf /tmp/hyb_cov_tmp");
     for (int i = 0; i < total; i++) {
         state[i] = 1;
         draw_extract_progress(i, total, pnames, done_g, done_d, state, count_files_in_dir("/tmp/hyb_cov_tmp"));
         SDL_Delay(600);
-        run_pack_extractor(pnames[i], pcfgs[i], pscripts[i]);
+        if (run_pack_extractor(pnames[i], pcfgs[i], pscripts[i])) {
+            good++;
+            if (!strcmp(pnames[i], "AGS")) ags_ok = 1;
+        }
         char idxp[512];
         snprintf(idxp, sizeof idxp, "%s/HybridOS/index/%s.idx", g_usb, pnames[i]);
         count_idx_stats(idxp, &done_g[i], &done_d[i]);
@@ -2269,7 +2436,7 @@ static void extract_all_packs_offline(void) {
 
     /* Pakuj okladki z RAM (/tmp/hyb_cov_tmp) JEDNYM ciaglym zapisem do covers_ags.tar */
     int cov_ram = count_files_in_dir("/tmp/hyb_cov_tmp");
-    if (cov_ram > 0) {
+    if (cov_ram > 0 && ags_ok) {
         fill_rect(168, 548, 944, 48, COL_PICK);
         char pmsg[128];
         snprintf(pmsg, sizeof pmsg, "Pakowanie %d okladek do covers_ags.tar (prosze czekac)...", cov_ram);
@@ -2277,19 +2444,22 @@ static void extract_all_packs_offline(void) {
         present_fb();
 
         char tcmd[640];
-        snprintf(tcmd, sizeof tcmd, "tar -cf \"%s/HybridOS/covers_ags.tar\" -C /tmp/hyb_cov_tmp . 2>/dev/null", g_usb);
+        snprintf(tcmd, sizeof tcmd, "tar -cf \"%s/HybridOS/covers_ags.tar.tmp\" -C /tmp/hyb_cov_tmp . 2>/dev/null && "
+                 "mv -f \"%s/HybridOS/covers_ags.tar.tmp\" \"%s/HybridOS/covers_ags.tar\"", g_usb, g_usb, g_usb);
         log_msg("pakowanie %d okladek do covers_ags.tar...", cov_ram);
         int rc = system(tcmd); (void)rc;
         log_msg("covers_ags.tar rc=%d", rc);
     }
 
+    (void)system("rm -rf /tmp/hyb_cov_tmp"); /* okladki nie moga zostac w RAM */
     draw_extract_progress(total, total, pnames, done_g, done_d, state, cov_ram);
     fill_rect(168, 548, 944, 48, 0xFF0F766EU);
-    draw_text(188, 564, "GOTOWE! Wczytywanie listy gier i okladek...", 2, COL_WHITE, 900);
+    draw_text(188, 564, good == total ? "GOTOWE! Wczytywanie listy gier i okladek..." : "Czesc paczek nieudana - zostaja stare listy", 2, COL_WHITE, 900);
     present_fb();
     SDL_Delay(1200);
     rescan_usb();
-    show_toast("Wyciagnieto %d paczek! Razem: %d pozycji, %d okladek", total, g_nall, g_ncov);
+    show_toast("Paczki: %d z %d OK. Razem: %d pozycji, %d okladek", good, total, g_nall, g_ncov);
+    return good == total;
 }
 
 #include "hybridos_edit_ui.inc"
@@ -2307,7 +2477,7 @@ static void draw_menu_overlay(void) {
     };
     int n = 9, x = 280, y = 74, w = 720, h = 568;
     fill_rrect(x, y, w, h, 18, COL_PANEL);
-    draw_text(x + 36, y + 24, "MENU HYBRIDOS v0.0.1", 2, COL_CYAN_HI, 0);
+    draw_text(x + 36, y + 24, "MENU HYBRIDOS v" HYB_VERSION, 2, COL_CYAN_HI, 0);
     fill_rect(x + 36, y + 54, w - 72, 2, COL_CYAN);
     for (int i = 0; i < n; i++) {
         int ry = y + 74 + i * 52;
@@ -2410,7 +2580,7 @@ static int find_first_cfg(const char *usb, const char *pack_dir, char *out_rel, 
 static void draw_welcome_overlay(void) {
     draw_bg_gradient();
     fill_rrect(100, 64, 1080, 592, 18, COL_PANEL);
-    draw_text(148, 102, "THEA1200 HYBRID OS v0.0.1", 3, COL_WHITE, 0);
+    draw_text(148, 102, "THEA1200 HYBRID OS v" HYB_VERSION, 3, COL_WHITE, 0);
     draw_text(148, 144, "Pierwsze uruchomienie - wykryte paczki na USB:", 2, COL_CYAN_HI, 0);
     fill_rect(148, 174, 984, 2, COL_CYAN);
 
@@ -2567,7 +2737,7 @@ static void handle_action(char act) {
         else if (act == 'D') g_wel_at = (g_wel_at + 1) % 3;
         else if (act == 'B') { mark_setup_done(); g_page = PAGE_LIST; }
         else if (act == 'A') {
-            if (g_wel_at == 0) { extract_all_packs_offline(); mark_setup_done(); g_page = PAGE_LIST; }
+            if (g_wel_at == 0) { if (extract_all_packs_offline()) mark_setup_done(); g_page = PAGE_LIST; }
             else if (g_wel_at == 1) { rescan_usb(); mark_setup_done(); g_page = PAGE_LIST; }
             else { mark_setup_done(); g_page = PAGE_LIST; }
         }
@@ -2674,7 +2844,7 @@ int main(int argc, char **argv) {
         log_msg("SDL_Init(TIMER) blad: %s", SDL_GetError());
         return 1;
     }
-    log_msg("THEA1200 Hybrid OS v0.0.1 (MIT) start");
+    log_msg("THEA1200 Hybrid OS v" HYB_VERSION " (MIT) start");
     if (!video_init()) return 1;
 
     find_usb_and_load();

@@ -13,6 +13,11 @@ Całe repozytorium **THEA1200 Hybrid OS** jest objęte czystą licencją **MIT L
 ## 2. Biblioteki zewnętrzne (kompatybilne z MIT)
 - `hybrid_os/launcher/gui/stb_image.h` — autor: Sean Barrett (`nothings/stb`), licencja **MIT / Public Domain (Unlicense)**.
 
+## 2a. Dane i programy w paczce wydania (nie są objęte MIT)
+- `HybridOS/metadata.db.gz` — opisy zebrane z LaunchBox, AGS i Demozoo; prawa i warunki rozpowszechniania należą do tych źródeł.
+- `HybridOS/whdload_db.xml.gz` — baza WHDLoad z projektu Amiberry (BlitterStudio).
+- `HybridOS/boot/busybox` — BusyBox, licencja GPLv2, źródła: https://busybox.net/downloads/
+
 ## 3. Zasoby zewnętrzne (poza repozytorium)
 - Repozytorium **nie zawiera** Kickstartów, ROM-ów, archiwów `.hdf`, okładek, `AGM Data/` ani ciężkich obrazów Linuxa `.sqxz` — użytkownik generuje je lokalnie z własnych legalnych kopii za pomocą skryptów w `tools/`.
 - Lokalny katalog `_stage/` (ignorowany przez `.gitignore`) nie jest częścią repozytorium.

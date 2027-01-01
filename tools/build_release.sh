@@ -1,0 +1,44 @@
+#!/bin/sh
+# Buduje releases/THEA1200_Hybrid_OS_<VERSION>.zip ze zrodel.
+# PREBUILT=/katalog pomija kompilacje (launcher, libhybvideo.so, libthea_fb060.so).
+# Nie pakuje Kickstartow, SetPatch, bibliotek 060, dyskow, okladek ani Amiberry.
+set -eu
+R=$(cd "$(dirname "$0")/.." && pwd)
+V=$(cat "$R/VERSION")
+OUT="$R/releases/THEA1200_Hybrid_OS_$V.zip"
+W=$(mktemp -d)
+trap 'rm -rf "$W"' EXIT
+grep -q "define HYB_VERSION \"$V\"" "$R/hybrid_os/launcher/gui/hybridos_carousel.c" || { echo "VERSION i HYB_VERSION sie roznia"; exit 1; }
+if [ -n "${PREBUILT:-}" ]; then B=$PREBUILT; else B="$W/build"; make -C "$R/hybrid_os/launcher/gui" OUT="$B"; fi
+
+S="$W/zip"; H="$S/HybridOS"
+mkdir -p "$H/boot" "$H/carousel" "$H/lib_armhf" "$H/lib_aarch64"
+need() { [ -f "$1" ] || { echo "Brak pliku: $1"; exit 1; }; cp "$1" "$2"; }
+for f in README.md LICENSE JAK_URUCHOMIC.md THIRD_PARTY_NOTICES.md CHANGELOG.md; do need "$R/$f" "$S/$f"; done
+need "$R/releases/THEA1200_Hybrid_OS.adf" "$S/"
+need "$R/releases/THEA1200_Hybrid_OS.cfg" "$S/"
+need "$R/hybrid_os/launcher/hybridos_boot_run.sh" "$H/boot/run.sh"
+need "$R/hybrid_os/launcher/hybridos_boot_start.sh" "$H/boot/start.sh"
+need "$R/releases/busybox_aarch64" "$H/boot/busybox"
+need "$R/hybrid_os/launcher/run060.sh" "$H/run060.sh"
+need "$B/launcher" "$H/carousel/launcher"
+need "$B/libhybvideo.so" "$H/lib_armhf/libhybvideo.so"
+need "$B/libthea_fb060.so" "$H/lib_aarch64/libthea_fb060.so"
+# Bazy: z releases/db/, a gdy brak - z paczki 0.0.1
+for f in metadata.db.gz whdload_db.xml.gz; do
+    if [ -f "$R/releases/db/$f" ]; then cp "$R/releases/db/$f" "$H/$f"
+    else python3 -c 'import sys,zipfile; open(sys.argv[3],"wb").write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))' \
+        "$R/releases/THEA1200_Hybrid_OS_v0.0.1.zip" "HybridOS/$f" "$H/$f"
+    fi
+done
+python3 - "$S" "$OUT" <<'PY'
+import os, sys, zipfile
+src, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
+    for d, _, files in sorted(os.walk(src)):
+        for f in sorted(files):
+            p = os.path.join(d, f)
+            z.write(p, os.path.relpath(p, src))
+os.replace(out + ".tmp", out)
+PY
+echo "Gotowe: $OUT"
