@@ -111,7 +111,7 @@ typedef enum { T_WHD = 0, T_ADF, T_HDF } ItemType;
 typedef enum { C_GAME = 0, C_DEMO, C_APP } ItemCat;
 typedef enum { TAB_ALL = 0, TAB_FAV, TAB_GAMES, TAB_DEMOS, TAB_APPS, TAB_WHD, TAB_ADF, TAB_HDF, TAB_N } Tab;
 typedef enum { SORT_AZ = 0, SORT_ZA, SORT_YR_NEW, SORT_YR_OLD, SORT_PACK, SORT_N } SortMode;
-typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH, PAGE_WELCOME } Page;
+typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH, PAGE_WELCOME, PAGE_EDIT } Page;
 
 typedef struct {
     char *name;
@@ -608,6 +608,7 @@ static int meta_cmp(const void *a, const void *b) {
     return strcmp(((const MetaRec *)a)->key, ((const MetaRec *)b)->key);
 }
 
+#include "hybridos_edit.inc"
 static void load_metadata(const char *usb) {
     char p[512];
     snprintf(p, sizeof p, "%s/HybridOS/metadata.db", usb);
@@ -1463,7 +1464,13 @@ static void launch_item(const Item *it) {
     char full_emu[512], full_lib[512], full_run[128] = "/tmp/hyb_amiberry_full", full_lib_run[128] = "/tmp/hyb_lib_armhf";
     snprintf(full_emu, sizeof full_emu, "%s/HybridOS/amiberry_lite_mali_armhf", g_usb);
     snprintf(full_lib, sizeof full_lib, "%s/HybridOS/lib_armhf", g_usb);
-    int use_full = g_use_full_emu && !access(full_emu, R_OK);
+    GameCfg ucfg; int uorig = 0;
+    int has_ucfg = resolve_item_cfg(it, &ucfg, &uorig);
+    int want_full = g_use_full_emu;
+    if (has_ucfg && ucfg.emu_ver == 1) want_full = 0;
+    else if (has_ucfg && ucfg.emu_ver == 2) want_full = 1;
+    int use_full = want_full && !access(full_emu, R_OK);
+    if (has_ucfg) apply_user_cfg_to_file(it, &ucfg, cfg, &model, want_full);
     if (use_full && access(full_run, X_OK)) {
         long flen = 0;
         char *fbuf = read_file_alloc(full_emu, 16 << 20, &flen);
@@ -1530,7 +1537,7 @@ static void launch_item(const Item *it) {
 
     sync();
     write_sysfs("/proc/sys/vm/drop_caches", "3\n");
-    set_cpu_turbo(1);
+    set_cpu_turbo((has_ucfg && ucfg.oc_mode == 1) ? 0 : 1);
     char alog[512]; snprintf(alog, sizeof alog, "%s/HybridOS/%s", g_usb, use_full ? "amiberry_full.log" : "amiberry_last.log");
     pid_t pid = fork();
     if (pid == 0) {
@@ -1859,8 +1866,9 @@ static void draw_main(void) {
         if (cur->pub && *cur->pub) draw_text(rx + 14, LIST_Y + 320, cur->pub, 2, COL_WARN, 380);
         if (cur->genre && *cur->genre) draw_text(rx + 14, LIST_Y + 346, cur->genre, 2, COL_MUTED, 380);
         if (cur->about && *cur->about) {
-            draw_wrapped(rx + 14, LIST_Y + 380, cur->about, 2, COL_TEXT, 380, 5);
+            draw_wrapped(rx + 14, LIST_Y + 374, cur->about, 2, COL_TEXT, 380, 3);
         }
+        draw_card_cfg_badge(rx, cur);
     }
 
     if (g_msg_until > SDL_GetTicks()) {
@@ -2220,6 +2228,7 @@ static void extract_all_packs_offline(void) {
     show_toast("Wyciagnieto %d paczek! Razem: %d pozycji, %d okladek", total, g_nall, g_ncov);
 }
 
+#include "hybridos_edit_ui.inc"
 static void draw_menu_overlay(void) {
     static const char *const items[] = {
         "Filtry (dodaj / usun)",
@@ -2451,6 +2460,7 @@ static void handle_action(char act) {
         else if (act == 'F') g_page = PAGE_FILTERS;
         else if (act == 'S') { g_sort = (SortMode)((g_sort + 1) % SORT_N); rebuild_view(); }
         else if (act == 'M') g_page = PAGE_MENU;
+        else if (act == 'C' && g_nview > 0) open_item_editor(g_view[g_sel]);
         else if (act == 'A' && g_nview > 0) launch_item(g_view[g_sel]);
     } else if (g_page == PAGE_MENU) {
         if (act == 'U') g_menu_at = (g_menu_at + 7) % 8;
@@ -2483,6 +2493,8 @@ static void handle_action(char act) {
             else if (g_menu_at == 6) { g_exit_code = 77; g_quit = 1; }
             else if (g_menu_at == 7) { g_exit_code = 0; g_quit = 1; }
         }
+    } else if (g_page == PAGE_EDIT) {
+        handle_edit_action(act);
     } else if (g_page == PAGE_WELCOME) {
         if (act == 'U') g_wel_at = (g_wel_at + 2) % 3;
         else if (act == 'D') g_wel_at = (g_wel_at + 1) % 3;
@@ -2643,6 +2655,7 @@ int main(int argc, char **argv) {
                     else if (k == SDLK_x || k == SDLK_SLASH) act = 'X';
                     else if (k == SDLK_q) act = '[';
                     else if (k == SDLK_e) act = ']';
+                    else if (k == SDLK_c || k == SDLK_F3) act = 'C';
                 }
             } else if (e.type == SDL_MOUSEWHEEL) {
                 if (e.wheel.y > 0) act = 'U';
@@ -2737,6 +2750,7 @@ int main(int argc, char **argv) {
                 if (g_page == PAGE_MENU) draw_menu_overlay();
                 else if (g_page == PAGE_FILTERS) draw_filters_overlay();
                 else if (g_page == PAGE_SEARCH) draw_search_overlay();
+                else if (g_page == PAGE_EDIT) draw_edit_overlay();
             }
             present_fb();
             dirty = 0;
