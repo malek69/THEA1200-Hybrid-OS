@@ -17,9 +17,7 @@ Obsługuje D-pad, osie analogowe, `HAT`, fallback `SDL_Joystick` oraz płynny `a
   - **Filtrowanie na żywo** — licznik `Wynikow: N` i lista w tle aktualizują się natychmiast po każdej literze.
   - **Usuwanie pojedynczych chipów filtrów padem** — **`↑`** nad pierwszy rząd klawiatury (`1..0`) → **`←`/`→`** wybór chipa → **`A`** usuwa dokładnie ten chip.
   - **`A`** wpisz znak / usuń chip • **`Y`** usuń znak • **`B`** `Gotowe` (zostawia znalezione wyniki jako filtry) • **`MENU`** `Dodaj`.
-- **W Panelu Filtrów (`MENU → Filtry`):**
-  - Krzyżak — wybór kafelka (`Demo`, `Game`, `App`, `AGA`, `CD32`, `A500–A4000`, `80s–2020s`, `2023–2026`, `AGS`, `AMiNIMiga`, `AmigaVision`, `Demos`)
-  - **`A`** — dodaj/usuń chip • **`Y`** — wyczyść wszystkie • **`X`** — wpisz tekst • **`B`** — gotowe.
+- **Filtry (`MENU → Filtry`):** `A` przełącza kafelek: tylko takie → bez takich → wyłączony; do 5 własnych filtrów. Szczegóły: [Instrukcja](Instrukcja.md).
 
 ## Mapowanie pada `CD32` → `THEGamepad`
 Dla każdej gry z `PORT1=CD32` w `whdload_db.xml` lub `CD32` w nazwie/architekturze ustawiane jest `manhattan.joyport1_is_default=false` i jawne mapowanie (nazwy akcji zweryfikowane w binarce `usr__bin__amiberry` oraz `AstralFrontier_Solaris_AGA_PL.cfg`):
@@ -40,4 +38,4 @@ Dla każdej gry z `PORT1=CD32` w `whdload_db.xml` lub `CD32` w nazwie/architektu
 - **`demo 2024`** • **`demo [PL]`** • **`demo [FI]`** • **`Top200`** • **`Spaceballs`** • **`Nah-Kolor`** • **`Banshee`**
 
 ## Skróty klawiszowe
-`F1` Ulubione • `F2` szukaj • `F4` sortowanie • `F5` odśwież USB • `F8` panel filtrów • `F9` usuń ostatni filtr • `F10` ekstrakcja paczek offline • `Tab` / `Shift+Tab` zakładki • `PageUp` / `PageDown` strona.
+`H` / `F1` pomoc • `X` / `F2` szukaj • `C` / `F3` ustawienia gry • `F4` sortowanie • `F5` odśwież USB • `F8` filtry • `F9` usuń ostatni filtr • `F10` skan paczek • `Tab` / `Shift+Tab` zakładki • `PageUp` / `PageDown` strona.

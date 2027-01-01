@@ -2,6 +2,15 @@
 
 Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja: [docs/WIKI.md](docs/WIKI.md).
 
+## 0.0.2-test — karuzela i 060 (2027-01-01)
+- Filtry: "tylko / bez / wyłączony", nowe 060, WHD, HDF, ADF, Ulubione; 5 własnych filtrów.
+- Tabelka z opisem produkcji; opcja samego opisu zamiast okładki.
+- Menu w dwóch poziomach, pomoc z ikonkami pada, jedno okno potwierdzeń.
+- Płynniejsze przewijanie (okładki i komunikaty nie rysują się bez potrzeby).
+- 060: wyjście padem naprawione, skalowanie obrazu na osobnych rdzeniach, niższa rozdzielczość.
+- Bez plików 060 na pendrive tytuł rusza na 68040.
+- Start: `AutoStart_HybridOS.adf`.
+
 ## [Unreleased] — kandydat na `0.0.2`
 ### 2027-01-01 (sprawdzone w emulatorze, nie na konsoli)
 - **Eksperymentalnie:** 68060 dla dem HDF (64-bit Amiberry 8, `run060.sh`) i obraz FULL na Mali (`libhybvideo.so`).

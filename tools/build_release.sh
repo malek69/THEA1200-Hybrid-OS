@@ -9,14 +9,21 @@ OUT="$R/releases/THEA1200_Hybrid_OS_$V.zip"
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 grep -q "define HYB_VERSION \"$V\"" "$R/hybrid_os/launcher/gui/hybridos_carousel.c" || { echo "VERSION i HYB_VERSION sie roznia"; exit 1; }
-if [ -n "${PREBUILT:-}" ]; then B=$PREBUILT; else B="$W/build"; make -C "$R/hybrid_os/launcher/gui" OUT="$B"; fi
+if [ -n "${PREBUILT:-}" ]; then B=$PREBUILT
+else
+    B="$W/build"; mkdir -p "$B"; G="$R/hybrid_os/launcher/gui"
+    INC="-I/usr/include/SDL2 -I/usr/include/arm-linux-gnueabihf"
+    ${ARMCC:-arm-linux-gnueabihf-gcc} -std=gnu11 -O3 -mcpu=cortex-a53 -mfpu=neon-fp-armv8 -s -U_TIME_BITS -U_FILE_OFFSET_BITS -D_FILE_OFFSET_BITS=64 -DHAVE_STB_IMAGE -I"$G" $INC -o "$B/launcher" "$G/hybridos_carousel.c" -lSDL2 -lm -ldl
+    ${ARMCC:-arm-linux-gnueabihf-gcc} -std=gnu11 -shared -fPIC -O2 $INC -o "$B/libhybvideo.so" "$G/hybvideo.c" -ldl
+    ${A64CC:-aarch64-linux-gnu-gcc} -O3 -mcpu=cortex-a53 -shared -fPIC -o "$B/libthea_fb060.so" "$G/fb060.c" -ldl -lpthread
+fi
 
 S="$W/zip"; H="$S/HybridOS"
 mkdir -p "$H/boot" "$H/carousel" "$H/lib_armhf" "$H/lib_aarch64"
 need() { [ -f "$1" ] || { echo "Brak pliku: $1"; exit 1; }; cp "$1" "$2"; }
 for f in README.md LICENSE JAK_URUCHOMIC.md THIRD_PARTY_NOTICES.md CHANGELOG.md; do need "$R/$f" "$S/$f"; done
-need "$R/releases/THEA1200_Hybrid_OS.adf" "$S/"
-need "$R/releases/THEA1200_Hybrid_OS.cfg" "$S/"
+need "$R/releases/AutoStart_HybridOS.adf" "$S/"
+need "$R/releases/AutoStart_HybridOS.cfg" "$S/"
 need "$R/hybrid_os/launcher/hybridos_boot_run.sh" "$H/boot/run.sh"
 need "$R/hybrid_os/launcher/hybridos_boot_start.sh" "$H/boot/start.sh"
 need "$R/releases/busybox_aarch64" "$H/boot/busybox"

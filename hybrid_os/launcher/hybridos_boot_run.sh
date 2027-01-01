@@ -1,5 +1,5 @@
 #!/bin/sh
-# THEA1200 Hybrid OS v3 — własny start (THEA1200_Hybrid_OS.adf)
+# THEA1200 Hybrid OS v3 — własny start (AutoStart_HybridOS.adf)
 H=${CAR_HERE:-/tmp/whdcar}
 M=${CAR_MNT:-/tmp/mnt}
 P=${CAR_PROC:-/proc}

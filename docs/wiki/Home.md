@@ -1,8 +1,12 @@
-# Wiki — THEA1200 Hybrid OS (`v0.0.1` / kandydat na `0.0.2`)
+# Wiki — THEA1200 Hybrid OS (`0.0.2-test`)
 
 Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwracalnego softmodu z USB (`TimeMachine`, zero zapisów na eMMC) na czystej licencji **`MIT`**.
 
 ## Spis treści i indeks dokumentacji
+- **[Instrukcja obsługi ze zrzutami](Instrukcja.md)** — instalacja, pierwsze uruchomienie, sterowanie, filtry, ustawienia
+- **[Demka na 68060](060.md)** — jak działają, wyjście, wydajność, log
+- [Audyt przed 0.0.2](audyty/AUDYT_0.0.2.md) • [Audyt wcześniejszy](audyty/AUDYT.md)
+- [Wirtualna THEA1200](../../virtual/README.md) • [Zrzuty pamięci konsoli](../../virtual/DUMPS.md)
 - [Architektura systemu i startu](Architecture.md) — `TimeMachine`, `malifb` / `EGL+GLESv2`, ekstraktor offline AmigaDOS, priorytety konfiguracji
 - [Bootstrap i pułapki starego systemu](Bootstrap-and-Pitfalls.md) — łańcuch startu, `Linux 3.10.65`, `glibc`, `malifb`, `AmigaDOS`, `Amiberry-Lite`
 - [Struktura repozytorium i USB](Structure.md) — pełne drzewo plików repozytorium i układ pendrive'a `HYBRIDOS`

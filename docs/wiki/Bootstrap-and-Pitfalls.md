@@ -4,7 +4,7 @@
 
 ## 1. Pełny łańcuch bootstrapu (krok po kroku)
 
-1. **`Media Access` (`THEA1200`)** uruchamia `THEA1200_Hybrid_OS.adf` + `THEA1200_Hybrid_OS.cfg` z USB (zero zmian na eMMC — `TimeMachine`).
+1. **`Media Access` (`THEA1200`)** uruchamia `AutoStart_HybridOS.adf` + `AutoStart_HybridOS.cfg` z USB (zero zmian na eMMC — `TimeMachine`).
 2. **Etap `m68k` (`hybridos_starter.c` + `hybridos_boot_start.sh`):** wywołuje skrypt po stronie Linuxa z USB i kończy pracę emulatora startowego.
 3. **`HybridOS/boot/run.sh` (`hybridos_boot_run.sh`):**
    - wyłącza demon OSD (zwalnia `malifb`),

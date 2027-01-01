@@ -6,10 +6,13 @@
 
 ```text
 USB:/
-├── THEA1200_Hybrid_OS.adf          ← start z Media Access
-├── THEA1200_Hybrid_OS.cfg
-├── HybridOS/                       ← rozpakowane z THEA1200_Hybrid_OS_v0.0.1.zip (~2 MB)
-│   ├── boot/run.sh
+├── AutoStart_HybridOS.adf          ← start z Media Access
+├── AutoStart_HybridOS.cfg
+├── HybridOS/                       ← rozpakowane z THEA1200_Hybrid_OS_0.0.2-test.zip (~3 MB)
+│   ├── boot/ (run.sh, start.sh, busybox)
+│   ├── run060.sh, lib_aarch64/      ← demka na 68060
+│   ├── lib_armhf/                   ← biblioteki emulatora FULL
+│   ├── filters.cfg                  ← Twoje filtry i wybór panelu
 │   ├── carousel/launcher           ← 32-bit armhf (MIT, Cortex-A53 + NEON, EGL/GLESv2)
 │   ├── metadata.db.gz              ← rozpakuje się samo przy 1. starcie (13 254 wpisów)
 │   ├── whdload_db.xml.gz           ← rozpakuje się samo + podmieni bazę Retro (11 454 gier)
@@ -48,7 +51,7 @@ THEA1200-Hybrid-OS/
 ├── CHANGELOG.md                    ← historia zmian (0.0.1 i Unreleased / 0.0.2)
 ├── THIRD_PARTY_NOTICES.md          ← audyt licencji (100% MIT)
 ├── LICENSE                         ← licencja MIT
-├── VERSION                         ← numer wersji (0.0.1)
+├── VERSION                         ← numer wersji (0.0.2-test)
 │
 ├── hybrid_os/
 │   ├── launcher/                   ← karuzela, skrypty bootujące i starter m68k

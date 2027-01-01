@@ -11,7 +11,7 @@
 ## Stos warstw uruchomieniowych
 ```text
 Media Access (THEA1200)
-  └── THEA1200_Hybrid_OS.adf + .cfg
+  └── AutoStart_HybridOS.adf + .cfg
         └── HybridOS/boot/run.sh
               ├── wyłączenie demona OSD (brak kolizji na malifb) + fast_boot_opt.sh
               ├── auto-rozpakowanie metadata.db.gz i whdload_db.xml.gz
@@ -29,7 +29,7 @@ Media Access (THEA1200)
 - Standardowy `SDL_CreateRenderer` na `malifb` powodował `SIGSEGV (139)` — własny backend `EGL/GLESv2` (`dlopen`) eliminuje ten problem.
 
 ## Pierwsze uruchomienie (ekstraktor 100% offline na `THEA1200`)
-1. W `Media Access` wybierz `THEA1200_Hybrid_OS.adf`.
+1. W `Media Access` wybierz `AutoStart_HybridOS.adf`.
 2. Otwiera się **Kreator pierwszego uruchomienia** pokazujący wykryte paczki (`[OK]`).
 3. Przycisk **`Wyciagnij dane i okladki z paczek (offline)`** uruchamia skrypt AmigaDOS:
    - szybki skan po literach **`0..Z`** (bez wolnego `List ALL DIRS`),

@@ -14,7 +14,7 @@ BASE_HDF="${1:-/run/media/malek69/AGS/Pandory/Start Terminal (Linux).hdf}"
 BASE_CFG="${2:-/run/media/malek69/AGS/Pandory/Start Terminal (Linux).cfg}"
 
 OUT_HDF="$OUT_DIR/THEA1200_Hybrid_OS.hdf"
-OUT_CFG="$OUT_DIR/THEA1200_Hybrid_OS.cfg"
+OUT_CFG="$OUT_DIR/AutoStart_HybridOS.cfg"
 TMP_SH="$(mktemp)"
 trap 'rm -f "$TMP_SH"' EXIT
 

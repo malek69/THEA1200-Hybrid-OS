@@ -9,6 +9,8 @@ static GameCfg *g_gcfgs = NULL;
 static int g_ngcfgs = 0, g_capgcfgs = 0;
 static GameCfg g_fmt_def[3], g_ed;
 static int g_fmt_has[3] = {0, 0, 0}, g_ed_at = 0, g_ed_arch = 2, g_ed_cat = 0;
+static GameCfg g_ed_orig; /* stan przy otwarciu edytora */
+static int g_ed_orig_arch, g_ed_orig_cat;
 
 static const char *const ED_ARCHS[] = { "A500", "A600", "A1200", "A4000", "CD32" };
 static const char *const ED_CATS[]  = { "Gra (Game)", "Demo", "Program (App)" };
@@ -225,6 +227,7 @@ static void open_item_editor(const Item *it) {
     g_ed.save_act = 0; g_ed_arch = 2;
     if (it->arch) for (int i = 0; i < 5; i++) if (!strcasecmp(it->arch, ED_ARCHS[i])) g_ed_arch = i;
     g_ed_cat = (it->cat >= 0 && it->cat <= 2) ? it->cat : 0;
+    g_ed_orig = g_ed; g_ed_orig_arch = g_ed_arch; g_ed_orig_cat = g_ed_cat;
     g_ed_at = 0; g_page = PAGE_EDIT;
 }
 
