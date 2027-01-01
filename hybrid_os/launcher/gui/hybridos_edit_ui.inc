@@ -9,9 +9,9 @@ static void draw_card_cfg_badge(int rx, const Item *cur) {
     /* jedna czytelna linia: czyje ustawienia i ktory emulator */
     (void)corig;
     int is060 = item_runs_060(cur, &cc, hc);
-    const char *emu = is060 ? "060" : is_f ? "FULL" : "STOCK";
+    int kind = is060 ? 2 : is_f ? 1 : 0;
     draw_badge(rx + 14, LIST_Y + 450, src_lbl, src_col, COL_WHITE, 2);
-    draw_badge(rx + 394 - text_w(emu, 2) - 16, LIST_Y + 450, emu, (is060 || is_f) ? COL_BTN_A : COL_DIM, COL_WHITE, 2);
+    draw_emu_badge(rx + 394 - draw_emu_badge(0, 0, kind, 0), LIST_Y + 447, kind, 1);
 }
 
 /* Tryb prosty pokazuje tylko: rodzaj Amigi, emulator, pamiec, podkrecanie, zapis */
@@ -39,7 +39,7 @@ static void draw_edit_overlay(void) {
         "Pamiec Chip", "Pamiec Fast", "Pamiec Zorro III",
         "Dokladnosc grafiki", "Typ obrazu dysku", "Sterowanie w porcie 1"
     };
-    int row_h = g_ed.adv ? 30 : 66;
+    int row_h = g_ed.adv ? 29 : 66;
     for (int pos = 0; pos < n; pos++) {
         int i = ed_row(pos);
         int ry = y + 60 + pos * row_h, on = (pos == g_ed_at);
@@ -58,7 +58,8 @@ static void draw_edit_overlay(void) {
         }
         int sc = 2;
         draw_text(x + 36, ry + (g_ed.adv ? 6 : 16), labels[i], sc, on ? COL_WHITE : COL_TEXT, 440);
-        draw_badge(x + 485, ry + (g_ed.adv ? 0 : 10), val, (i == 7) ? COL_BTN_A : (on ? COL_PICK_HI : COL_PANEL2), COL_WHITE, sc);
+        if (i == 4 && g_ed.emu_ver) draw_emu_badge(x + 485, ry + (g_ed.adv ? 0 : 10), g_ed.emu_ver == 2, 1);
+        else draw_badge(x + 485, ry + (g_ed.adv ? 0 : 10), val, (i == 7) ? COL_BTN_A : (on ? COL_PICK_HI : COL_PANEL2), COL_WHITE, sc);
     }
     static const char *const help[17] = {
         "AUTO bierze ustawienia z bazy. UZYTKOWNIKA to Twoje wlasne.", "Jaka Amige udawac. Gry AGA wymagaja A1200.",

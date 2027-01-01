@@ -15,12 +15,12 @@ Wszystkie instrukcje (układ USB, pierwsze uruchomienie offline, dodawanie włas
 
 ## Zrzuty ekranu
 
-| Lista | Filtry |
+| | |
 |---|---|
-| ![Lista](docs/wiki/img/01-lista.png) | ![Filtry](docs/wiki/img/03-filtry.png) |
-| ![Menu](docs/wiki/img/04-menu.png) | ![Ustawienia](docs/wiki/img/05-ustawienia-proste.png) |
-
-Więcej w [instrukcji](docs/wiki/Instrukcja.md).
+| **Lista i opis gry**<br>![Lista i opis gry](docs/wiki/img/01-lista.png) | **Filtr 060**<br>![Filtr 060](docs/wiki/img/02-filtr-060.png) |
+| **Filtry i własne zestawy**<br>![Filtry i własne zestawy](docs/wiki/img/03-filtry.png) | **Menu**<br>![Menu](docs/wiki/img/04-menu.png) |
+| **Ustawienia proste**<br>![Ustawienia proste](docs/wiki/img/05-ustawienia-proste.png) | **Ustawienia zaawansowane**<br>![Ustawienia zaawansowane](docs/wiki/img/06-ustawienia-zaawansowane.png) |
+| **Pomoc**<br>![Pomoc](docs/wiki/img/07-pomoc.png) | **Pierwsze uruchomienie**<br>![Pierwsze uruchomienie](docs/wiki/img/08-pierwsze-uruchomienie.png) |
 
 ## Szybki start
 

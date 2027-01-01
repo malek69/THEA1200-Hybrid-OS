@@ -575,6 +575,36 @@ static void draw_bg_gradient(void) {
 
 static int text_w(const char *s, int sc);
 static void draw_text(int x, int y, const char *s, int sc, uint32_t col, int max_w);
+static void fill_rect(int x, int y, int w, int h, uint32_t col);
+/* Znaczek emulatora z ikonka: 0 = STOCK (konsola), 1 = FULL (blyskawica), 2 = 060 (procesor).
+ * Zwraca szerokosc; draw=0 tylko liczy. */
+static int draw_emu_badge(int x, int y, int kind, int draw) {
+    static const char *const name[] = { "STOCK", "FULL", "060" };
+    const uint32_t bg[] = { COL_DIM, COL_BTN_A, COL_AMBER };
+    int w = text_w(name[kind], 2) + 46;
+    if (!draw) return w;
+    fill_rrect(x, y, w, 28, 12, bg[kind]);
+    int ix = x + 10, iy = y + 6;
+    if (kind == 0) {
+        fill_rect(ix, iy + 3, 18, 11, COL_WHITE);
+        fill_rect(ix + 3, iy + 7, 7, 3, bg[0]); fill_rect(ix + 5, iy + 5, 3, 7, bg[0]);
+        fill_rect(ix + 13, iy + 7, 3, 3, bg[0]);
+    } else if (kind == 1) {
+        for (int r = 0; r < 8; r++) fill_rect(ix + 10 - r, iy + r, 5, 1, COL_WHITE);
+        fill_rect(ix + 3, iy + 7, 13, 2, COL_WHITE);
+        for (int r = 0; r < 8; r++) fill_rect(ix + 8 - r, iy + 9 + r, 5 - r / 2, 1, COL_WHITE);
+    } else {
+        fill_rect(ix + 4, iy + 3, 11, 11, COL_WHITE);
+        for (int k = 0; k < 3; k++) {
+            fill_rect(ix + 5 + k * 4, iy, 2, 3, COL_WHITE); fill_rect(ix + 5 + k * 4, iy + 14, 2, 3, COL_WHITE);
+            fill_rect(ix + 1, iy + 4 + k * 4, 3, 2, COL_WHITE); fill_rect(ix + 15, iy + 4 + k * 4, 3, 2, COL_WHITE);
+        }
+        fill_rect(ix + 7, iy + 6, 5, 5, bg[2]);
+    }
+    draw_text(x + 36, y + 7, name[kind], 2, COL_WHITE, 0);
+    return w;
+}
+
 /* Kolorowa pigulka przycisku pada (np. [A] Graj, [X] Szukaj) */
 static int draw_pad_hint(int x, int y, const char *btn, uint32_t bcol, const char *label) {
     if (btn[0] == '+' && !g_kbd) { /* krzyzak: "+" wszystkie, "+|" gora/dol, "+-" lewo/prawo */
@@ -2142,12 +2172,7 @@ static void draw_main(void) {
     int sx = cx - 10 - sw;
     fill_rrect(sx, 17, sw, 32, 14, COL_PICK);
     draw_text(sx + 11, 26, SORT_NAMES[g_sort], 2, COL_WHITE, 0);
-    if (g_use_full_emu) {
-        int ew = text_w("FULL", 2) + 22;
-        int ex = sx - 10 - ew;
-        fill_rrect(ex, 17, ew, 32, 14, COL_BTN_A);
-        draw_text(ex + 11, 26, "FULL", 2, COL_WHITE, 0);
-    }
+    draw_emu_badge(sx - 10 - draw_emu_badge(0, 0, g_use_full_emu, 0), 19, g_use_full_emu, 1);
 
     /* Pasek aktywnych filtrow */
     int fx = 48, fy = 82;
@@ -2705,11 +2730,18 @@ static void draw_help_overlay(void) {
         draw_text(x + 250, ry + 7, rows[i].what, 2, COL_TEXT, 660);
     }
     static const char *const notes[] = {
-        "STOCK = emulator z konsoli.  FULL i 060 = dodatki na pendrivie.",
+        "",
         "W grze 060: przytrzymaj maly przycisk pada 1 s, aby wyjsc.",
         "Pendrive musi miec paczke THEA1200 WHDLoad od Retro Games.",
         "Gra nie dziala? W jej ustawieniach zmien profil lub emulator." };
-    for (int i = 0; i < 4; i++) draw_text(x + 48, y + 448 + i * 28, notes[i], 2, COL_MUTED, 860);
+    for (int i = 1; i < 4; i++) draw_text(x + 48, y + 452 + i * 28, notes[i], 2, COL_MUTED, 860);
+    int bx = x + 48;
+    static const char *const emu_what[] = { "z konsoli", "z pendrive", "demka HDF" };
+    for (int k = 0; k < 3; k++) {
+        bx += draw_emu_badge(bx, y + 438, k, 1) + 10;
+        draw_text(bx, y + 445, emu_what[k], 2, COL_TEXT, 0);
+        bx += text_w(emu_what[k], 2) + 30;
+    }
     draw_pad_hint(x + 36, y + h - 44, "B", COL_RED, "Zamknij pomoc");
 }
 
@@ -2725,7 +2757,7 @@ static void draw_menu_overlay(void) {
         "Pomoc", "Ustawienia tej gry", "Szukaj gry", "Filtry", "Sortowanie", "Emulator", "Panel po prawej", "Wiecej...",
         "Wyciagnij dane z paczek", "Odswiez pendrive", "Pulpit Linux", "Wyjdz do menu THEA1200", "Wroc" };
     static const char *const about[] = {
-        "Co robi ktory przycisk.", "Rodzaj Amigi, pamiec i emulator dla zaznaczonej gry.", "Znajdz gre po nazwie.",
+        "Co robi ktory przycisk.", "Amiga, pamiec, emulator zaznaczonej gry.", "Znajdz gre po nazwie.",
         "Pokaz np. tylko dema albo tylko AGA.", "Lewo/prawo zmienia kolejnosc listy.",
         "Lewo/prawo: STOCK (z konsoli) albo FULL (z pendrive).", "Okladka z tabelka albo sama tabelka z dluzszym opisem.", "Paczki, odswiezanie, Linux, wyjscie.",
         "Czyta gry i okladki z paczek. Dlugo trwa.", "Wczytaj liste od nowa po dograniu plikow.",
@@ -2745,7 +2777,7 @@ static void draw_menu_overlay(void) {
         }
         draw_text(x + 42, ry + 17, label[id], 2, on ? COL_WHITE : COL_TEXT, 0);
         if (id == MI_SORT) draw_badge(x + w - 150, ry + 11, SORT_NAMES[g_sort], COL_PANEL2, COL_CYAN_HI, 2);
-        if (id == MI_EMU) draw_badge(x + w - 150, ry + 11, g_use_full_emu ? "FULL" : "STOCK", g_use_full_emu ? COL_BTN_A : COL_PANEL2, COL_WHITE, 2);
+        if (id == MI_EMU) draw_emu_badge(x + w - 150, ry + 10, g_use_full_emu, 1);
         if (id == MI_PANEL) draw_badge(x + w - 170, ry + 11, g_panel_text ? "OPIS" : "OKLADKA", COL_PANEL2, COL_CYAN_HI, 2);
         if (id == MI_FILTERS && g_nfilters) {
             char b[24]; snprintf(b, sizeof b, "%d wlacz.", g_nfilters);
