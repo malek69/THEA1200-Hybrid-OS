@@ -315,7 +315,7 @@ static char g_held_act;
 static int g_menu_sub;
 static int g_cfm; /* co potwierdzamy w oknie PAGE_CONFIRM */
 static int g_kbd; /* 1 = ostatnio uzyto klawiatury: pokazujemy nazwy klawiszy zamiast przyciskow pada */
-static uint32_t g_held_next;
+static uint32_t g_held_next, g_held_since;
 static const char *const OSK_KEYS[] = {
     "1","2","3","4","5","6","7","8","9","0",
     "Q","W","E","R","T","Y","U","I","O","P",
@@ -3121,6 +3121,37 @@ static void draw_search_overlay(void) {
     (void)hx;
 }
 
+/* Przytrzymany kierunek: D-pad THEGamepad to osie, wiec powtarzanie robimy sami dla osi, krzyzaka i przyciskow */
+static void held_start(char act) {
+    g_held_act = act;
+    g_held_since = SDL_GetTicks();
+    g_held_next = g_held_since + 300;
+}
+static void held_axis(int dir, char neg, char pos) {
+    if (dir) held_start(dir < 0 ? neg : pos);
+    else if (g_held_act == neg || g_held_act == pos) g_held_act = 0;
+}
+/* Ile pozycji przeskoczyc i za ile ms kolejny krok: im dluzej trzymasz, tym szybciej (ms = czas trzymania) */
+static int held_step(char act, uint32_t ms, int *wait) {
+    if (act == 'L' || act == 'R') {
+        *wait = ms < 1500 ? 110 : 60;
+        return LIST_ROWS * (ms < 1500 ? 1 : ms < 4000 ? 5 : 20);
+    }
+    *wait = ms < 1200 ? 70 : ms < 2500 ? 35 : 45;
+    return ms < 2500 ? 1 : ms < 4500 ? 5 : ms < 7000 ? 25 : 100;
+}
+static void held_repeat(uint32_t now) {
+    int wait = 130;
+    if (g_page == PAGE_LIST) {
+        int step = held_step(g_held_act, now - g_held_since, &wait);
+        int to = g_sel + (g_held_act == 'U' || g_held_act == 'L' ? -step : step);
+        g_sel = to >= g_nview ? g_nview - 1 : to;
+        if (g_sel < 0) g_sel = 0;
+        g_scrolling = 1;
+    }
+    g_held_next = now + wait;
+}
+
 static void handle_action(char act) {
     if (g_page == PAGE_LIST) {
         if (act == 'U' && g_sel > 0) g_sel--;
@@ -3257,7 +3288,7 @@ int main(int argc, char **argv) {
     int dirty = 1, toast_on = 0;
     while (!g_quit) {
         SDL_Event e;
-        int got = SDL_WaitEventTimeout(&e, g_held_act ? 35 : (g_msg_until > SDL_GetTicks() ? 50 : 120));
+        int got = SDL_WaitEventTimeout(&e, g_held_act ? 15 : (g_msg_until > SDL_GetTicks() ? 50 : 120));
         while (got) {
             char act = 0;
             if (e.type == SDL_QUIT) g_quit = 1;
@@ -3325,10 +3356,10 @@ int main(int argc, char **argv) {
                 }
             } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
                 switch (e.cbutton.button) {
-                    case SDL_CONTROLLER_BUTTON_DPAD_UP: act = 'U'; g_held_act = 'U'; g_held_next = SDL_GetTicks() + 340; break;
-                    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: act = 'D'; g_held_act = 'D'; g_held_next = SDL_GetTicks() + 340; break;
-                    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: act = 'L'; g_held_act = 'L'; g_held_next = SDL_GetTicks() + 340; break;
-                    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: act = 'R'; g_held_act = 'R'; g_held_next = SDL_GetTicks() + 340; break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_UP: act = 'U'; held_start(act); break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: act = 'D'; held_start(act); break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: act = 'L'; held_start(act); break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: act = 'R'; held_start(act); break;
                     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: act = '['; break;
                     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: act = ']'; break;
                     case SDL_CONTROLLER_BUTTON_A: act = 'A'; break;
@@ -3344,10 +3375,10 @@ int main(int argc, char **argv) {
                 static int last_ax_x, last_ax_y;
                 if (e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
                     int nx = e.caxis.value < -16000 ? -1 : e.caxis.value > 16000 ? 1 : 0;
-                    if (nx != last_ax_x) { last_ax_x = nx; if (nx < 0) act = 'L'; else if (nx > 0) act = 'R'; }
+                    if (nx != last_ax_x) { last_ax_x = nx; held_axis(nx, 'L', 'R'); if (nx < 0) act = 'L'; else if (nx > 0) act = 'R'; }
                 } else if (e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) {
                     int ny = e.caxis.value < -16000 ? -1 : e.caxis.value > 16000 ? 1 : 0;
-                    if (ny != last_ax_y) { last_ax_y = ny; if (ny < 0) act = 'U'; else if (ny > 0) act = 'D'; }
+                    if (ny != last_ax_y) { last_ax_y = ny; held_axis(ny, 'U', 'D'); if (ny < 0) act = 'U'; else if (ny > 0) act = 'D'; }
                 }
             } else if (e.type == SDL_JOYHATMOTION) {
                 static uint8_t last_hat;
@@ -3358,15 +3389,16 @@ int main(int argc, char **argv) {
                     else if (h & SDL_HAT_DOWN) act = 'D';
                     else if (h & SDL_HAT_LEFT) act = 'L';
                     else if (h & SDL_HAT_RIGHT) act = 'R';
+                    if (act) held_start(act); else g_held_act = 0;
                 }
             } else if (e.type == SDL_JOYAXISMOTION && !g_pad) {
                 static int last_jx, last_jy;
                 if (e.jaxis.axis == 0) {
                     int nx = e.jaxis.value < -16000 ? -1 : e.jaxis.value > 16000 ? 1 : 0;
-                    if (nx != last_jx) { last_jx = nx; if (nx < 0) act = 'L'; else if (nx > 0) act = 'R'; }
+                    if (nx != last_jx) { last_jx = nx; held_axis(nx, 'L', 'R'); if (nx < 0) act = 'L'; else if (nx > 0) act = 'R'; }
                 } else if (e.jaxis.axis == 1) {
                     int ny = e.jaxis.value < -16000 ? -1 : e.jaxis.value > 16000 ? 1 : 0;
-                    if (ny != last_jy) { last_jy = ny; if (ny < 0) act = 'U'; else if (ny > 0) act = 'D'; }
+                    if (ny != last_jy) { last_jy = ny; held_axis(ny, 'U', 'D'); if (ny < 0) act = 'U'; else if (ny > 0) act = 'D'; }
                 }
             } else if (e.type == SDL_JOYBUTTONDOWN && !g_pad) {
                 if (e.jbutton.button == 0) act = 'A';
@@ -3381,13 +3413,17 @@ int main(int argc, char **argv) {
             if (g_kbd && (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_JOYBUTTONDOWN ||
                           (e.type == SDL_JOYHATMOTION && e.jhat.value) ||
                           (act && (e.type == SDL_CONTROLLERAXISMOTION || e.type == SDL_JOYAXISMOTION)))) { g_kbd = 0; dirty = 1; }
-            if (act) { handle_action(act); dirty = 1; }
+            if (act) {
+                if (!strchr("UDLR", act)) g_held_act = 0; /* A, B itd. koncza przewijanie */
+                handle_action(act); dirty = 1;
+            }
             got = SDL_PollEvent(&e);
         }
-        if (g_held_act && SDL_GetTicks() >= g_held_next) {
-            g_scrolling = 1;
-            handle_action(g_held_act);
-            g_held_next = SDL_GetTicks() + 65;
+        /* w menu powtarzamy tylko gora/dol; lewo/prawo przelaczaloby tam opcje w kolko */
+        if (g_held_act && SDL_GetTicks() >= g_held_next && (g_page == PAGE_LIST || g_held_act == 'U' || g_held_act == 'D')) {
+            uint32_t now = SDL_GetTicks();
+            if (g_page == PAGE_LIST) held_repeat(now);
+            else { handle_action(g_held_act); g_held_next = now + 130; }
             dirty = 1;
         }
         if (!g_held_act && g_scrolling) { g_scrolling = 0; dirty = 1; }
