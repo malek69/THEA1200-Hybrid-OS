@@ -47,19 +47,6 @@ for f in metadata.db.gz whdload_db.xml.gz; do
         "$R/releases/THEA1200_Hybrid_OS_v0.0.1.zip" "HybridOS/$f" "$H/$f"
     fi
 done
-# Wlasne dema (.lha) i ich wpisy do bazy WHDLoad
-mkdir -p "$S/Demos/demos"
-cp "$R"/hybrid_os/demos/*.lha "$S/Demos/demos/"
-python3 - "$H/whdload_db.xml.gz" "$R/hybrid_os/data/whdload_db_append.xml" <<'DB'
-import gzip, sys
-db = gzip.open(sys.argv[1]).read().decode()
-add = open(sys.argv[2], encoding="utf-8").read()
-if "FlukeA1200_AGA_THEA1200" not in db:
-    i = db.rstrip().rfind("</whdbooter>")
-    assert i > 0
-    db = db[:i] + add + db[i:]
-    open(sys.argv[1], "wb").write(gzip.compress(db.encode(), 9, mtime=0))
-DB
 python3 - "$S" "$OUT" <<'PY'
 import os, sys, zipfile
 src, out = sys.argv[1], sys.argv[2]
