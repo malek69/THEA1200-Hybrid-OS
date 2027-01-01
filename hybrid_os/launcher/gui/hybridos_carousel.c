@@ -1442,7 +1442,7 @@ static void launch_item(const Item *it) {
         return;
     }
 
-    char full_emu[512], full_lib[512], full_run[128] = "/tmp/hyb_amiberry_full";
+    char full_emu[512], full_lib[512], full_run[128] = "/tmp/hyb_amiberry_full", full_lib_run[128] = "/tmp/hyb_lib_armhf";
     snprintf(full_emu, sizeof full_emu, "%s/HybridOS/amiberry_lite_mali_armhf", g_usb);
     snprintf(full_lib, sizeof full_lib, "%s/HybridOS/lib_armhf", g_usb);
     int use_full = g_use_full_emu && !access(full_emu, R_OK);
@@ -1460,6 +1460,11 @@ static void launch_item(const Item *it) {
         }
         if (access(full_run, X_OK)) use_full = 0;
     }
+    if (use_full && !access(full_lib, R_OK) && access(full_lib_run, R_OK)) {
+        char lcmd[768];
+        snprintf(lcmd, sizeof lcmd, "mkdir -p %s && cp -f %s/* %s/ && chmod 755 %s/*", full_lib_run, full_lib, full_lib_run, full_lib_run);
+        (void)system(lcmd);
+    }
 
     char *arg_stock[] = {
         "/usr/bin/amiberry", "-G", "-ssoe",
@@ -1473,10 +1478,21 @@ static void launch_item(const Item *it) {
         "-s", "amiberry.joyport_allow_quit=yes",
         NULL
     };
+    char cfg_full[512]; snprintf(cfg_full, sizeof cfg_full, "%s/game_full.cfg", g_here);
+    if (use_full) {
+        const char *kdir = !access("/run/pandory-amiberry/kickstarts", R_OK) ? "/run/pandory-amiberry/kickstarts" :
+                           !access("/run/media/THEA1200/Kickstarts", R_OK) ? "/run/media/THEA1200/Kickstarts" :
+                           "/run/media/usb/THEA1200/Kickstarts";
+        char fcmd[1536];
+        snprintf(fcmd, sizeof fcmd,
+            "mkdir -p /tmp/amiberry/conf && printf 'write_logfile=yes\n' > /tmp/amiberry/conf/amiberry.conf && "
+            "sed 's|/usr/share/amiberry/kickstarts|%s|g; /joyport_allow_quit/d; /manhattan\\./d' '%s' > '%s' && "
+            "printf 'amiberry.write_logfile=yes\namiberry.logfile_path=%s/HybridOS/amiberry_full_internal.log\n' >> '%s'",
+            kdir, cfg, cfg_full, g_usb, cfg_full);
+        (void)system(fcmd);
+    }
     char *arg_full[] = {
-        full_run, "-G",
-        "--config", cfg,
-        "-s", "use_gui=no",
+        full_run, "-f", cfg_full, "-G",
         NULL
     };
     char **arg = use_full ? arg_full : arg_stock;
@@ -1497,16 +1513,20 @@ static void launch_item(const Item *it) {
     sync();
     write_sysfs("/proc/sys/vm/drop_caches", "3\n");
     set_cpu_turbo(1);
-    char alog[512]; snprintf(alog, sizeof alog, "%s/HybridOS/amiberry_last.log", g_usb);
+    char alog[512]; snprintf(alog, sizeof alog, "%s/HybridOS/%s", g_usb, use_full ? "amiberry_full.log" : "amiberry_last.log");
     pid_t pid = fork();
     if (pid == 0) {
         int lfd = open(alog, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (lfd >= 0) { dup2(lfd, 1); dup2(lfd, 2); close(lfd); }
-        if (use_full && !access(full_lib, R_OK)) {
+        if (use_full) {
+            setenv("HOME", "/tmp", 1);
+            setenv("XDG_CONFIG_HOME", "/tmp", 1);
+        }
+        if (use_full && !access(full_lib_run, R_OK)) {
             const char *old_ld = getenv("LD_LIBRARY_PATH");
             char nld[1024];
-            if (old_ld && *old_ld) snprintf(nld, sizeof nld, "%s:%s", old_ld, full_lib);
-            else snprintf(nld, sizeof nld, "%s", full_lib);
+            if (old_ld && *old_ld) snprintf(nld, sizeof nld, "%s:%s", old_ld, full_lib_run);
+            else snprintf(nld, sizeof nld, "%s", full_lib_run);
             setenv("LD_LIBRARY_PATH", nld, 1);
         }
         setpriority(PRIO_PROCESS, 0, -10);
