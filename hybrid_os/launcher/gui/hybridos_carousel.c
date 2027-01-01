@@ -435,8 +435,13 @@ static int read_cpu_temp_c(void) {
     return t > 1000 ? t / 1000 : t;
 }
 
-static void set_cpu_turbo(int on) {
-    if (on) {
+/* mode: 0 = menu (oszczedzanie), 1 = gra na stalych 1488 MHz, 2 = gra na 1800 MHz */
+static void set_cpu_turbo(int mode) {
+    if (mode) { /* w grze zegar nie moze spadac: ondemand zbijal go do 1080 MHz */
+        write_sysfs("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", "performance\n");
+        write_sysfs("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", "1488000\n");
+    }
+    if (mode == 2) {
         int temp = read_cpu_temp_c();
         if (temp >= 82) {
             log_msg("CPU thermal guard: %d C >= 82 C, zostaje 1488 MHz", temp);
@@ -448,7 +453,7 @@ static void set_cpu_turbo(int on) {
         FILE *f = fopen("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", "r");
         if (f) { if (fgets(khz, sizeof khz, f)) khz[strcspn(khz, "\n")] = 0; fclose(f); }
         log_msg("CPU turbo: teraz %s kHz (%d C)", khz, temp);
-    } else {
+    } else if (!mode) {
         write_sysfs("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", "1488000\n");
         write_sysfs("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", "ondemand\n");
     }
@@ -1932,7 +1937,7 @@ static void launch_item(const Item *it) {
 
     sync();
     write_sysfs("/proc/sys/vm/drop_caches", "3\n");
-    set_cpu_turbo(has_ucfg && ucfg.oc_mode == 2); /* 1800 MHz tylko na zyczenie */
+    set_cpu_turbo(has_ucfg && ucfg.oc_mode == 2 ? 2 : 1); /* 1800 MHz tylko na zyczenie */
     char alog[512]; snprintf(alog, sizeof alog, "%s/HybridOS/%s", g_usb, use_full ? "amiberry_full.log" : "amiberry_last.log");
     time_t t0 = time(NULL);
     pid_t pid = fork();
