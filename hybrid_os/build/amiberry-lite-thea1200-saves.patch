@@ -34,12 +34,55 @@ index 38ddd76..79eec9c 100644
  		setsystime ();
  		break;
  	case AKS_SCREENSHOT_FILE:
+diff --git a/src/osdep/amiberry_gui.cpp b/src/osdep/amiberry_gui.cpp
+index 668f53c..c81a99f 100644
+--- a/src/osdep/amiberry_gui.cpp
++++ b/src/osdep/amiberry_gui.cpp
+@@ -1,3 +1,4 @@
++#include "thea_menu.h"
+ #include <algorithm>
+ #include <cstdio>
+ #include <strings.h>
+@@ -1180,6 +1181,11 @@ void gui_message(const char* format, ...)
+ 	_vsntprintf(msg, sizeof(msg), format, parms);
+ 	va_end(parms);
+ 
++	/* THEA1200: okienka nie widac na konsoli, a program czeka na OK - tylko zapisz w logu */
++	if (thea_menu_enabled()) {
++		write_log("THEA: komunikat pominiety: %s\n", msg);
++		return;
++	}
+ 	ShowMessage("", msg, "", "", "Ok", "");
+ }
+ 
+diff --git a/src/osdep/amiberry_mem.cpp b/src/osdep/amiberry_mem.cpp
+index 49eb6e3..e367344 100644
+--- a/src/osdep/amiberry_mem.cpp
++++ b/src/osdep/amiberry_mem.cpp
+@@ -105,7 +105,7 @@ void alloc_AmigaMem(void)
+ 		abort();
+ 	}
+ 	additional_mem = static_cast<uae_u8*>(mmap(regs.natmem_offset + Z3BASE_REAL, ADDITIONAL_MEMSIZE + BARRIER,
+-	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0));
++	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0)); /* THEA1200: 471 MB RAM, bez tego jadro 3.10 odmawia i Z3 laduje w pustke */
+ 	if (additional_mem != MAP_FAILED)
+ 	{
+ 		// Allocation successful -> we can use natmem_offset for entire memory access at real address
+@@ -124,7 +124,7 @@ void alloc_AmigaMem(void)
+ 	}
+ 
+ 	additional_mem = static_cast<uae_u8*>(mmap(regs.natmem_offset + Z3BASE_UAE, ADDITIONAL_MEMSIZE + BARRIER,
+-	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0));
++	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0)); /* THEA1200: 471 MB RAM, bez tego jadro 3.10 odmawia i Z3 laduje w pustke */
+ 	if (additional_mem != MAP_FAILED)
+ 	{
+ 		// Allocation successful -> we can use natmem_offset for entire memory access at fake address
 diff --git a/src/osdep/thea_menu.cpp b/src/osdep/thea_menu.cpp
 new file mode 100644
-index 0000000..c91ed19
+index 0000000..2eb6d00
 --- /dev/null
 +++ b/src/osdep/thea_menu.cpp
-@@ -0,0 +1,210 @@
+@@ -0,0 +1,246 @@
 +/* THEA1200 Hybrid OS: menu w grze jak w oryginale (przycisk HOME): 4 sloty, Zapisz / Wczytaj / Wyjdz.
 + * Katalog zapisow gry: zmienna THEA_STATE (ustawia karuzela). GPL-3 jak Amiberry. */
 +#include <cstdio>
@@ -92,6 +135,30 @@ index 0000000..c91ed19
 +static void slot_path(char* out, size_t n, int slot, const char* ext)
 +{
 +	snprintf(out, n, "%s/slot%d.%s", getenv("THEA_STATE"), slot + 1, ext);
++}
++
++/* Pendrive konsoli jest montowany z opcja sync: kazdy maly zapis idzie od razu na nosnik.
++ * Dlatego stan powstaje w /tmp (RAM), a na pendrive trafia duzymi kawalkami. */
++static bool copy_big(const char* from, const char* to)
++{
++	static char buf[1 << 20];
++	char tmp[720];
++	snprintf(tmp, sizeof tmp, "%s.new", to);
++	FILE* a = fopen(from, "rb");
++	if (!a) return false;
++	FILE* b = fopen(tmp, "wb");
++	if (!b) { fclose(a); return false; }
++	setvbuf(b, nullptr, _IONBF, 0);
++	size_t n;
++	bool ok = true;
++	while (ok && (n = fread(buf, 1, sizeof buf, a)) > 0)
++		ok = fwrite(buf, 1, n, b) == n;
++	if (ferror(a)) ok = false;
++	fclose(a);
++	if (fclose(b)) ok = false;
++	if (ok && rename(tmp, to)) ok = false;
++	if (!ok) remove(tmp);
++	return ok;
 +}
 +
 +static void draw(int row, int slot, const char* msg)
@@ -207,12 +274,24 @@ index 0000000..c91ed19
 +			char p[700];
 +			struct stat st{};
 +			slot_path(p, sizeof p, slot, "uss");
-+			if (row == 0) {
++			if (row == 0 && !save_filesys_cando()) {
++				msg = "DYSK PRACUJE - SPROBUJ ZA CHWILE";
++			} else if (row == 0) {
 +				draw(row, slot, "ZAPISUJE...");
-+				savestate_initsave(p, 1, true, true);
-+				_tcscpy(savestate_fname, p);
-+				msg = save_state(p, _T("THEA1200")) > 0 ? "ZAPISANO" : "BLAD ZAPISU";
++				const char* ram = "/tmp/thea_state.uss";
++				const Uint32 t0 = SDL_GetTicks();
++				write_log(_T("THEA: zapis start, dyski=%d\n"), save_filesys_cando());
++				fflush(nullptr);
++				savestate_initsave(ram, 1, true, true);
++				_tcscpy(savestate_fname, ram);
++				bool ok = save_state(ram, _T("THEA1200")) > 0;
++				const Uint32 t1 = SDL_GetTicks();
++				if (ok) ok = copy_big(ram, p);
++				remove(ram);
 +				sync();
++				write_log(_T("THEA: zapis %d ms w RAM, %d ms na pendrive, ok=%d\n"), t1 - t0, SDL_GetTicks() - t1, ok);
++				fflush(nullptr);
++				msg = ok ? "ZAPISANO" : "BLAD ZAPISU";
 +			} else if (row == 1) {
 +				if (stat(p, &st)) {
 +					msg = "TEN SLOT JEST PUSTY";
@@ -259,28 +338,6 @@ index 0000000..4e7acb3
 +#pragma once
 +bool thea_menu_enabled();
 +void thea_menu();
-diff --git a/src/osdep/amiberry_mem.cpp b/src/osdep/amiberry_mem.cpp
-index 49eb6e3..e367344 100644
---- a/src/osdep/amiberry_mem.cpp
-+++ b/src/osdep/amiberry_mem.cpp
-@@ -105,7 +105,7 @@ void alloc_AmigaMem(void)
- 		abort();
- 	}
- 	additional_mem = static_cast<uae_u8*>(mmap(regs.natmem_offset + Z3BASE_REAL, ADDITIONAL_MEMSIZE + BARRIER,
--	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0));
-+	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0)); /* THEA1200: 471 MB RAM, bez tego jadro 3.10 odmawia i Z3 laduje w pustke */
- 	if (additional_mem != MAP_FAILED)
- 	{
- 		// Allocation successful -> we can use natmem_offset for entire memory access at real address
-@@ -124,7 +124,7 @@ void alloc_AmigaMem(void)
- 	}
- 
- 	additional_mem = static_cast<uae_u8*>(mmap(regs.natmem_offset + Z3BASE_UAE, ADDITIONAL_MEMSIZE + BARRIER,
--	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0));
-+	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0)); /* THEA1200: 471 MB RAM, bez tego jadro 3.10 odmawia i Z3 laduje w pustke */
- 	if (additional_mem != MAP_FAILED)
- 	{
- 		// Allocation successful -> we can use natmem_offset for entire memory access at fake address
 diff --git a/src/osdep/amiberry.cpp b/src/osdep/amiberry.cpp
 index 56ff8cc..8381826 100644
 --- a/src/osdep/amiberry.cpp
