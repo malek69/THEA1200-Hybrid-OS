@@ -19,6 +19,13 @@ exec >"$U/amiberry060$VN.log" 2>&1
 HDF=$(grep '^hardfile2=' "$1" | tail -n 1)
 FS=$(grep '^filesystem2=' "$1") # demo z .lha: katalog startowy + archiwum zamiast HDF
 [ -n "$HDF$FS" ] || { echo "brak hardfile2 w $1"; exit 2; }
+# kazdy tytul ma wlasny log (klatki/s, temperatura) w 060/log_<nazwa>.log
+if [ -z "$VN" ]; then
+    if [ -n "$HDF" ]; then N=${HDF#*:}; N=${N%%,*}
+    else N=$(readlink "$(echo "$FS" | sed -n 's/^filesystem2=ro,DH1:Demo:\(.*\),0$/\1/p')"); fi
+    N=${N##*/}; N=${N%.*}
+    [ -n "$N" ] && mkdir -p "$U/060" && exec >"$U/060/log_$N.log" 2>&1
+fi
 # ntsc z configu tytulu; wybory z edytora karuzeli w pliku $2 (bez CPU/dyskow/Kickstartu)
 NTSC=$(grep '^ntsc=' "$1" | tail -n 1)
 EXTRA=$([ -r "$2" ] && grep -vE '^(cpu_model|fpu_model|cpu_compatible|kickstart|hardfile2)' "$2")
