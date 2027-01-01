@@ -442,12 +442,15 @@ static void set_cpu_turbo(int on) {
             log_msg("CPU thermal guard: %d C >= 82 C, zostaje 1488 MHz", temp);
             return;
         }
-        write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor", "performance\n");
-        write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq", "1800000\n");
-        if (temp > 0) log_msg("CPU turbo: 1800 MHz (%d C)", temp);
+        write_sysfs("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", "performance\n");
+        write_sysfs("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", "1800000\n");
+        char khz[32] = "?";
+        FILE *f = fopen("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", "r");
+        if (f) { if (fgets(khz, sizeof khz, f)) khz[strcspn(khz, "\n")] = 0; fclose(f); }
+        log_msg("CPU turbo: teraz %s kHz (%d C)", khz, temp);
     } else {
-        write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq", "1488000\n");
-        write_sysfs("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor", "ondemand\n");
+        write_sysfs("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", "1488000\n");
+        write_sysfs("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", "ondemand\n");
     }
 }
 
@@ -1556,20 +1559,6 @@ static void keep_fpu(const char *cfg) {
     fclose(f);
 }
 
-/* FULL startuje z 24-bitowym adresowaniem i gubi pamiec Zorro III (Last Train: blad ExpMem) */
-static void keep_z3(const char *cfg) {
-    char *b = read_file_alloc(cfg, 256 << 10, NULL), *p;
-    int z3 = 0;
-    if (!b) return;
-    for (p = b; p; p = strchr(p, '\n'), p = p ? p + 1 : NULL)
-        if (!strncmp(p, "z3mem_size=", 11)) z3 = atoi(p + 11);
-    free(b);
-    FILE *f = z3 > 0 ? fopen(cfg, "a") : NULL;
-    if (!f) return;
-    fprintf(f, "\ncpu_24bit_addressing=false\n");
-    fclose(f);
-}
-
 /* Demo z cpu_model=68060 (ostatnia linia wygrywa) idzie przez run060.sh: 64-bit Amiberry 8 */
 static int cfg_wants_060(const char *cfg) {
     char *b = read_file_alloc(cfg, 256 << 10, NULL), *p;
@@ -1791,7 +1780,6 @@ static void launch_item(const Item *it) {
         no060 = it->type != T_HDF ? 1 : 2;
     }
     keep_fpu(cfg);
-    if (use_full) keep_z3(cfg);
     if (use_full && access(full_run, X_OK)) {
         long flen = 0;
         char *fbuf = read_file_alloc(full_emu, 16 << 20, &flen);
@@ -2834,7 +2822,11 @@ static void menu_action(char act) {
         case MI_MORE: g_menu_sub = 1; g_menu_at = 0; break;
         case MI_EXTRACT: ask(CFM_EXTRACT); break;
         case MI_REFRESH: rescan_usb(); g_page = PAGE_LIST; break;
-        case MI_LINUX: ask(CFM_LINUX); break;
+        case MI_LINUX: {
+            char lp[600]; snprintf(lp, sizeof lp, "%s/HybridOS/run_fb_launcher.sh", g_usb);
+            if (access(lp, R_OK)) show_toast("Brak Linuxa na pendrivie"); else ask(CFM_LINUX);
+            break;
+        }
         case MI_EXIT: ask(CFM_EXIT); break;
         case MI_BACK: g_menu_sub = 0; g_menu_at = 7; break;
     }

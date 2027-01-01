@@ -62,8 +62,12 @@ export SDL_VIDEO_DRIVER=dummy SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
 export SDL_AUDIO_DRIVER=alsa SDL_AUDIODRIVER=alsa
 export SDL_GAMECONTROLLERCONFIG="03000000591c00002400000010010000,THEGamepad,a:b2,b:b1,x:b3,y:b0,back:b8,start:b9,leftshoulder:b4,rightshoulder:b5,leftx:a0,lefty:a1,platform:Linux,"
 uname -a
-C=/sys/devices/system/cpu/cpufreq/policy0
+C=/sys/devices/system/cpu/cpu0/cpufreq
+echo "[cpu] dostepne: $(cat $C/scaling_available_frequencies 2>/dev/null) rdzenie: $(cat /sys/devices/system/cpu/online 2>/dev/null)"
 ( while :; do
+    # straznik temperatury: turbo tylko ponizej 80 C
+    T=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null); [ "${T:-0}" -gt 1000 ] && T=$((T / 1000))
+    [ "${T:-0}" -ge 80 ] && echo 1488000 > $C/scaling_max_freq 2>/dev/null
     echo "[cpu] $(cat $C/scaling_cur_freq 2>/dev/null) kHz, $(cat $C/scaling_governor 2>/dev/null), temp $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)"
     sleep 5
   done ) &
