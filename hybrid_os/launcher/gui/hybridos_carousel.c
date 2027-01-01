@@ -971,14 +971,20 @@ static void load_pack_indices(const char *usb) {
     closedir(d);
 }
 
-static void scan_dir(const char *usb, const char *sub, int def_cat) {
+static void scan_tree(const char *usb, const char *rel, const char *sub, int def_cat, int depth) {
     char dpath[512];
-    snprintf(dpath, sizeof dpath, "%s/%s", usb, sub);
+    snprintf(dpath, sizeof dpath, "%s/%s", usb, rel);
     DIR *d = opendir(dpath);
     if (!d) return;
     struct dirent *e;
     while ((e = readdir(d)) && g_nall < MAX_ITEMS) {
         if (e->d_name[0] == '.') continue;
+        if (depth > 0) { /* np. Demos/demos/ */
+            char sp[512]; struct stat st;
+            snprintf(sp, sizeof sp, "%s/%s", rel, e->d_name);
+            char fp[1024]; snprintf(fp, sizeof fp, "%s/%s", usb, sp);
+            if (!stat(fp, &st) && S_ISDIR(st.st_mode)) { scan_tree(usb, sp, sub, def_cat, depth - 1); continue; }
+        }
         const char *ext = strrchr(e->d_name, '.');
         if (!ext) continue;
         int t = -1;
@@ -1003,6 +1009,10 @@ static void scan_dir(const char *usb, const char *sub, int def_cat) {
         add_item(it);
     }
     closedir(d);
+}
+
+static void scan_dir(const char *usb, const char *sub, int def_cat) {
+    scan_tree(usb, sub, sub, def_cat, 2);
 }
 
 static void load_favourites(void) {
@@ -1795,6 +1805,7 @@ static int item_wants_full(const Item *it) {
     snprintf(emu, sizeof emu, "%s/HybridOS/amiberry_lite_mali_armhf", g_usb);
     int want = g_use_full_emu;
     if (resolve_item_cfg(it, &c, &orig)) { if (c.emu_ver == 1) want = 0; else if (c.emu_ver == 2) want = 1; }
+    if (it->type == T_WHD && !it->slave) return 0; /* .lha otwiera tylko stock */
     return want && !access(emu, R_OK);
 }
 
@@ -1811,6 +1822,42 @@ static long long stock_stamp(void) {
     struct stat st;
     if (stat("/tmp/amiberry/restore.uss", &st) || !st.st_size) return 0;
     return (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
+}
+
+/* Luzne .lha: to samo przygotowanie, ktore przed --autoload robi oryginalna karuzela */
+static int prepare_lha(const char *out_cfg) {
+    char src[600], dst[600], whdboot[600];
+    snprintf(whdboot, sizeof whdboot, "%s/THEA1200/whdboot", g_usb);
+    snprintf(src, sizeof src, "%s/boot-data.zip", whdboot);
+    if (access(src, R_OK)) { show_toast(".lha wymaga THEA1200 WHDLoad na USB"); return 0; }
+    (void)system("rm -rf /tmp/amiberry/c /tmp/amiberry/devs /tmp/amiberry/s; "
+                 "mkdir -p /tmp/amiberry/c /tmp/amiberry/devs/Kickstarts /tmp/amiberry/devs/Keymaps");
+    /* WHDLoad: wlasny z HybridOS/ (np. nowszy), inaczej z paczki Retro Games */
+    snprintf(src, sizeof src, "%s/HybridOS/WHDLoad", g_usb);
+    if (access(src, R_OK)) snprintf(src, sizeof src, "%s/WHDLoad", whdboot);
+    copy_state(src, "/tmp/amiberry/c/WHDLoad");
+    log_msg("whdload: %s", src);
+    snprintf(src, sizeof src, "%s/AmiQuit", whdboot);
+    copy_state(src, "/tmp/amiberry/c/AmiQuit");
+    char cmd[1600];
+    snprintf(cmd, sizeof cmd,
+        "cp -f '%s/THEA1200/Kickstarts/'* /tmp/amiberry/devs/Kickstarts/; "
+        "cp -rf '%s/keymaps/'* /tmp/amiberry/devs/Keymaps/", g_usb, whdboot);
+    (void)system(cmd);
+    /* zapisy z samej gry (WHDLoad) musza przetrwac wylaczenie konsoli */
+    snprintf(dst, sizeof dst, "%s/HybridOS/saves", g_usb);
+    mkdir(dst, 0755);
+    snprintf(dst, sizeof dst, "%s/HybridOS/saves/whdload", g_usb);
+    mkdir(dst, 0755);
+    setenv("WHDBOOT_SAVE_DATA", dst, 1);
+    snprintf(dst, sizeof dst, "%s/THEA1200", g_usb);
+    setenv("SDCARD", dst, 1);
+    setenv("EXTERNAL_FILES_DIR", "/usr/share/amiberry", 1);
+    FILE *f = fopen(out_cfg, "w");
+    if (!f) return 0;
+    fputs("gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n", f);
+    fclose(f);
+    return 1;
 }
 
 static void launch_item(const Item *it) {
@@ -1886,10 +1933,12 @@ static void launch_item(const Item *it) {
         fclose(f);
     } else if (it->slave) {
         if (!prepare_pack_slave(it, cfg)) return;
+    } else if (it->type == T_WHD) {
+        if (!prepare_lha(cfg)) return;
     } else {
-        show_toast("Format .lha wymaga paczki WHDLoad");
         return;
     }
+    int is_lha = it->type == T_WHD && !it->slave;
 
     char full_emu[512], full_lib[512], full_run[128] = "/tmp/hyb_amiberry_full", full_lib_run[128] = "/tmp/hyb_lib_armhf";
     snprintf(full_emu, sizeof full_emu, "%s/HybridOS/amiberry_lite_mali_armhf", g_usb);
@@ -1899,7 +1948,7 @@ static void launch_item(const Item *it) {
     int want_full = g_use_full_emu;
     if (has_ucfg && ucfg.emu_ver == 1) want_full = 0;
     else if (has_ucfg && ucfg.emu_ver == 2) want_full = 1;
-    int use_full = want_full && !access(full_emu, R_OK);
+    int use_full = want_full && !is_lha && !access(full_emu, R_OK);
     /* Domyslne formatu nie moga odebrac 060 demu, ktore ma je we wlasnym .cfg */
     if (has_ucfg && uorig == 1 && item_runs_060(it, &ucfg, 0)) { ucfg.cpu = 0; ucfg.profile = 0; }
     if (has_ucfg) apply_user_cfg_to_file(it, &ucfg, cfg, &model, use_full);
@@ -1984,6 +2033,10 @@ static void launch_item(const Item *it) {
         NULL, /* miejsce na -restore */
         NULL
     };
+    if (is_lha) { /* WHDBooter sam dobiera maszyne z bazy, wiec bez --model */
+        for (int n = 0; arg_stock[n]; n++)
+            if (!strcmp(arg_stock[n], "--model")) { arg_stock[n] = "--autoload"; arg_stock[n + 1] = it->path; break; }
+    }
     if (stock_restore) {
         int n = 0; while (arg_stock[n]) n++;
         arg_stock[n] = "-restore";
