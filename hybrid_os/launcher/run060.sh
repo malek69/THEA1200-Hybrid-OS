@@ -8,9 +8,9 @@ HDF=$(grep '^hardfile2=' "$1" | tail -n 1)
 # ntsc z configu tytulu; wybory z edytora karuzeli w pliku $2 (bez CPU/dyskow/Kickstartu)
 NTSC=$(grep '^ntsc=' "$1" | tail -n 1)
 EXTRA=$([ -r "$2" ] && grep -vE '^(cpu_model|fpu_model|cpu_compatible|kickstart|hardfile2)' "$2")
-# Obraz emulatora: odchudzony pod THEA1200 (PGO), a z plikiem stary060.txt - poprzedni
+# Obraz emulatora: odchudzony pod THEA1200 (PGO), a z plikiem stary060.on - poprzedni
 IMG=thea_amiberry8_thea.sqxz; M=/tmp/a8thea2
-if [ -f "$U/stary060.txt" ] || [ ! -f "$U/$IMG" ]; then IMG=thea_amiberry8_a53.sqxz; M=/tmp/a8root; fi
+if [ -f "$U/stary060.on" ] || [ ! -f "$U/$IMG" ]; then IMG=thea_amiberry8_a53.sqxz; M=/tmp/a8root; fi
 echo "[060] obraz: $IMG"
 mkdir -p "$M" "$D"
 if [ ! -x "$M/bin/amiberry" ]; then
@@ -67,10 +67,12 @@ export SDL_GAMECONTROLLERCONFIG="03000000591c00002400000010010000,THEGamepad,a:b
 uname -a
 C=/sys/devices/system/cpu/cpu0/cpufreq
 echo "[cpu] dostepne: $(cat $C/scaling_available_frequencies 2>/dev/null) rdzenie: $(cat /sys/devices/system/cpu/online 2>/dev/null)"
+MAXF=$(cat $C/scaling_max_freq 2>/dev/null)
 ( while :; do
-    # straznik temperatury: turbo tylko ponizej 80 C
+    # straznik temperatury: od 80 C bez turbo, od 74 C w dol turbo wraca
     T=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null); [ "${T:-0}" -gt 1000 ] && T=$((T / 1000))
-    [ "${T:-0}" -ge 80 ] && echo 1488000 > $C/scaling_max_freq 2>/dev/null
+    if [ "${T:-0}" -ge 80 ]; then echo 1488000 > $C/scaling_max_freq 2>/dev/null
+    elif [ "${T:-0}" -gt 0 ] && [ "$T" -le 74 ] && [ -n "$MAXF" ]; then echo $MAXF > $C/scaling_max_freq 2>/dev/null; fi
     echo "[cpu] $(cat $C/scaling_cur_freq 2>/dev/null) kHz, $(cat $C/scaling_governor 2>/dev/null), temp $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)"
     sleep 5
   done ) &
