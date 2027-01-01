@@ -39,6 +39,7 @@ cp "$R/releases/amiberry_mali_armhf/lib_armhf/"lib* "$H/lib_armhf/"
 mkdir -p "$H/licenses"
 need "$R/hybrid_os/build/GPL-3.0.txt" "$H/licenses/GPL-3.0.txt"
 need "$R/hybrid_os/build/amiberry-lite-thea1200.patch" "$H/licenses/amiberry-lite-thea1200.patch"
+need "$R/hybrid_os/build/amiberry-lite-thea1200-saves.patch" "$H/licenses/amiberry-lite-thea1200-saves.patch"
 # Bazy: z releases/db/, a gdy brak - z paczki 0.0.1
 for f in metadata.db.gz whdload_db.xml.gz; do
     if [ -f "$R/releases/db/$f" ]; then cp "$R/releases/db/$f" "$H/$f"

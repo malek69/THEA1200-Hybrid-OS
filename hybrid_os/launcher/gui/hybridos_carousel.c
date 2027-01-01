@@ -114,7 +114,7 @@ typedef enum { T_WHD = 0, T_ADF, T_HDF } ItemType;
 typedef enum { C_GAME = 0, C_DEMO, C_APP } ItemCat;
 typedef enum { TAB_ALL = 0, TAB_FAV, TAB_GAMES, TAB_DEMOS, TAB_APPS, TAB_WHD, TAB_ADF, TAB_HDF, TAB_N } Tab;
 typedef enum { SORT_AZ = 0, SORT_ZA, SORT_YR_NEW, SORT_YR_OLD, SORT_PACK, SORT_N } SortMode;
-typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH, PAGE_WELCOME, PAGE_EDIT, PAGE_HELP, PAGE_CONFIRM } Page;
+typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH, PAGE_WELCOME, PAGE_EDIT, PAGE_HELP, PAGE_CONFIRM, PAGE_SLOTS } Page;
 enum { CFM_EXTRACT = 1, CFM_LINUX, CFM_EXIT, CFM_SAVE, CFM_RESTORE };
 
 typedef struct {
@@ -1744,6 +1744,27 @@ static void filters_action(char act) {
     }
 }
 
+/* ---------- Zapisy gry jak w oryginale: 4 sloty na tytul (zapisuje menu HOME w FULL) ---------- */
+#define SLOT_N 4
+static const Item *g_slot_item;
+static int g_slot_at, g_resume_slot; /* g_resume_slot 0 = od poczatku */
+
+static void state_dir(const Item *it, char *out, size_t n) {
+    char name[96]; size_t k = 0;
+    for (const char *p = it->name ? it->name : "gra"; *p && k < sizeof name - 1; p++)
+        name[k++] = (strchr("\\/:*?\"<>|", *p) || (unsigned char)*p < 32) ? '_' : *p;
+    while (k && (name[k - 1] == ' ' || name[k - 1] == '.')) k--;
+    name[k] = 0;
+    snprintf(out, n, "%s/HybridOS/saves/%s_%d", g_usb, name, (int)it->type);
+}
+
+static time_t slot_time(const Item *it, int slot) {
+    char d[600], p[640]; struct stat st;
+    state_dir(it, d, sizeof d);
+    snprintf(p, sizeof p, "%s/slot%d.uss", d, slot);
+    return stat(p, &st) == 0 && st.st_size > 0 ? st.st_mtime : 0;
+}
+
 static void launch_item(const Item *it) {
     if (!it || !it->path) return;
     char cfg[512];
@@ -1878,6 +1899,18 @@ static void launch_item(const Item *it) {
         (void)system(lcmd);
     }
 
+    /* wznowienie od slotu; zapisy FULL nie pasuja do innych emulatorow */
+    int resume = g_resume_slot; g_resume_slot = 0;
+    char sdir[600]; state_dir(it, sdir, sizeof sdir);
+    if (resume && use_full) {
+        FILE *f = fopen(cfg, "a");
+        if (f) { fprintf(f, "\nstatefile=%s/slot%d.uss\n", sdir, resume); fclose(f); }
+    }
+    if (use_full) {
+        char up[600]; snprintf(up, sizeof up, "%s/HybridOS/saves", g_usb);
+        mkdir(up, 0755); mkdir(sdir, 0755);
+    }
+
     char *arg_stock[] = {
         "/usr/bin/amiberry", "-G", "-ssoe",
         "-controllerdb", "/usr/share/manhattan/data/gamecontrollerdb.txt",
@@ -1958,6 +1991,7 @@ static void launch_item(const Item *it) {
         if (use_full) {
             setenv("HOME", "/tmp", 1);
             setenv("XDG_CONFIG_HOME", "/tmp", 1);
+            setenv("THEA_STATE", sdir, 1); /* wlacza menu HOME */
         }
         if (use_full && !access(full_lib_run, R_OK)) {
             const char *old_ld = getenv("LD_LIBRARY_PATH");
@@ -2774,6 +2808,52 @@ static void draw_confirm_overlay(void) {
     if (g_cfm == CFM_SAVE) draw_pad_hint(hx + 30, y + 170, "X", COL_BTN_X, "Wroc do edycji");
 }
 
+/* Okno przy starcie, gdy gra ma zapisy: od poczatku albo ktorys slot */
+static int slot_rows(int *slots) {
+    int n = 0;
+    slots[n++] = 0;
+    for (int i = 1; i <= SLOT_N; i++) if (slot_time(g_slot_item, i)) slots[n++] = i;
+    return n;
+}
+
+static void start_item(const Item *it) {
+    g_slot_item = it; g_slot_at = 0; g_resume_slot = 0;
+    int slots[SLOT_N + 1];
+    if (slot_rows(slots) > 1) g_page = PAGE_SLOTS;
+    else launch_item(it);
+}
+
+static void draw_slots_overlay(void) {
+    int slots[SLOT_N + 1], n = slot_rows(slots);
+    int x = 300, y = 150, w = 680, h = 420;
+    fill_rrect(x - 4, y - 4, w + 8, h + 8, 20, COL_CYAN);
+    fill_rrect(x, y, w, h, 18, COL_PANEL);
+    draw_text(x + 40, y + 30, "ZAPISANE GRY", 3, COL_WHITE, w - 60);
+    draw_text(x + 40, y + 72, g_slot_item->name, 2, COL_MUTED, w - 80);
+    for (int i = 0; i < n; i++) {
+        char line[64] = "GRAJ OD POCZATKU";
+        if (slots[i]) {
+            time_t t = slot_time(g_slot_item, slots[i]); struct tm tm;
+            localtime_r(&t, &tm);
+            snprintf(line, sizeof line, "SLOT %d    %02d.%02d.%d  %02d:%02d", slots[i],
+                     tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900, tm.tm_hour, tm.tm_min);
+        }
+        int ry = y + 110 + i * 46;
+        if (i == g_slot_at) fill_rrect(x + 30, ry, w - 60, 40, 10, COL_PICK);
+        draw_text(x + 50, ry + 12, line, 2, i == g_slot_at ? COL_WHITE : COL_TEXT, w - 100);
+    }
+    int hx = draw_pad_hint(x + 40, y + h - 50, "A", COL_BTN_A, "URUCHOM");
+    draw_pad_hint(hx + 30, y + h - 50, "B", COL_RED, "WSTECZ");
+}
+
+static void slots_action(char act) {
+    int slots[SLOT_N + 1], n = slot_rows(slots);
+    if (act == 'U') g_slot_at = (g_slot_at + n - 1) % n;
+    else if (act == 'D') g_slot_at = (g_slot_at + 1) % n;
+    else if (act == 'B') g_page = PAGE_LIST;
+    else if (act == 'A') { g_page = PAGE_LIST; g_resume_slot = slots[g_slot_at]; launch_item(g_slot_item); }
+}
+
 static void confirm_action(char act) {
     if (g_cfm == CFM_SAVE && act == 'X') { g_page = PAGE_EDIT; return; }
     if (act != 'A' && act != 'B') return;
@@ -2812,7 +2892,7 @@ static void draw_help_overlay(void) {
     }
     static const char *const notes[] = {
         "",
-        "W grze 060: przytrzymaj maly przycisk pada 1 s, aby wyjsc.",
+        "W grze maly przycisk pada: FULL = zapisy, 060 = wyjscie (1 s).",
         "Pendrive musi miec paczke THEA1200 WHDLoad od Retro Games.",
         "Gra nie dziala? W jej ustawieniach zmien profil lub emulator." };
     for (int i = 1; i < 4; i++) draw_text(x + 48, y + 452 + i * 28, notes[i], 2, COL_MUTED, 860);
@@ -3167,13 +3247,15 @@ static void handle_action(char act) {
         else if (act == 'M') { g_menu_sub = 0; g_menu_at = 0; g_page = PAGE_MENU; }
         else if (act == 'H') g_page = PAGE_HELP;
         else if (act == 'C' && g_nview > 0) open_item_editor(g_view[g_sel]);
-        else if (act == 'A' && g_nview > 0) launch_item(g_view[g_sel]);
+        else if (act == 'A' && g_nview > 0) start_item(g_view[g_sel]);
     } else if (g_page == PAGE_MENU) {
         menu_action(act);
     } else if (g_page == PAGE_HELP) {
         if (act == 'A' || act == 'B' || act == 'M' || act == 'H') g_page = PAGE_LIST;
     } else if (g_page == PAGE_CONFIRM) {
         confirm_action(act);
+    } else if (g_page == PAGE_SLOTS) {
+        slots_action(act);
     } else if (g_page == PAGE_EDIT) {
         handle_edit_action(act);
     } else if (g_page == PAGE_WELCOME) {
@@ -3440,6 +3522,7 @@ int main(int argc, char **argv) {
                 else if (g_page == PAGE_EDIT) draw_edit_overlay();
                 else if (g_page == PAGE_HELP) draw_help_overlay();
                 else if (g_page == PAGE_CONFIRM) draw_confirm_overlay();
+                else if (g_page == PAGE_SLOTS) draw_slots_overlay();
             }
             present_fb();
             dirty = 0;
