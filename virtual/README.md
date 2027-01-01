@@ -11,15 +11,23 @@ USB=/inna/sciezka sh virtual/run.sh carousel
 
 Pendrive jest montowany tylko do odczytu. Zapisy trafiają do `virtual/work/usb`.
 
-| Tryb | Stan (sprawdzone w chmurze, Ubuntu 24.04, ekran Xvfb, mały testowy pendrive) |
+## Test gry jednym poleceniem
+
+```bash
+sudo pacman -S xorg-server-xvfb xdotool imagemagick
+sh virtual/test.sh "/run/media/$USER/HYBRIDOS64/Demos/Nah_Supersonic_AGA_040.hdf" full 180
+```
+
+Skrypt robi tymczasowy pendrive z jedna gra, odpala karuzele, wciska Enter i co 30 s zapisuje zrzut do `virtual/work/test/`. Z pendrive niczego nie zmienia.
+
+| Co (sprawdzone w chmurze, Ubuntu 24.04) | Wynik |
 |---|---|
-| `carousel` | startuje i rysuje ekran powitalny |
-| `full` (Amiberry z pendrive) | pokazuje ekran Kickstart 3.1 |
-| `stock` (Amiberry z konsoli) | działa 35 s, **bez widocznego obrazu** (patrz niżej) |
+| FULL z karuzeli: ADF A500 i A1200, HDF, testowa paczka WHDLoad | Amiga startuje |
+| FULL: Nah Supersonic, 68040 + FPU, JIT | intro i logo |
+| FULL: Nah Supersonic, 68060 | wisi na starcie (brak `68060.library`) |
+| STOCK (Amiberry z konsoli) | obrazu w symulacji brak |
 
-Nie sprawdzone: uruchomienie na CachyOS, start gry z karuzeli (wymaga `binfmt`), pad, dźwięk (wyłączony).
-
-**Stock i obraz:** atrapa `libfakemali.so` przechwytuje EGL i `/dev/disp` i zapisuje klatkę do `/tmp/fb.rgba`, a nie do okna. Klatka jest prawie czarna, bo warstwy układu obrazu (`DISP_LAYER_*`) nie są jeszcze odwzorowane.
+Nie sprawdzone: uruchomienie na CachyOS, pad, dzwiek, szybkosc (QEMU nie mowi nic o wydajnosci konsoli).
 
 Przebudowa atrapy: `arm-linux-gnueabihf-gcc -shared -fPIC -O2 -U_TIME_BITS -U_FILE_OFFSET_BITS fakemali.c -o libfakemali.so -ldl`
 

@@ -38,6 +38,7 @@ I eglSwapBuffers(D d, S s) {
     (void)d; (void)s;
     const char *out = getenv("THEA_FB");
     frames++;
+    if (frames % 200 == 0) fprintf(stderr, "fakemali: klatka %lu\n", frames);
     if (out && (frames <= 3 || frames % 25 == 0)) {
         void (*rp)(I, I, I, I, U, U, void *) = real("glReadPixels");
         unsigned char *buf = malloc((size_t)W * H * 4);
@@ -74,15 +75,37 @@ static int my_open(const char *p, int flags, mode_t m) {
     va_list ap; va_start(ap, flags); mode_t m = va_arg(ap, int); va_end(ap); return my_open(p, flags | extra, m); }
 OPEN(open, 0)
 OPEN(open64, 0)
+/* Interpreter wywolan sunxi disp2 (H6). arg = {ekran, wskaznik, liczba, 0}.
+ * Czytamy/piszemy tylko pierwsze 6 slow struktur - ich uklad jest pewny. */
+static unsigned dev_cfg[6] = { 4 /* HDMI */, 5 /* 720p60 */, 0, 0, 4, 0x101 /* BT709 */ };
+static unsigned layer_cfg[6] = { 0, 0, 0, 0, 1280, 720 };
+static const char *tv_mode(unsigned m) {
+    switch (m) { case 2: return "480p"; case 3: return "576p"; case 4: return "720p50"; case 5: return "720p60";
+                 case 9: return "1080p50"; case 10: return "1080p60"; default: return "inny"; }
+}
+static int disp_ioctl(unsigned long req, unsigned long *a) {
+    unsigned *p;
+    if (req == 0x07) return W;
+    if (req == 0x08) return H;
+    if (req == 0x09) return 4;
+    if (!a) return 0;
+    p = (unsigned *)a[1];
+    { static int n; if (n++ < 12) fprintf(stderr, "disp: ioctl 0x%lx\n", req); }
+    switch (req) {
+    case 0x0c: fprintf(stderr, "disp: wygaszanie ekranu %s\n", a[1] ? "WL" : "WYL"); break;
+    case 0x14: if (p) { memcpy(dev_cfg, p, sizeof dev_cfg);
+                   fprintf(stderr, "disp: ustaw wyjscie: typ %u, tryb %u (%s), format %u\n", p[0], p[1], tv_mode(p[1]), p[2]); } break;
+    case 0x15: if (p) memcpy(p, dev_cfg, sizeof dev_cfg); break;
+    case 0x47: if (p) { memcpy(layer_cfg, p, sizeof layer_cfg);
+                   fprintf(stderr, "disp: warstwa: okno %d,%d %ux%u\n", (int)p[2], (int)p[3], p[4], p[5]); } break;
+    case 0x48: if (p) memcpy(p, layer_cfg, sizeof layer_cfg); break;
+    default: fprintf(stderr, "disp: nieznane wywolanie 0x%lx\n", req);
+    }
+    return 0;
+}
 int ioctl(int fd, unsigned long req, ...) {
     va_list ap; va_start(ap, req); void *arg = va_arg(ap, void *); va_end(ap);
-    if (fd >= 0 && fd == disp_fd) {
-        static int n;
-        if (n++ < 12) fprintf(stderr, "fakemali: disp ioctl 0x%lx\n", req);
-        if (req == 0x07) return W;  /* DISP_GET_SCN_WIDTH  */
-        if (req == 0x08) return H;  /* DISP_GET_SCN_HEIGHT */
-        return 0;
-    }
+    if (fd >= 0 && fd == disp_fd) return disp_ioctl(req, arg);
     return syscall(SYS_ioctl, fd, req, arg);
 }
 int __ioctl_time64(int fd, unsigned long req, ...) {

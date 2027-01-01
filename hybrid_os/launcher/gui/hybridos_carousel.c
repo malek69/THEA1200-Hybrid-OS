@@ -968,6 +968,8 @@ static void find_usb_and_load(void) {
     scan_dir(g_usb, "Programs", C_APP);
     load_pack_indices(g_usb);
     load_favourites();
+    load_game_profiles(g_usb); /* zapisane ustawienia gier - inaczej gina po restarcie */
+    apply_db_overrides(g_usb);
     save_scan_report();
     log_msg("Razem wczytano: %d pozycji", g_nall);
 }
@@ -1383,6 +1385,24 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
 }
 
 /* ---------- Uruchamianie Amiberry ---------- */
+/* Amiberry/WinUAE: kazda linia cpu_model= zeruje FPU, wiec na koncu configu przywracamy je. */
+static void keep_fpu(const char *cfg) {
+    FILE *f = fopen(cfg, "r");
+    if (!f) return;
+    char ln[512]; int cpu = 0, fpu = 0;
+    while (fgets(ln, sizeof ln, f)) {
+        if (!strncmp(ln, "cpu_model=", 10)) cpu = atoi(ln + 10);
+        else if (!strncmp(ln, "fpu_model=", 10)) fpu = atoi(ln + 10);
+    }
+    fclose(f);
+    if (cpu >= 68040) fpu = cpu;
+    else if (cpu < 68020) fpu = 0;
+    if (!fpu || !(f = fopen(cfg, "a"))) return;
+    fprintf(f, "\nfpu_model=%d\n", fpu);
+    if (cpu >= 68040) fprintf(f, "cpu_no_unimplemented=false\nfpu_no_unimplemented=false\ncpu_24bit_addressing=false\n");
+    fclose(f);
+}
+
 static void launch_item(const Item *it) {
     if (!it || !it->path) return;
     char cfg[512];
@@ -1471,6 +1491,7 @@ static void launch_item(const Item *it) {
     else if (has_ucfg && ucfg.emu_ver == 2) want_full = 1;
     int use_full = want_full && !access(full_emu, R_OK);
     if (has_ucfg) apply_user_cfg_to_file(it, &ucfg, cfg, &model, want_full);
+    keep_fpu(cfg);
     if (use_full && access(full_run, X_OK)) {
         long flen = 0;
         char *fbuf = read_file_alloc(full_emu, 16 << 20, &flen);
@@ -1485,7 +1506,7 @@ static void launch_item(const Item *it) {
         }
         if (access(full_run, X_OK)) use_full = 0;
     }
-    if (use_full && !access(full_lib, R_OK) && access(full_lib_run, R_OK)) {
+    if (use_full && !access(full_lib, R_OK) && access("/tmp/hyb_lib_armhf/libhybvideo.so", R_OK)) {
         char lcmd[768];
         snprintf(lcmd, sizeof lcmd, "mkdir -p %s && cp -f %s/* %s/ && chmod 755 %s/*", full_lib_run, full_lib, full_lib_run, full_lib_run);
         (void)system(lcmd);
@@ -1503,21 +1524,31 @@ static void launch_item(const Item *it) {
         "-s", "amiberry.joyport_allow_quit=yes",
         NULL
     };
-    char cfg_full[512]; snprintf(cfg_full, sizeof cfg_full, "%s/game_full.cfg", g_here);
+    char cfg_full[512]; snprintf(cfg_full, sizeof cfg_full, "%s/game_full.uae", g_here);
     if (use_full) {
-        const char *kdir = !access("/run/pandory-amiberry/kickstarts", R_OK) ? "/run/pandory-amiberry/kickstarts" :
-                           !access("/run/media/THEA1200/Kickstarts", R_OK) ? "/run/media/THEA1200/Kickstarts" :
-                           "/run/media/usb/THEA1200/Kickstarts";
-        char fcmd[1536];
+        /* Ten sam katalog co Amiberry stock; nieistniejaca sciezka = FULL konczy sie kodem 1 */
+        char usbk[512]; snprintf(usbk, sizeof usbk, "%s/THEA1200/Kickstarts", g_usb);
+        const char *kdir = !access("/usr/share/amiberry/kickstarts/kick40068.A1200", R_OK)
+                           ? "/usr/share/amiberry/kickstarts" : usbk;
+        /* FULL nie dostaje --model, wiec zawsze potrzebuje pelnej bazy maszyny (chipset, CPU, Kickstart).
+           Baza idzie PRZED game.cfg, zeby ustawienia gry ja nadpisywaly. */
+        char base[768] = "";
+        if (!strncmp(model, "A500", 4))
+            snprintf(base, sizeof base, "kickstart_rom_file=%s/kick34005.A500\nchipset=ocs\n"
+                     "cpu_model=68000\ncpu_compatible=true\ncpu_speed=real\nchipmem_size=1\nbogomem_size=2\ncachesize=0\n", kdir);
+        else
+            snprintf(base, sizeof base, "kickstart_rom_file=%s/kick40068.A1200\nchipset=aga\n"
+                     "cpu_model=68020\ncpu_speed=max\nchipmem_size=4\nfastmem_size=8\ncachesize=0\n", kdir);
+        char fcmd[2560];
         snprintf(fcmd, sizeof fcmd,
             "mkdir -p /tmp/amiberry/conf && printf 'write_logfile=yes\n' > /tmp/amiberry/conf/amiberry.conf && "
-            "sed 's|/usr/share/amiberry/kickstarts|%s|g; /joyport_allow_quit/d; /manhattan\\./d' '%s' > '%s' && "
-            "printf 'amiberry.write_logfile=yes\namiberry.logfile_path=%s/HybridOS/amiberry_full_internal.log\n' >> '%s'",
-            kdir, cfg, cfg_full, g_usb, cfg_full);
+            "{ printf '%%s' '%s'; sed 's|/usr/share/amiberry/kickstarts|%s|g; /joyport_allow_quit/d; /manhattan\\./d' '%s'; "
+            "printf 'use_gui=no\namiberry.write_logfile=yes\namiberry.logfile_path=%s/HybridOS/amiberry_full_internal.log\n'; } > '%s'",
+            base, kdir, cfg, g_usb, cfg_full);
         (void)system(fcmd);
     }
     char *arg_full[] = {
-        full_run, "-f", cfg_full, "-G",
+        full_run, "--log", "-f", cfg_full, "-G",
         NULL
     };
     char **arg = use_full ? arg_full : arg_stock;
@@ -1539,6 +1570,7 @@ static void launch_item(const Item *it) {
     write_sysfs("/proc/sys/vm/drop_caches", "3\n");
     set_cpu_turbo((has_ucfg && ucfg.oc_mode == 1) ? 0 : 1);
     char alog[512]; snprintf(alog, sizeof alog, "%s/HybridOS/%s", g_usb, use_full ? "amiberry_full.log" : "amiberry_last.log");
+    time_t t0 = time(NULL);
     pid_t pid = fork();
     if (pid == 0) {
         int lfd = open(alog, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -1554,6 +1586,9 @@ static void launch_item(const Item *it) {
             else snprintf(nld, sizeof nld, "%s", full_lib_run);
             setenv("LD_LIBRARY_PATH", nld, 1);
         }
+        /* SDL konsoli nie ma OpenGL: obraz FULL rysuje libhybvideo prosto na Mali */
+        if (use_full && g_is_mali && !access("/tmp/hyb_lib_armhf/libhybvideo.so", R_OK))
+            setenv("LD_PRELOAD", "/tmp/hyb_lib_armhf/libhybvideo.so", 1);
         setpriority(PRIO_PROCESS, 0, -10);
         execv(arg[0], arg);
         _exit(127);
@@ -1562,7 +1597,7 @@ static void launch_item(const Item *it) {
     if (pid > 0) while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
     set_cpu_turbo(0);
     int rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
-    log_msg("amiberry rc=%d (raw=%d) for %s", rc, st, it->name);
+    log_msg("amiberry rc=%d (raw=%d) for %s after %ld s", rc, st, it->name, (long)(time(NULL) - t0));
     if (use_full || rc != 0) {
         char dcmd[1024];
         snprintf(dcmd, sizeof dcmd,

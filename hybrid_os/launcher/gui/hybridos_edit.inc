@@ -205,5 +205,10 @@ static void apply_user_cfg_to_file(const Item *it, const GameCfg *uc, const char
     if (uc->joy == 1) fprintf(uf, "joyport1=joy0\njoyport1mode=djoy\n");
     else if (uc->joy == 2) fprintf(uf, "joyport1=joy0\njoyport1mode=cd32joy\n");
     else if (uc->joy == 3) fprintf(uf, "joyport1=mouse\njoyport1mode=mouse\n");
+    /* 68000 nie uruchomi Kickstartu z A1200 ("requires a 68EC020"): dobierz ROM dla 68000.
+       ADF: A500 1.3 (lub 2.04 dla ECS), dyski twarde/WHDLoad: 3.1 z A600. */
+    if (uc->cpu == 1 || (uc->cpu == 0 && (uc->profile == 1 || uc->profile == 2)))
+        fprintf(uf, "kickstart_rom_file=/usr/share/amiberry/kickstarts/%s\n",
+                it->type != T_ADF ? "kick40063.A600" : uc->profile == 2 ? "kick37175.A500" : "kick34005.A500");
     fclose(uf);
 }

@@ -3,7 +3,7 @@
 #   sh virtual/run.sh carousel|stock|full|shell
 #   USB=/sciezka/do/pendrive (domyslnie /run/media/$USER/HYBRIDOS64, montowany TYLKO do odczytu)
 set -eu
-V=$(cd "$(dirname "$0")" && pwd); W="$V/work"; R="$W/rootfs"; U="$W/usb"
+V=$(cd "$(dirname "$0")" && pwd); W="$V/work"; R="$W/rootfs"; U=${VUSB:-$W/usb}
 USB=${USB:-/run/media/$USER/HYBRIDOS64}
 [ -x "$R/usr/bin/amiberry.real" ] || { echo "Najpierw: sh virtual/setup.sh"; exit 1; }
 [ -d "$USB/HybridOS" ] || { echo "Brak $USB/HybridOS (ustaw USB=...)"; exit 1; }
@@ -35,6 +35,13 @@ case "${1:-carousel}" in
 esac
 case "$1" in /bin/sh) P=$1; shift; set -- /qemu-arm-static "$P" "$@" ;; *) set -- /qemu-arm-static "$@" ;; esac
 
+# Jak boot/run.sh na konsoli: pelny busybox z pendrive na poczatku PATH (system konsoli nie ma np. sed).
+B="$R/opt/bbin"; BB="$USB/HybridOS/boot/busybox"
+if [ -f "$BB" ] && [ ! -e "$B/sed" ] && command -v qemu-aarch64-static >/dev/null 2>&1; then
+    mkdir -p "$B"; cp "$BB" "$B/busybox"; chmod 755 "$B/busybox"
+    for a in $(qemu-aarch64-static "$B/busybox" --list); do [ "$a" = busybox ] || ln -sf busybox "$B/$a"; done
+fi
+
 exec bwrap --die-with-parent --unshare-net \
     --bind "$R" / --dev /dev --proc /proc --tmpfs /tmp --tmpfs /run \
     --ro-bind /tmp/.X11-unix /tmp/.X11-unix \
@@ -42,7 +49,7 @@ exec bwrap --die-with-parent --unshare-net \
     --ro-bind "$W/virt.uae" /tmp/virt.uae \
     --bind "$U" /tmp/mnt/usb0 --ro-bind "$USB" /mnt/realusb \
     --dir /tmp/whdcar --ro-bind "$USB/HybridOS/carousel/launcher" /tmp/whdcar/launcher \
-    --clearenv --setenv PATH /usr/bin:/bin:/usr/sbin:/sbin --setenv HOME /tmp \
+    --clearenv --setenv PATH /opt/bbin:/bin:/usr/bin:/sbin:/usr/sbin --setenv HOME /tmp \
     --setenv DISPLAY "${DISPLAY:-:0}" --setenv XAUTHORITY /tmp/.Xauthority \
     --setenv HYBRIDOS_USB /tmp/mnt/usb0 \
     --setenv SDL_VIDEODRIVER x11 --setenv SDL_RENDER_DRIVER software --setenv SDL_AUDIODRIVER dummy \
