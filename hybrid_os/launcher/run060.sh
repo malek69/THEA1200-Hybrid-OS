@@ -1,7 +1,6 @@
 #!/bin/sh
 # run060.sh <game.cfg> - demo na 68060: 64-bit Amiberry 8 (JIT) z obrazem na /dev/fb0
 U=$(cd "$(dirname "$0")" && pwd)
-M=/tmp/a8root
 D=/tmp/run060
 exec >"$U/amiberry060.log" 2>&1
 HDF=$(grep '^hardfile2=' "$1" | tail -n 1)
@@ -9,12 +8,16 @@ HDF=$(grep '^hardfile2=' "$1" | tail -n 1)
 # ntsc z configu tytulu; wybory z edytora karuzeli w pliku $2 (bez CPU/dyskow/Kickstartu)
 NTSC=$(grep '^ntsc=' "$1" | tail -n 1)
 EXTRA=$([ -r "$2" ] && grep -vE '^(cpu_model|fpu_model|cpu_compatible|kickstart|hardfile2)' "$2")
+# Obraz emulatora: odchudzony pod THEA1200 (PGO), a z plikiem stary060.txt - poprzedni
+IMG=thea_amiberry8_thea.sqxz; M=/tmp/a8thea
+if [ -f "$U/stary060.txt" ] || [ ! -f "$U/$IMG" ]; then IMG=thea_amiberry8_a53.sqxz; M=/tmp/a8root; fi
+echo "[060] obraz: $IMG"
 mkdir -p "$M" "$D"
 if [ ! -x "$M/bin/amiberry" ]; then
-    mount -t squashfs -o loop,ro "$U/thea_amiberry8_a53.sqxz" "$M" 2>/dev/null || {
-        L=$(losetup -f); losetup -r "$L" "$U/thea_amiberry8_a53.sqxz" && mount -t squashfs -o ro "$L" "$M"; }
+    mount -t squashfs -o loop,ro "$U/$IMG" "$M" 2>/dev/null || {
+        L=$(losetup -f); losetup -r "$L" "$U/$IMG" && mount -t squashfs -o ro "$L" "$M"; }
 fi
-[ -x "$M/bin/amiberry" ] || { echo "nie moge zamontowac thea_amiberry8_a53.sqxz"; exit 3; }
+[ -x "$M/bin/amiberry" ] || { echo "nie moge zamontowac $IMG"; exit 3; }
 cp -f "$U/lib_aarch64/libthea_fb060.so" "$D/" || exit 4
 K=/usr/share/amiberry/kickstarts
 [ -r "$K/kick40068.A1200" ] || K="$U/../THEA1200/Kickstarts"
