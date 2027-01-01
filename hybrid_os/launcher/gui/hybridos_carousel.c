@@ -1334,6 +1334,20 @@ static void rebuild_view(void) {
 }
 
 /* ---------- Bezposredni start pojedynczego .slave z paczki PFS3/PDS3 ---------- */
+static int copy_state(const char *from, const char *to) {
+    char tmp[700], buf[65536]; size_t n; int ok = 1;
+    FILE *a = fopen(from, "rb"); if (!a) return 0;
+    snprintf(tmp, sizeof tmp, "%s.tmp", to);
+    FILE *b = fopen(tmp, "wb"); if (!b) { fclose(a); return 0; }
+    while ((n = fread(buf, 1, sizeof buf, a)) > 0) if (fwrite(buf, 1, n, b) != n) { ok = 0; break; }
+    if (ferror(a)) ok = 0;
+    fclose(a);
+    if (fclose(b)) ok = 0;
+    if (ok && rename(tmp, to)) ok = 0;
+    if (!ok) unlink(tmp);
+    return ok;
+}
+
 static int prepare_pack_slave(const Item *it, char *out_cfg) {
     char *pack_txt = read_file_alloc(it->path, 256 << 10, NULL);
     if (!pack_txt) { show_toast("Brak pliku .cfg paczki"); return 0; }
@@ -1380,6 +1394,18 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     mkdir(boot_dir, 0755);
     mkdir(s_dir, 0755);
 
+    /* WHDLoad: HybridOS/WHDLoad (wlasny, np. nowszy), potem z paczki Retro Games; dopiero na koncu ten z paczki gry */
+    char whd_src[600], whd_dst[580], whd_c[540];
+    const char *whd = "WHDLoad";
+    snprintf(whd_c, sizeof whd_c, "%s/C", boot_dir);
+    snprintf(whd_dst, sizeof whd_dst, "%s/WHDLoad", whd_c);
+    mkdir(whd_c, 0755);
+    unlink(whd_dst);
+    snprintf(whd_src, sizeof whd_src, "%s/HybridOS/WHDLoad", g_usb);
+    if (access(whd_src, R_OK)) snprintf(whd_src, sizeof whd_src, "%s/THEA1200/whdboot/WHDLoad", g_usb);
+    if (copy_state(whd_src, whd_dst)) whd = "SYS:C/WHDLoad";
+    log_msg("whdload: %s", whd[0] == 'S' ? whd_src : "z paczki gry");
+
     FILE *sf = fopen(seq, "w");
     if (!sf) { free(pack_txt); return 0; }
     fprintf(sf,
@@ -1423,16 +1449,16 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     if (*slave_name) {
         fprintf(sf,
             "If EXISTS \"%s\"\n"
-            "  WHDLoad \"%s\" Preload\n"
+            "  %s \"%s\" Preload\n"
             "Else\n"
-            "  DH0:C/List PAT=\"#?.slave\" FILES LFORMAT=\"WHDLoad *\"%%n*\" Preload\" >RAM:run_slv.sh\n"
+            "  DH0:C/List PAT=\"#?.slave\" FILES LFORMAT=\"%s *\"%%n*\" Preload\" >RAM:run_slv.sh\n"
             "  DH0:C/Execute RAM:run_slv.sh\n"
             "EndIf\n",
-            slave_name, slave_name);
+            slave_name, whd, slave_name, whd);
     } else {
         fprintf(sf,
-            "DH0:C/List PAT=\"#?.slave\" FILES LFORMAT=\"WHDLoad *\"%%n*\" Preload\" >RAM:run_slv.sh\n"
-            "DH0:C/Execute RAM:run_slv.sh\n");
+            "DH0:C/List PAT=\"#?.slave\" FILES LFORMAT=\"%s *\"%%n*\" Preload\" >RAM:run_slv.sh\n"
+            "DH0:C/Execute RAM:run_slv.sh\n", whd);
     }
     fclose(sf);
 
@@ -1777,20 +1803,6 @@ static time_t slot_time(const Item *it, int slot) {
     state_dir(it, d, sizeof d);
     snprintf(p, sizeof p, "%s/slot%d%s.uss", d, slot, g_slot_full ? "" : ".stock");
     return stat(p, &st) == 0 && st.st_size > 0 ? st.st_mtime : 0;
-}
-
-static int copy_state(const char *from, const char *to) {
-    char tmp[700], buf[65536]; size_t n; int ok = 1;
-    FILE *a = fopen(from, "rb"); if (!a) return 0;
-    snprintf(tmp, sizeof tmp, "%s.tmp", to);
-    FILE *b = fopen(tmp, "wb"); if (!b) { fclose(a); return 0; }
-    while ((n = fread(buf, 1, sizeof buf, a)) > 0) if (fwrite(buf, 1, n, b) != n) { ok = 0; break; }
-    if (ferror(a)) ok = 0;
-    fclose(a);
-    if (fclose(b)) ok = 0;
-    if (ok && rename(tmp, to)) ok = 0;
-    if (!ok) unlink(tmp);
-    return ok;
 }
 
 /* Stock zapisuje stan przy wyjsciu (-ssoe) do /tmp/amiberry/restore.*, jak w oryginalnym menu */
