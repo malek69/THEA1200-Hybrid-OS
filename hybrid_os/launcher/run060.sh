@@ -27,6 +27,8 @@ IMG=thea_amiberry8_thea.sqxz; M=/tmp/a8thea2
 if [ -f "$U/stary060.on" ] || [ ! -f "$U/$IMG" ]; then IMG=thea_amiberry8_a53.sqxz; M=/tmp/a8root; fi
 echo "[060] obraz: $IMG"
 mkdir -p "$M" "$D"
+# po wyjeciu i wlozeniu pendrive'a stary montaz obrazu daje "Input/output error" - zawsze montuj od nowa
+umount -l "$M" 2>/dev/null
 if [ ! -x "$M/bin/amiberry" ]; then
     mount -t squashfs -o loop,ro "$U/$IMG" "$M" 2>/dev/null || {
         L=$(losetup -f); losetup -r "$L" "$U/$IMG" && mount -t squashfs -o ro "$L" "$M"; }
@@ -119,6 +121,7 @@ TH=$!
 wait "$EMU"
 rc=$?
 kill "$MON" "$TH" 2>/dev/null
+umount -l "$M" 2>/dev/null # nie trzymaj pendrive'a
 rm -f "$D/demo.hdf" "$D/demo.lha"
 echo "rc=$rc"
 free -m
