@@ -1133,6 +1133,7 @@ static void find_usb_and_load(void) {
         char em[512]; snprintf(em, sizeof em, "%s/HybridOS/emu_mode.txt", g_usb);
         char *et = read_file_alloc(em, 64, NULL);
         if (et) { g_use_full_emu = (strstr(et, "full") != NULL); free(et); }
+        if (g_use_full_emu && !have_full()) g_use_full_emu = 0;
     }
     load_metadata(g_usb);
     load_covers_dir("/tmp/covers_amiga");
@@ -1625,6 +1626,8 @@ static int cfg_wants_060(const char *cfg) {
 /* Czy ten tytul naprawde ruszy na 68060 (tylko HDF) */
 static int item_runs_060(const Item *it, const GameCfg *uc, int has_uc) {
     if (!it || it->type != T_HDF) return 0;
+    if (!have_060()) return 0;
+    if (has_uc && uc->emu_ver == 1 && uc->src_mode == 1 && find_game_cfg_idx(uc->key) >= 0) return 0;
     if (has_uc && (uc->cpu == 5 || (!uc->cpu && uc->profile == 6))) return 1;
     if (has_uc && (uc->cpu || uc->profile)) return 0;
     char p[600]; snprintf(p, sizeof p, "%s", it->path);
@@ -1825,11 +1828,12 @@ static void launch_item(const Item *it) {
     snprintf(have060[0], sizeof have060[0], "%s/HybridOS/run060.sh", g_usb);
     snprintf(have060[1], sizeof have060[1], "%s/HybridOS/thea_amiberry8_a53.sqxz", g_usb);
     int can060 = !access(have060[0], R_OK) && !access(have060[1], R_OK);
-    if ((it->type != T_HDF || !can060) && cfg_wants_060(cfg)) {
+    int stock_chosen = has_ucfg && uorig == 2 && ucfg.emu_ver == 1;
+    if ((it->type != T_HDF || !can060 || stock_chosen) && cfg_wants_060(cfg)) {
         FILE *f = fopen(cfg, "a");
         if (f) { fprintf(f, "\ncpu_model=68040\n"); fclose(f); }
         log_msg("060: %s - uruchamiam na 68040 (nie HDF albo brak plikow 060)", it->name);
-        no060 = it->type != T_HDF ? 1 : 2;
+        no060 = stock_chosen ? 0 : it->type != T_HDF ? 1 : 2;
     }
     keep_fpu(cfg);
     if (use_full && access(full_run, X_OK)) {
@@ -2845,6 +2849,7 @@ static void draw_menu_overlay(void) {
 }
 
 static void toggle_emulator(void) {
+    if (!g_use_full_emu && !have_full()) { show_toast("Brak emulatora FULL na pendrivie"); return; }
     g_use_full_emu = !g_use_full_emu;
     if (*g_usb) {
         char em[512]; snprintf(em, sizeof em, "%s/HybridOS/emu_mode.txt", g_usb);

@@ -61,6 +61,11 @@ static const char *fix_cfg(GameCfg *c, int keep) {
     CLAMP(profile, 7); CLAMP(mem_preset, 6); CLAMP(oc_mode, 3); CLAMP(emu_ver, 3); CLAMP(cpu, 6); CLAMP(speed, 3);
     CLAMP(jit, 4); CLAMP(chip, 6); CLAMP(fast, 5); CLAMP(z3, 6); CLAMP(blit, 3); CLAMP(geom, 3); CLAMP(joy, 4);
 #undef CLAMP
+    if (c->emu_ver == 1 && (c->cpu == 5 || c->profile == 6)) { /* STOCK nie ma 68060 */
+        if (c->cpu == 5) c->cpu = 0;
+        if (c->profile == 6) c->profile = 0;
+        why = "68060 wylaczone (emulator STOCK)";
+    }
     int p000 = (c->profile == 1 || c->profile == 2);
     if (p000 && c->cpu >= 2) {
         if (keep == 8) { c->profile = 0; p000 = 0; why = "Profil -> AUTO (wybrano mocniejszy CPU)"; }
@@ -93,6 +98,26 @@ static const char *fix_cfg(GameCfg *c, int keep) {
         else { c->blit = 0; why = "Cycle-exact wylaczony (68060)"; }
     }
     return why;
+}
+
+static int usb_has(const char *name) {
+    char p[600]; snprintf(p, sizeof p, "%s/HybridOS/%s", g_usb, name);
+    return !access(p, R_OK);
+}
+static int have_full(void) { return usb_has("amiberry_lite_mali_armhf"); }
+static int have_060(void) { return usb_has("run060.sh") && usb_has("thea_amiberry8_a53.sqxz"); }
+
+/* Czy wartosc w wierszu edytora ma sens dla tego tytulu i emulatora; niedozwolone sa przeskakiwane */
+static int ed_ok(const GameCfg *c, int row, const Item *it) {
+    int hdf = it && it->type == T_HDF;
+    int stock = c->emu_ver == 1 || (c->emu_ver == 0 && !g_use_full_emu) || !have_full();
+    int can060 = hdf && c->emu_ver != 1 && have_060();
+    if (row == 1 && c->profile == 6) return can060;
+    if (row == 8 && c->cpu == 5) return can060;
+    if (row == 4 && c->emu_ver == 2) return have_full();
+    if (row == 11 && c->chip == 5) return !stock;
+    if (row == 15 && c->geom) return hdf;
+    return 1;
 }
 
 static void save_game_profiles(void) {

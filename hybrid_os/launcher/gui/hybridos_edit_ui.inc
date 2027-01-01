@@ -1,9 +1,9 @@
 static void draw_card_cfg_badge(int rx, const Item *cur) {
     GameCfg cc; int corig = 0;
     int hc = resolve_item_cfg(cur, &cc, &corig);
-    int is_f = g_use_full_emu;
+    int is_f = g_use_full_emu && have_full();
     if (hc && cc.emu_ver == 1) is_f = 0;
-    else if (hc && cc.emu_ver == 2) is_f = 1;
+    else if (hc && cc.emu_ver == 2) is_f = have_full();
     const char *src_lbl = (corig == 2) ? "Twoje ustawienia" : (corig == 1) ? "Domyslne formatu" : "Ustawienia z bazy";
     uint32_t src_col = (corig == 2) ? COL_BTN_A : (corig == 1) ? COL_AMBER : COL_PICK_HI;
     /* jedna czytelna linia: czyje ustawienia i ktory emulator */
@@ -58,7 +58,10 @@ static void draw_edit_overlay(void) {
         }
         int sc = 2;
         draw_text(x + 36, ry + (g_ed.adv ? 6 : 16), labels[i], sc, on ? COL_WHITE : COL_TEXT, 440);
-        if (i == 4 && g_ed.emu_ver) draw_emu_badge(x + 485, ry + (g_ed.adv ? 0 : 10), g_ed.emu_ver == 2, 1);
+        int ed060 = g_ed.cpu == 5 || g_ed.profile == 6; /* 060 ma wlasny emulator */
+        if (i == 4 && ed060) draw_emu_badge(x + 485, ry + (g_ed.adv ? 0 : 10), 2, 1);
+        else if (i == 15 && cur->type != T_HDF) draw_badge(x + 485, ry + (g_ed.adv ? 0 : 10), "tylko HDF", COL_PANEL2, COL_WHITE, sc);
+        else if (i == 4 && g_ed.emu_ver) draw_emu_badge(x + 485, ry + (g_ed.adv ? 0 : 10), g_ed.emu_ver == 2, 1);
         else draw_badge(x + 485, ry + (g_ed.adv ? 0 : 10), val, (i == 7) ? COL_BTN_A : (on ? COL_PICK_HI : COL_PANEL2), COL_WHITE, sc);
     }
     static const char *const help[17] = {
@@ -127,25 +130,28 @@ static void handle_edit_action(char act) {
     else if (act == '[' || act == ']') { g_ed.adv = !g_ed.adv; if (g_ed_at >= ed_count()) g_ed_at = ed_count() - 1; }
     else if (act == 'L' || act == 'R') {
         int d = (act == 'R') ? 1 : -1;
-        switch (ed_row(g_ed_at)) {
-            case 0: g_ed.src_mode = (g_ed.src_mode + 2 + d) % 2; break;
-            case 1: g_ed.profile = (g_ed.profile + 7 + d) % 7; g_ed.src_mode = 1; break;
-            case 2: g_ed.mem_preset = (g_ed.mem_preset + 6 + d) % 6; g_ed.src_mode = 1; break;
-            case 3: g_ed.oc_mode = (g_ed.oc_mode + 3 + d) % 3; g_ed.src_mode = 1; break;
-            case 4: g_ed.emu_ver = (g_ed.emu_ver + 3 + d) % 3; g_ed.src_mode = 1; break;
-            case 5: g_ed_arch = (g_ed_arch + 5 + d) % 5; break;
-            case 6: g_ed_cat = (g_ed_cat + 3 + d) % 3; break;
-            case 7: g_ed.save_act = (g_ed.save_act + 3 + d) % 3; break;
-            case 8: g_ed.cpu = (g_ed.cpu + 6 + d) % 6; g_ed.src_mode = 1; break;
-            case 9: g_ed.speed = (g_ed.speed + 3 + d) % 3; g_ed.src_mode = 1; break;
-            case 10: g_ed.jit = (g_ed.jit + 4 + d) % 4; g_ed.src_mode = 1; break;
-            case 11: g_ed.chip = (g_ed.chip + 6 + d) % 6; g_ed.src_mode = 1; break;
-            case 12: g_ed.fast = (g_ed.fast + 5 + d) % 5; g_ed.src_mode = 1; break;
-            case 13: g_ed.z3 = (g_ed.z3 + 6 + d) % 6; g_ed.src_mode = 1; break;
-            case 14: g_ed.blit = (g_ed.blit + 3 + d) % 3; g_ed.src_mode = 1; break;
-            case 15: g_ed.geom = (g_ed.geom + 3 + d) % 3; g_ed.src_mode = 1; break;
-            case 16: g_ed.joy = (g_ed.joy + 4 + d) % 4; g_ed.src_mode = 1; break;
-        }
+        int tries = 8;
+        do {
+            switch (ed_row(g_ed_at)) {
+                case 0: g_ed.src_mode = (g_ed.src_mode + 2 + d) % 2; break;
+                case 1: g_ed.profile = (g_ed.profile + 7 + d) % 7; g_ed.src_mode = 1; break;
+                case 2: g_ed.mem_preset = (g_ed.mem_preset + 6 + d) % 6; g_ed.src_mode = 1; break;
+                case 3: g_ed.oc_mode = (g_ed.oc_mode + 3 + d) % 3; g_ed.src_mode = 1; break;
+                case 4: g_ed.emu_ver = (g_ed.emu_ver + 3 + d) % 3; g_ed.src_mode = 1; break;
+                case 5: g_ed_arch = (g_ed_arch + 5 + d) % 5; break;
+                case 6: g_ed_cat = (g_ed_cat + 3 + d) % 3; break;
+                case 7: g_ed.save_act = (g_ed.save_act + 3 + d) % 3; break;
+                case 8: g_ed.cpu = (g_ed.cpu + 6 + d) % 6; g_ed.src_mode = 1; break;
+                case 9: g_ed.speed = (g_ed.speed + 3 + d) % 3; g_ed.src_mode = 1; break;
+                case 10: g_ed.jit = (g_ed.jit + 4 + d) % 4; g_ed.src_mode = 1; break;
+                case 11: g_ed.chip = (g_ed.chip + 6 + d) % 6; g_ed.src_mode = 1; break;
+                case 12: g_ed.fast = (g_ed.fast + 5 + d) % 5; g_ed.src_mode = 1; break;
+                case 13: g_ed.z3 = (g_ed.z3 + 6 + d) % 6; g_ed.src_mode = 1; break;
+                case 14: g_ed.blit = (g_ed.blit + 3 + d) % 3; g_ed.src_mode = 1; break;
+                case 15: g_ed.geom = (g_ed.geom + 3 + d) % 3; g_ed.src_mode = 1; break;
+                case 16: g_ed.joy = (g_ed.joy + 4 + d) % 4; g_ed.src_mode = 1; break;
+            }
+        } while (g_nview > 0 && !ed_ok(&g_ed, ed_row(g_ed_at), g_view[g_sel]) && --tries);
         const char *why = fix_cfg(&g_ed, ed_row(g_ed_at));
         if (why) show_toast("%s", why);
     } else if (act == 'A' && g_nview > 0) {
