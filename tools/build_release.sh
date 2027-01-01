@@ -57,4 +57,17 @@ with zipfile.ZipFile(out + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
             z.write(p, os.path.relpath(p, src))
 os.replace(out + ".tmp", out)
 PY
+# Paczka aktualizacji dla juz zainstalowanych: sam program, bez baz gier (zapisow i ustawien w paczkach nie ma wcale)
+UPD="${OUT%.zip}_aktualizacja.zip"
+python3 - "$OUT" "$UPD" <<'PY'
+import os, sys, zipfile
+src, out = sys.argv[1], sys.argv[2]
+skip = {"HybridOS/metadata.db.gz", "HybridOS/whdload_db.xml.gz"}
+with zipfile.ZipFile(src) as a, zipfile.ZipFile(out + ".tmp", "w", zipfile.ZIP_DEFLATED) as b:
+    for n in a.namelist():
+        if n not in skip:
+            b.writestr(a.getinfo(n), a.read(n), zipfile.ZIP_DEFLATED)
+os.replace(out + ".tmp", out)
+PY
 echo "Gotowe: $OUT"
+echo "Gotowe: $UPD"

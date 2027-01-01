@@ -1,10 +1,14 @@
-# THEA1200 Hybrid OS (0.0.2-alpha)
+# THEA1200 Hybrid OS (0.0.3-alpha)
 
 **Lekki, odwracalny softmod z USB dla konsoli THEA1200 (`Allwinner H6`, `4× Cortex-A53`, `471 MB RAM`, `Mali-T720`, `Linux 3.10.65`).**
 
 > **100% bezpiecznie (`TimeMachine`):** zero zapisów na eMMC konsoli. Po wyjęciu pendrive'a THEA1200 wraca do stanu fabrycznego.
 > **Kod projektu na licencji `MIT`.** Dołączone w paczce emulatory FULL i 060 są na `GPL-3.0`. Bez ROM-ów i paczek gier.
 > **Wersja alfa:** karuzela działa na konsoli, FULL i 060 są eksperymentalne.
+
+## Aktualizacja z wcześniejszej wersji
+
+Pobierz plik `..._aktualizacja.zip` z Releases, rozpakuj na pendrive i zastąp pliki. Zapisy, ustawienia i bazy gier zostają.
 
 ## Cała dokumentacja w jednym miejscu
 
@@ -25,7 +29,7 @@ Wszystkie instrukcje (układ USB, pierwsze uruchomienie offline, dodawanie włas
 
 ## Szybki start
 
-1. Pobierz paczkę `THEA1200_Hybrid_OS_0.0.2-alpha.zip` z [Releases](https://github.com/malek69/THEA1200-Hybrid-OS/releases) i rozpakuj ją do katalogu głównego pendrive'a USB z oficjalną paczką [THEA1200 WHDLoad](https://retrogames.biz/support/thea1200/whdload/) (**wymagana**: bez niej konsola nie widzi zawartości pendrive'a).
+1. Pobierz paczkę `THEA1200_Hybrid_OS_0.0.3-alpha.zip` z [Releases](https://github.com/malek69/THEA1200-Hybrid-OS/releases) i rozpakuj ją do katalogu głównego pendrive'a USB z oficjalną paczką [THEA1200 WHDLoad](https://retrogames.biz/support/thea1200/whdload/) (**wymagana**: bez niej konsola nie widzi zawartości pendrive'a).
 2. Opcjonalnie wrzuć swoje paczki (`AGS` / `MegaAGS`, `AMiNIMiga`, `AmigaVision`) oraz luźne gry/dema do `Games/`, `Demos/`, `ADF/`, `WHDLoad/`.
 3. Uruchom `AutoStart_HybridOS.adf` z poziomu `Media Access` na THEA1200 i przejdź przez kreator pierwszego uruchomienia (100% offline).
 
