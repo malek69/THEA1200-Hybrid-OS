@@ -9,7 +9,7 @@ HDF=$(grep '^hardfile2=' "$1" | tail -n 1)
 NTSC=$(grep '^ntsc=' "$1" | tail -n 1)
 EXTRA=$([ -r "$2" ] && grep -vE '^(cpu_model|fpu_model|cpu_compatible|kickstart|hardfile2)' "$2")
 # Obraz emulatora: odchudzony pod THEA1200 (PGO), a z plikiem stary060.txt - poprzedni
-IMG=thea_amiberry8_thea.sqxz; M=/tmp/a8thea
+IMG=thea_amiberry8_thea.sqxz; M=/tmp/a8thea2
 if [ -f "$U/stary060.txt" ] || [ ! -f "$U/$IMG" ]; then IMG=thea_amiberry8_a53.sqxz; M=/tmp/a8root; fi
 echo "[060] obraz: $IMG"
 mkdir -p "$M" "$D"
@@ -75,7 +75,10 @@ echo "[cpu] dostepne: $(cat $C/scaling_available_frequencies 2>/dev/null) rdzeni
     sleep 5
   done ) &
 MON=$!
-"$M/lib64/ld-linux-aarch64.so.1" --library-path "$M/lib64" --preload "$D/libthea_fb060.so" \
+PRE=$D/libthea_fb060.so
+# nowszy glibc w obrazie: arc4random bez getrandom (jadro 3.10)
+[ -f "$M/lib64/libthea_rand.so" ] && PRE="$PRE $M/lib64/libthea_rand.so"
+"$M/lib64/ld-linux-aarch64.so.1" --library-path "$M/lib64" --preload "$PRE" \
     "$M/bin/amiberry" --log -G -f "$D/060.uae" &
 EMU=$!
 # pomiar: co 5 s czas CPU kazdego watku (takty, narastajaco) i rdzen, na ktorym siedzi
