@@ -36,10 +36,10 @@ index 38ddd76..79eec9c 100644
  	case AKS_SCREENSHOT_FILE:
 diff --git a/src/osdep/thea_menu.cpp b/src/osdep/thea_menu.cpp
 new file mode 100644
-index 0000000..e4b0553
+index 0000000..938939b
 --- /dev/null
 +++ b/src/osdep/thea_menu.cpp
-@@ -0,0 +1,191 @@
+@@ -0,0 +1,202 @@
 +/* THEA1200 Hybrid OS: menu w grze jak w oryginale (przycisk HOME): 4 sloty, Zapisz / Wczytaj / Wyjdz.
 + * Katalog zapisow gry: zmienna THEA_STATE (ustawia karuzela). GPL-3 jak Amiberry. */
 +#include <cstdio>
@@ -230,6 +230,17 @@ index 0000000..e4b0553
 +	}
 +	wait_release();
 +	resume_sound();
++}
++
++/* Jadro 3.10 konsoli nie ma getrandom: nowe glibc konczy wtedy program w arc4random.
++ * Wlasna definicja w programie przeslania te z libc. */
++extern "C" uint32_t arc4random()
++{
++	uint32_t v = 0;
++	FILE* f = fopen("/dev/urandom", "rb");
++	if (!f || fread(&v, sizeof v, 1, f) != 1) v = (uint32_t)time(nullptr);
++	if (f) fclose(f);
++	return v;
 +}
 diff --git a/src/osdep/thea_menu.h b/src/osdep/thea_menu.h
 new file mode 100644
