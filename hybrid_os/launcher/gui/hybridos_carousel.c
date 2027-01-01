@@ -114,7 +114,7 @@ static const uint8_t FONT5X7[95][5] = {
 
 typedef enum { T_WHD = 0, T_ADF, T_HDF } ItemType;
 typedef enum { C_GAME = 0, C_DEMO, C_APP } ItemCat;
-typedef enum { TAB_ALL = 0, TAB_FAV, TAB_GAMES, TAB_DEMOS, TAB_APPS, TAB_WHD, TAB_ADF, TAB_HDF, TAB_N } Tab;
+typedef enum { TAB_ALL = 0, TAB_FAV, TAB_GAMES, TAB_DEMOS, TAB_APPS, TAB_WHD, TAB_LHA, TAB_ADF, TAB_HDF, TAB_N } Tab;
 typedef enum { SORT_AZ = 0, SORT_ZA, SORT_YR_NEW, SORT_YR_OLD, SORT_PACK, SORT_N } SortMode;
 typedef enum { PAGE_LIST = 0, PAGE_MENU, PAGE_FILTERS, PAGE_SEARCH, PAGE_WELCOME, PAGE_EDIT, PAGE_HELP, PAGE_CONFIRM, PAGE_SLOTS, PAGE_SAVE } Page;
 enum { CFM_EXTRACT = 1, CFM_LINUX, CFM_EXIT, CFM_SAVE, CFM_RESTORE };
@@ -139,13 +139,13 @@ typedef struct {
 typedef struct { char *key, *year, *genre, *pub, *about; } MetaRec;
 typedef struct { char *key, *path; } CoverRec;
 
-static const char *const TAB_NAMES[TAB_N] = { "All", "Fav", "Games", "Demos", "Apps", "WHD", "ADF", "HDF" };
+static const char *const TAB_NAMES[TAB_N] = { "All", "Fav", "Games", "Demos", "Apps", "WHD", "LHA", "ADF", "HDF" };
 static const char *const SORT_NAMES[SORT_N] = { "A-Z", "Z-A", "Year v", "Year ^", "Pack" };
 static const char *const FP_TAGS[] = {
     "Demo", "Game", "App", "060", "AGA", "CD32",
-    "A500", "A600", "A1200", "A4000", "WHD", "HDF",
+    "A500", "A600", "A1200", "A4000", "WHD", "LHA", "HDF",
     "ADF", "Ulubione", "80s", "90s", "2000s", "2010s",
-    "2020s", "AGS", "AMiNIMiga", "AmigaVision", "Clear", "Done"
+    "2020s", "AGS", "AMiNIMiga", "AmigaVision", "Clear"
 };
 #define PRE_N 5                  /* wlasne filtry w edytorze */
 #define FT_N (24 + PRE_N + 1)    /* tagi + wlasne filtry + ZAPISZ */
@@ -1254,6 +1254,7 @@ static int match_tag(const Item *it, const char *tag) {
     if (tag[0] == '-' && tag[1]) return !match_tag(it, tag + 1);
     if (!strcmp(tag, "060")) return item_is_060(it);
     if (!strcasecmp(tag, "WHD")) return it->type == T_WHD;
+    if (!strcasecmp(tag, "LHA")) return it->type == T_WHD && !it->slave;
     if (!strcasecmp(tag, "HDF")) return it->type == T_HDF;
     if (!strcasecmp(tag, "ADF")) return it->type == T_ADF;
     if (!strcasecmp(tag, "Ulubione")) return it->fav;
@@ -1325,6 +1326,7 @@ static void rebuild_view(void) {
         if (g_tab == TAB_DEMOS && it->cat != C_DEMO) continue;
         if (g_tab == TAB_APPS && it->cat != C_APP) continue;
         if (g_tab == TAB_WHD && it->type != T_WHD) continue;
+        if (g_tab == TAB_LHA && (it->type != T_WHD || it->slave)) continue;
         if (g_tab == TAB_ADF && it->type != T_ADF) continue;
         if (g_tab == TAB_HDF && it->type != T_HDF) continue;
         int ok = 1;
@@ -2465,7 +2467,7 @@ static void draw_info(int rx, int y, int bottom, const Item *cur) {
     draw_text(rx + 14, y, cur->name, 2, COL_WHITE, 380);
     y += 24;
     const char *typ = cur->cat == C_DEMO ? "Demo" : cur->cat == C_GAME ? "Gra" : "Program";
-    const char *fmt = cur->type == T_WHD ? "WHDLoad" : cur->type == T_HDF ? "HDF" : "ADF";
+    const char *fmt = cur->type == T_WHD ? (cur->slave ? "WHDLoad" : "LHA, WHDLoad") : cur->type == T_HDF ? "HDF" : "ADF";
     char rok[16] = "?", paczka[64];
     if (cur->year > 0) snprintf(rok, sizeof rok, "%d", cur->year);
     snprintf(paczka, sizeof paczka, "%s, %s", cur->source ? cur->source : "USB", fmt);
@@ -2574,7 +2576,7 @@ static void draw_main(void) {
         const char *short_pk = !strcasecmp(pk, "AMiNIMiga") ? "AMM" :
                                !strcasecmp(pk, "AmigaVision") ? "AV" :
                                !strcasecmp(pk, "AGS") ? "AGS" :
-                               it->type == T_HDF ? "HDF" : it->type == T_ADF ? "ADF" : "WHD";
+                               it->type == T_HDF ? "HDF" : it->type == T_ADF ? "ADF" : it->slave ? "WHD" : "LHA";
         uint32_t pcol = !strcasecmp(pk, "AGS") ? COL_CYAN :
                         !strcasecmp(pk, "AmigaVision") ? COL_PURPLE :
                         !strcasecmp(pk, "AMiNIMiga") ? COL_TEAL :
