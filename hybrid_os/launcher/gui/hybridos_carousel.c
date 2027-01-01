@@ -453,7 +453,8 @@ static int video_init(void) {
     g_win = SDL_CreateWindow("THEA1200 Hybrid OS", 0, 0, SCR_W, SCR_H, wflags);
     if (!g_win) { log_msg("SDL_CreateWindow blad: %s", SDL_GetError()); return 0; }
     SDL_GetWindowSize(g_win, &g_glw, &g_glh);
-    SDL_ShowCursor(SDL_DISABLE);
+    SDL_ShowCursor(g_is_mali ? SDL_DISABLE : SDL_ENABLE);
+    if (!g_is_mali) SDL_RaiseWindow(g_win);
 
     if (g_is_mali) {
         if (!mali_gl_open()) return 0;
@@ -466,6 +467,8 @@ static int video_init(void) {
 
     SDL_GameControllerAddMappingsFromFile("/usr/share/manhattan/data/gamecontrollerdb.txt");
     SDL_GameControllerAddMappingsFromFile("/tmp/mnt/usb0/gamecontrollerdb.txt");
+    SDL_GameControllerAddMapping("03000000591c00002400000010010000,Retro Games LTD THEGamepad,a:b2,b:b1,x:b3,y:b0,back:b8,start:b9,leftshoulder:b4,rightshoulder:b5,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,platform:Linux");
+    SDL_JoystickEventState(SDL_ENABLE);
     for (int i = 0; i < SDL_NumJoysticks(); i++) {
         if (SDL_IsGameController(i)) {
             g_pad = SDL_GameControllerOpen(i);
@@ -912,6 +915,21 @@ static void find_usb_and_load(void) {
             if (!stat(test, &st) && S_ISDIR(st.st_mode)) {
                 snprintf(g_usb, sizeof g_usb, "%s", cand);
                 break;
+            }
+        }
+        if (!*g_usb) {
+            DIR *md = opendir(g_mnt);
+            if (md) {
+                struct dirent *de;
+                while ((de = readdir(md)) != NULL) {
+                    if (de->d_name[0] == '.') continue;
+                    char cand[320], test[360];
+                    snprintf(cand, sizeof cand, "%s/%s", g_mnt, de->d_name);
+                    snprintf(test, sizeof test, "%s/HybridOS", cand);
+                    struct stat st;
+                    if (!stat(test, &st) && S_ISDIR(st.st_mode)) { snprintf(g_usb, sizeof g_usb, "%s", cand); break; }
+                }
+                closedir(md);
             }
         }
     }
@@ -2573,7 +2591,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--mnt")) g_mnt = argv[++i];
     }
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
-    if (SDL_Init(SDL_INIT_TIMER) != 0) {
+    if (SDL_Init(SDL_INIT_TIMER | SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) != 0) {
         log_msg("SDL_Init(TIMER) blad: %s", SDL_GetError());
         return 1;
     }
@@ -2621,6 +2639,27 @@ int main(int argc, char **argv) {
                     else if (k == SDLK_F10) { extract_all_packs_offline(); dirty = 1; }
                     else if (k == SDLK_F9) { if (g_nfilters) g_nfilters--; rebuild_view(); dirty = 1; }
                     else if (k == SDLK_m) act = 'M';
+                    else if (k == SDLK_f || k == SDLK_y) act = 'Y';
+                    else if (k == SDLK_x || k == SDLK_SLASH) act = 'X';
+                    else if (k == SDLK_q) act = '[';
+                    else if (k == SDLK_e) act = ']';
+                }
+            } else if (e.type == SDL_MOUSEWHEEL) {
+                if (e.wheel.y > 0) act = 'U';
+                else if (e.wheel.y < 0) act = 'D';
+            } else if (e.type == SDL_MOUSEBUTTONDOWN) {
+                if (e.button.button == SDL_BUTTON_RIGHT) act = 'B';
+                else if (e.button.button == SDL_BUTTON_LEFT) {
+                    if (e.button.y < 68) act = (e.button.x < SCR_W / 2) ? '[' : ']';
+                    else if (g_page == PAGE_LIST && g_nview > 0 && e.button.x < 700 && e.button.y >= 118 && e.button.y < SCR_H - 54) {
+                        int row = (e.button.y - 118) / 36;
+                        int first = g_sel - 6; if (first < 0) first = 0;
+                        int idx = first + row;
+                        if (idx >= 0 && idx < g_nview) {
+                            if (idx == g_sel || e.button.clicks >= 2) act = 'A';
+                            else { g_sel = idx; dirty = 1; }
+                        }
+                    } else act = 'A';
                 }
             } else if (e.type == SDL_CONTROLLERBUTTONUP) {
                 if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_UP ||
