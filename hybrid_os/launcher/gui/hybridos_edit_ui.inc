@@ -59,7 +59,7 @@ static void draw_edit_overlay(void) {
         int sc = 2;
         draw_text(x + 36, ry + (g_ed.adv ? 6 : 16), labels[i], sc, on ? COL_WHITE : COL_TEXT, 440);
         int ed060 = g_ed.cpu == 5 || g_ed.profile == 6; /* 060 ma wlasny emulator */
-        if (i == 4 && ed060) draw_emu_badge(x + 485, ry + (g_ed.adv ? 0 : 10), 2, 1);
+        if (i == 4 && ed060 && g_ed.emu_ver != 2) draw_emu_badge(x + 485, ry + (g_ed.adv ? 0 : 10), 2, 1);
         else if (i == 15 && cur->type != T_HDF) draw_badge(x + 485, ry + (g_ed.adv ? 0 : 10), "tylko HDF", COL_PANEL2, COL_WHITE, sc);
         else if (i == 4 && g_ed.emu_ver) draw_emu_badge(x + 485, ry + (g_ed.adv ? 0 : 10), g_ed.emu_ver == 2, 1);
         else draw_badge(x + 485, ry + (g_ed.adv ? 0 : 10), val, (i == 7) ? COL_BTN_A : (on ? COL_PICK_HI : COL_PANEL2), COL_WHITE, sc);

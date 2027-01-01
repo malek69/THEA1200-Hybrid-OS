@@ -73,9 +73,22 @@ echo "[cpu] dostepne: $(cat $C/scaling_available_frequencies 2>/dev/null) rdzeni
   done ) &
 MON=$!
 "$M/lib64/ld-linux-aarch64.so.1" --library-path "$M/lib64" --preload "$D/libthea_fb060.so" \
-    "$M/bin/amiberry" --log -G -f "$D/060.uae"
+    "$M/bin/amiberry" --log -G -f "$D/060.uae" &
+EMU=$!
+# pomiar: co 5 s czas CPU kazdego watku (takty, narastajaco) i rdzen, na ktorym siedzi
+( while kill -0 "$EMU" 2>/dev/null; do
+    sleep 5
+    for t in /proc/"$EMU"/task/*; do
+        read -r line < "$t/stat" 2>/dev/null || continue
+        name=${line#*(}; name=${name%)*}
+        set -- ${line##*) }
+        [ $((${12} + ${13})) -gt 50 ] && echo "[th] ${t##*/} '$name' rdzen ${37} takty $((${12} + ${13}))"
+    done
+  done ) &
+TH=$!
+wait "$EMU"
 rc=$?
-kill "$MON" 2>/dev/null
+kill "$MON" "$TH" 2>/dev/null
 rm -f "$D/demo.hdf"
 echo "rc=$rc"
 free -m

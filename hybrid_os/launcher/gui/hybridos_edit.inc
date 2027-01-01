@@ -114,6 +114,7 @@ static int ed_ok(const GameCfg *c, int row, const Item *it) {
     int can060 = hdf && c->emu_ver != 1 && have_060();
     if (row == 1 && c->profile == 6) return can060;
     if (row == 8 && c->cpu == 5) return can060;
+    if (row == 4 && c->emu_ver == 1 && (c->cpu == 5 || c->profile == 6)) return 0;
     if (row == 4 && c->emu_ver == 2) return have_full();
     if (row == 11 && c->chip == 5) return !stock;
     if (row == 15 && c->geom) return hdf;

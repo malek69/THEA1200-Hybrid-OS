@@ -1638,7 +1638,7 @@ static int cfg_wants_060(const char *cfg) {
 static int item_runs_060(const Item *it, const GameCfg *uc, int has_uc) {
     if (!it || it->type != T_HDF) return 0;
     if (!have_060()) return 0;
-    if (has_uc && uc->emu_ver == 1 && uc->src_mode == 1 && find_game_cfg_idx(uc->key) >= 0) return 0;
+    if (has_uc && (uc->emu_ver == 1 || uc->emu_ver == 2) && uc->src_mode == 1 && find_game_cfg_idx(uc->key) >= 0) return 0;
     if (has_uc && (uc->cpu == 5 || (!uc->cpu && uc->profile == 6))) return 1;
     if (has_uc && (uc->cpu || uc->profile)) return 0;
     char p[600]; snprintf(p, sizeof p, "%s", it->path);
@@ -1847,6 +1847,17 @@ static void launch_item(const Item *it) {
         no060 = stock_chosen ? 0 : it->type != T_HDF ? 1 : 2;
     }
     keep_fpu(cfg);
+    /* test: FULL wybrany wprost dla tytulu 060 - 32-bitowy JIT zamiast run060.sh */
+    int full060 = use_full && has_ucfg && uorig == 2 && ucfg.emu_ver == 2 && cfg_wants_060(cfg);
+    if (full060) {
+        FILE *f = fopen(cfg, "a");
+        if (f) {
+            fputs("\ncpu_model=68060\nfpu_model=68060\ncpu_24bit_addressing=false\ncpu_compatible=false\n"
+                  "cycle_exact=false\ncpu_speed=max\ncpu_no_unimplemented=true\nfpu_no_unimplemented=true\n"
+                  "cachesize=16384\ncompfpu=true\namiberry.force_jit=true\n", f);
+            fclose(f);
+        }
+    }
     if (use_full && access(full_run, X_OK)) {
         long flen = 0;
         char *fbuf = read_file_alloc(full_emu, 16 << 20, &flen);
@@ -1912,7 +1923,7 @@ static void launch_item(const Item *it) {
     snprintf(img060, sizeof img060, "%s/HybridOS/thea_amiberry8_a53.sqxz", g_usb);
     char user060[512]; snprintf(user060, sizeof user060, "%s/user060.uae", g_here);
     char *arg_060[] = { "/bin/sh", run060, cfg, user060, NULL };
-    int use_060 = cfg_wants_060(cfg) && !access(run060, R_OK) && !access(img060, R_OK);
+    int use_060 = !full060 && cfg_wants_060(cfg) && !access(run060, R_OK) && !access(img060, R_OK);
     if (use_060) {
         arg = arg_060; use_full = 0;
         /* same wybory z edytora - run060.sh dopisze je do swojego configu */
