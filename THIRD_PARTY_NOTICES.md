@@ -18,6 +18,13 @@ Całe repozytorium **THEA1200 Hybrid OS** jest objęte czystą licencją **MIT L
 - `HybridOS/whdload_db.xml.gz` — baza WHDLoad z projektu Amiberry (BlitterStudio).
 - `HybridOS/boot/busybox` — BusyBox, licencja GPLv2, źródła: https://busybox.net/downloads/
 
+## 2b. Emulatory w paczce wydania (GPL-3.0, tekst w `HybridOS/licenses/`)
+- `HybridOS/amiberry_lite_mali_armhf` (FULL): Amiberry-Lite, https://github.com/BlitterStudio/amiberry-lite , commit `691aa6608c8e5c47f6e3ebf98bd79fa5a3276fef`, z łatą `amiberry-lite-thea1200.patch`.
+- `HybridOS/thea_amiberry8_a53.sqxz` (060): Amiberry, https://github.com/BlitterStudio/amiberry , commit `e78cc762634b718f93f586c0a8ba76e329125bbf`, bez zmian w źródłach.
+- Przepisy budowania: `hybrid_os/build/` w repozytorium.
+- W obrazie 060 są też biblioteki z Debiana 12 (źródła: https://sources.debian.org/), SDL3 (zlib), FloppyBridge oraz CAPSimg (licencja SPS, tylko do użytku niekomercyjnego).
+- `HybridOS/lib_armhf/` (poza `libhybvideo.so`): biblioteki z Ubuntu 20.04, na własnych licencjach; źródła: https://packages.ubuntu.com/focal/
+
 ## 3. Zasoby zewnętrzne (poza repozytorium)
 - Repozytorium **nie zawiera** Kickstartów, ROM-ów, archiwów `.hdf`, okładek, `AGM Data/` ani ciężkich obrazów Linuxa `.sqxz` — użytkownik generuje je lokalnie z własnych legalnych kopii za pomocą skryptów w `tools/`.
 - Lokalny katalog `_stage/` (ignorowany przez `.gitignore`) nie jest częścią repozytorium.

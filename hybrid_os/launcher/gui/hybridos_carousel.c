@@ -1475,10 +1475,16 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     char kick_ext[512] = "";
     char kick_path[512] = "/usr/share/amiberry/kickstarts/kick40068.A1200";
     if (is_cd32) {
-        char cd32k[512]; snprintf(cd32k, sizeof cd32k, "%s/THEA1200/Kickstarts/kick40060.CD32", g_usb);
-        char cd32e[512]; snprintf(cd32e, sizeof cd32e, "%s/THEA1200/Kickstarts/kick40060.CD32_EXT", g_usb);
-        if (!access(cd32k, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", cd32k);
-        if (!access(cd32e, R_OK)) snprintf(kick_ext, sizeof kick_ext, "%s", cd32e);
+        /* najpierw Kickstarty konsoli, potem wlasne z pendrive */
+        const char *kd[2] = { "/usr/share/amiberry/kickstarts", NULL };
+        char usbd[512]; snprintf(usbd, sizeof usbd, "%s/THEA1200/Kickstarts", g_usb); kd[1] = usbd;
+        for (int k = 1; k >= 0; k--) { /* konsola nadpisuje pendrive */
+            char p[600];
+            snprintf(p, sizeof p, "%s/kick40060.CD32", kd[k]);
+            if (!access(p, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", p);
+            snprintf(p, sizeof p, "%s/kick40060.CD32_EXT", kd[k]);
+            if (!access(p, R_OK)) snprintf(kick_ext, sizeof kick_ext, "%s", p);
+        }
     } else if (access(kick_path, R_OK)) {
         char usbk[512]; snprintf(usbk, sizeof usbk, "%s/THEA1200/Kickstarts/kick40068.A1200", g_usb);
         if (!access(usbk, R_OK)) snprintf(kick_path, sizeof kick_path, "%s", usbk);

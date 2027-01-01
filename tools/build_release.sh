@@ -1,7 +1,8 @@
 #!/bin/sh
 # Buduje releases/THEA1200_Hybrid_OS_<VERSION>.zip ze zrodel.
 # PREBUILT=/katalog pomija kompilacje (launcher, libhybvideo.so, libthea_fb060.so).
-# Nie pakuje Kickstartow, SetPatch, bibliotek 060, dyskow, okladek ani Amiberry.
+# Pakuje emulatory FULL i 060 (GPL-3, z licencja i lata).
+# Nie pakuje Kickstartow (biora sie z konsoli), SetPatch, bibliotek 060, dyskow ani okladek.
 set -eu
 R=$(cd "$(dirname "$0")/.." && pwd)
 V=$(cat "$R/VERSION")
@@ -31,6 +32,13 @@ need "$R/hybrid_os/launcher/run060.sh" "$H/run060.sh"
 need "$B/launcher" "$H/carousel/launcher"
 need "$B/libhybvideo.so" "$H/lib_armhf/libhybvideo.so"
 need "$B/libthea_fb060.so" "$H/lib_aarch64/libthea_fb060.so"
+# Emulatory FULL i 060
+need "$R/releases/amiberry8_a53/thea_amiberry8_a53.sqxz" "$H/thea_amiberry8_a53.sqxz"
+need "$R/releases/amiberry_mali_armhf/amiberry_lite_mali_armhf" "$H/amiberry_lite_mali_armhf"
+cp "$R/releases/amiberry_mali_armhf/lib_armhf/"lib* "$H/lib_armhf/"
+mkdir -p "$H/licenses"
+need "$R/hybrid_os/build/GPL-3.0.txt" "$H/licenses/GPL-3.0.txt"
+need "$R/hybrid_os/build/amiberry-lite-thea1200.patch" "$H/licenses/amiberry-lite-thea1200.patch"
 # Bazy: z releases/db/, a gdy brak - z paczki 0.0.1
 for f in metadata.db.gz whdload_db.xml.gz; do
     if [ -f "$R/releases/db/$f" ]; then cp "$R/releases/db/$f" "$H/$f"

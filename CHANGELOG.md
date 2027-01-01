@@ -8,7 +8,10 @@ Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja:
 - Podkręcanie do 1800 MHz pisze do właściwej ścieżki (`cpu0/cpufreq`) - wcześniej nie działało.
 - 060: demo wczytywane do RAM, strażnik temperatury, taktowanie w logu.
 - Komunikat, gdy na pendrivie nie ma Linuxa.
-- Znane błędy: intro `Nah_Supersonic_AGA` na 060 tnie; `LastTrainToDanzigAGA` na FULL zgłasza ExpMem; `Nah_Supersonic_AGA` (bez `_060`) nie startuje na 060. FULL i 060 są eksperymentalne i nie wchodzą w skład paczki ZIP.
+- Znane błędy: intro `Nah_Supersonic_AGA` na 060 tnie; `LastTrainToDanzigAGA` na FULL zgłasza ExpMem; `Nah_Supersonic_AGA` (bez `_060`) nie startuje na 060. FULL i 060 są w paczce ZIP, nadal eksperymentalne.
+- Kickstarty (także CD32) brane z konsoli; w paczce ich nie ma.
+- Turbo 1800 MHz tylko po ręcznym włączeniu; ustawienia nie pozwalają na 060 przy STOCK.
+- Więcej okładek: dopasowanie także po pełnych tytułach z AGS.
 - Filtry: "tylko / bez / wyłączony", nowe 060, WHD, HDF, ADF, Ulubione; 5 własnych filtrów.
 - Tabelka z opisem produkcji; opcja samego opisu zamiast okładki.
 - Menu w dwóch poziomach, pomoc z ikonkami pada, jedno okno potwierdzeń.
