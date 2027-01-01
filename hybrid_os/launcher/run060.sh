@@ -4,7 +4,8 @@ U=$(cd "$(dirname "$0")" && pwd)
 D=/tmp/run060
 exec >"$U/amiberry060.log" 2>&1
 HDF=$(grep '^hardfile2=' "$1" | tail -n 1)
-[ -n "$HDF" ] || { echo "brak hardfile2 w $1"; exit 2; }
+FS=$(grep '^filesystem2=' "$1") # demo z .lha: katalog startowy + archiwum zamiast HDF
+[ -n "$HDF$FS" ] || { echo "brak hardfile2 w $1"; exit 2; }
 # ntsc z configu tytulu; wybory z edytora karuzeli w pliku $2 (bez CPU/dyskow/Kickstartu)
 NTSC=$(grep '^ntsc=' "$1" | tail -n 1)
 EXTRA=$([ -r "$2" ] && grep -vE '^(cpu_model|fpu_model|cpu_compatible|kickstart|hardfile2)' "$2")
@@ -23,8 +24,15 @@ K=/usr/share/amiberry/kickstarts
 [ -r "$K/kick40068.A1200" ] || K="$U/../THEA1200/Kickstarts"
 # Demo do RAM: na starcie czyta najwiecej, a pendrive przycina emulacje (tylko male HDF;
 # zapisy dema na dysk po wyjsciu przepadaja)
+rm -f "$D/demo.hdf" "$D/demo.lha"
+if [ -z "$HDF" ]; then
+    L=$(echo "$FS" | sed -n 's/^filesystem2=ro,DH1:Demo:\(.*\),0$/\1/p')
+    if [ -n "$L" ] && cp -L "$L" "$D/demo.lha"; then
+        FS=$(echo "$FS" | sed "s|DH1:Demo:$L,|DH1:Demo:$D/demo.lha,|"); echo "[ram] $L wczytane do RAM"
+    fi
+    HDF=$FS
+fi
 P=${HDF#*:}; P=${P%%,*}
-rm -f "$D/demo.hdf"
 if [ -f "$P" ] && [ "$(wc -c < "$P")" -le 67108864 ] && cp "$P" "$D/demo.hdf"; then
     HDF=${HDF%%"$P"*}$D/demo.hdf${HDF#*"$P"}
     echo "[ram] $P wczytane do RAM"
@@ -97,7 +105,7 @@ TH=$!
 wait "$EMU"
 rc=$?
 kill "$MON" "$TH" 2>/dev/null
-rm -f "$D/demo.hdf"
+rm -f "$D/demo.hdf" "$D/demo.lha"
 echo "rc=$rc"
 free -m
 dmesg | tail -n 15

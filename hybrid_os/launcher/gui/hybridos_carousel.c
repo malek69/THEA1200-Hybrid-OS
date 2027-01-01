@@ -1829,7 +1829,10 @@ static long long stock_stamp(void) {
 }
 
 /* Sciezka pierwszego *.slave w .lha (same naglowki, poziomy 0-2). Separator '/'. */
-static int lha_find_slave(const char *path, char *dir, size_t dcap, char *name, size_t ncap) {
+static int lha_find_slave(const char *path, char *dir, size_t dcap, char *name, size_t ncap,
+                          char *exe, size_t ecap) {
+    uint32_t exe_size = 0;
+    exe[0] = 0;
     FILE *f = fopen(path, "rb");
     if (!f) return 0;
     long pos = 0; int found = 0;
@@ -1873,6 +1876,10 @@ static int lha_find_slave(const char *path, char *dir, size_t dcap, char *name, 
         snprintf(full, sizeof full, "%s%s%s", dn, dl && dn[dl - 1] != '/' ? "/" : "", fn);
         for (char *c = full; *c; c++) if (*c == '\\') *c = '/';
         size_t l = strlen(full);
+        uint32_t usize = h[11] | h[12] << 8 | h[13] << 16 | (uint32_t)h[14] << 24;
+        if (l > 4 && !strcasecmp(full + l - 4, ".exe") && usize > exe_size && !strchr(full, '"')) {
+            exe_size = usize; snprintf(exe, ecap, "%s", full); /* najwiekszy .exe */
+        }
         if (l > 6 && !strcasecmp(full + l - 6, ".slave")) {
             char *sl = strrchr(full, '/');
             if (sl) *sl = 0;
@@ -1898,6 +1905,43 @@ static int lha_in_db(const char *stem) {
     return found;
 }
 
+/* Demo z samym .exe w .lha: 68060 (run060.sh), start jak z wlasnego HDF (SetPatch + exe).
+ * SetPatch, 68060.library i mmu.library to pliki uzytkownika w HybridOS/060/. */
+static int prepare_lha060(const Item *it, const char *exe, const char *out_cfg) {
+    static const char *const f060[3][2] = { {"SetPatch", "C"}, {"68060.library", "Libs"}, {"mmu.library", "Libs"} };
+    char boot[600], a[700], b[700], cmd[1900];
+    snprintf(a, sizeof a, "%s/HybridOS/run060.sh", g_usb);
+    snprintf(b, sizeof b, "%s/HybridOS/thea_amiberry8_a53.sqxz", g_usb);
+    if (access(a, R_OK) || access(b, R_OK)) { show_toast("Brak emulatora 060 na pendrive"); return 0; }
+    snprintf(boot, sizeof boot, "%s/lhaboot", g_here);
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'; mkdir -p '%s/S' '%s/C' '%s/Libs'", boot, boot, boot, boot);
+    (void)system(cmd);
+    for (int i = 0; i < 3; i++) {
+        snprintf(a, sizeof a, "%s/HybridOS/060/%s", g_usb, f060[i][0]);
+        snprintf(b, sizeof b, "%s/%s/%s", boot, f060[i][1], f060[i][0]);
+        if (!copy_state(a, b)) { show_toast("060: brak plikow w HybridOS/060"); return 0; }
+    }
+    char dir[300];
+    snprintf(dir, sizeof dir, "%s", exe);
+    char *sl = strrchr(dir, '/');
+    const char *base = exe;
+    if (sl) { *sl = 0; base = exe + (sl - dir) + 1; } else dir[0] = 0;
+    snprintf(b, sizeof b, "%s/S/Startup-Sequence", boot);
+    FILE *q = fopen(b, "w");
+    if (!q) return 0;
+    fprintf(q, "FailAt 21\nC:SetPatch QUIET\nCD \"DH1:%s\"\n\"%s\"\n", dir, base);
+    fclose(q);
+    snprintf(a, sizeof a, "%s/game.lha", g_here);
+    unlink(a);
+    if (symlink(it->path, a)) return 0;
+    FILE *f = fopen(out_cfg, "w");
+    if (!f) return 0;
+    fprintf(f, "cpu_model=68060\nfilesystem2=rw,DH0:HBOOT:%s,10\nfilesystem2=ro,DH1:Demo:%s,0\n", boot, a);
+    fclose(f);
+    log_msg("lha: 060, exe %s", exe);
+    return 3;
+}
+
 /* Luzne .lha. Z bazy: --autoload, jak w oryginalnej karuzeli (zwraca 2).
  * Spoza bazy WHDBooter konczy w DOS, wiec startujemy jak gry z paczek: wlasny dysk startowy,
  * archiwum zamontowane jako DH1:, polecenia C: z boot-data.zip (zwraca 1). */
@@ -1913,8 +1957,11 @@ static int prepare_lha(const Item *it, const char *out_cfg) {
     snprintf(dst, sizeof dst, "%s/Savegames", saves);
     mkdir(dst, 0755);
 
-    char sdir[256] = "", sname[256] = "";
-    int own = !lha_in_db(it->name) && lha_find_slave(it->path, sdir, sizeof sdir, sname, sizeof sname);
+    char sdir[256] = "", sname[256] = "", exe[300] = "";
+    int in_db = lha_in_db(it->name);
+    int slave = !in_db && lha_find_slave(it->path, sdir, sizeof sdir, sname, sizeof sname, exe, sizeof exe);
+    int own = slave;
+    if (!in_db && !slave && exe[0]) return prepare_lha060(it, exe, out_cfg);
     /* WHDLoad: wlasny z HybridOS/ (np. nowszy), inaczej z paczki Retro Games */
     char whd[700];
     snprintf(whd, sizeof whd, "%s/HybridOS/WHDLoad", g_usb);
@@ -2077,6 +2124,7 @@ static void launch_item(const Item *it) {
     int want_full = g_use_full_emu;
     if (has_ucfg && ucfg.emu_ver == 1) want_full = 0;
     else if (has_ucfg && ucfg.emu_ver == 2) want_full = 1;
+    if (lha_mode == 3) has_ucfg = 0; /* demo 060 z .lha: staly, sprawdzony zestaw ustawien */
     int use_full = want_full && !is_lha && !access(full_emu, R_OK);
     /* Domyslne formatu nie moga odebrac 060 demu, ktore ma je we wlasnym .cfg */
     if (has_ucfg && uorig == 1 && item_runs_060(it, &ucfg, 0)) { ucfg.cpu = 0; ucfg.profile = 0; }
@@ -2087,7 +2135,7 @@ static void launch_item(const Item *it) {
     snprintf(have060[1], sizeof have060[1], "%s/HybridOS/thea_amiberry8_a53.sqxz", g_usb);
     int can060 = !access(have060[0], R_OK) && !access(have060[1], R_OK);
     int stock_chosen = has_ucfg && uorig == 2 && ucfg.emu_ver == 1;
-    if ((it->type != T_HDF || !can060 || stock_chosen) && cfg_wants_060(cfg)) {
+    if (((it->type != T_HDF && lha_mode != 3) || !can060 || stock_chosen) && cfg_wants_060(cfg)) {
         FILE *f = fopen(cfg, "a");
         if (f) { fprintf(f, "\ncpu_model=68040\n"); fclose(f); }
         log_msg("060: %s - uruchamiam na 68040 (nie HDF albo brak plikow 060)", it->name);
