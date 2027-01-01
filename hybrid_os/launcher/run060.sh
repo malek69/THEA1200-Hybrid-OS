@@ -2,7 +2,20 @@
 # run060.sh <game.cfg> - demo na 68060: 64-bit Amiberry 8 (JIT) z obrazem na /dev/fb0
 U=$(cd "$(dirname "$0")" && pwd)
 D=/tmp/run060
-exec >"$U/amiberry060.log" 2>&1
+# Test wydajnosci: gdy jest 060/test.txt (linie "nazwa|opcje"), kazde uruchomienie bierze
+# kolejny wariant i pisze osobny log amiberry060_<nazwa>.log
+VAR=; VN=
+if [ -r "$U/060/test.txt" ]; then
+    N=$(cat "$U/060/test.n" 2>/dev/null); N=${N:-0}
+    C=$(grep -c '|' "$U/060/test.txt")
+    if [ "$C" -gt 0 ]; then
+        LINE=$(grep '|' "$U/060/test.txt" | sed -n "$((N % C + 1))p")
+        echo $((N + 1)) > "$U/060/test.n"
+        VN=_${LINE%%|*}; VAR=$(echo "${LINE#*|}" | tr ' ' '\n')
+    fi
+fi
+exec >"$U/amiberry060$VN.log" 2>&1
+[ -n "$VN" ] && echo "[wariant] ${VN#_}" $VAR
 HDF=$(grep '^hardfile2=' "$1" | tail -n 1)
 FS=$(grep '^filesystem2=' "$1") # demo z .lha: katalog startowy + archiwum zamiast HDF
 [ -n "$HDF$FS" ] || { echo "brak hardfile2 w $1"; exit 2; }
@@ -67,6 +80,7 @@ amiberry.joyport_allow_quit=true
 $HDF
 $NTSC
 $EXTRA
+$VAR
 CFG
 export HOME="$D" XDG_CONFIG_HOME="$D" XDG_RUNTIME_DIR="$D"
 export SDL_VIDEO_DRIVER=dummy SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
