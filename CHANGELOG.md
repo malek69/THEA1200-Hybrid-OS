@@ -2,7 +2,13 @@
 
 Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja: [docs/WIKI.md](docs/WIKI.md).
 
-## 0.0.2-test — karuzela i 060 (2027-01-01)
+## 0.0.2-alpha — karuzela i 060 (2027-01-01)
+
+- Ustawienia: `A` zmienia wartość, `Y` zapisuje z dowolnego miejsca, kursor nie zawija się na ZAPISZ.
+- Podkręcanie do 1800 MHz pisze do właściwej ścieżki (`cpu0/cpufreq`) - wcześniej nie działało.
+- 060: demo wczytywane do RAM, strażnik temperatury, taktowanie w logu.
+- Komunikat, gdy na pendrivie nie ma Linuxa.
+- Znane błędy: intro `Nah_Supersonic_AGA` na 060 tnie; `LastTrainToDanzigAGA` na FULL zgłasza ExpMem; `Nah_Supersonic_AGA` (bez `_060`) nie startuje na 060. FULL i 060 są eksperymentalne i nie wchodzą w skład paczki ZIP.
 - Filtry: "tylko / bez / wyłączony", nowe 060, WHD, HDF, ADF, Ulubione; 5 własnych filtrów.
 - Tabelka z opisem produkcji; opcja samego opisu zamiast okładki.
 - Menu w dwóch poziomach, pomoc z ikonkami pada, jedno okno potwierdzeń.

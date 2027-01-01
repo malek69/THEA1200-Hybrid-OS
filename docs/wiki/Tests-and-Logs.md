@@ -12,7 +12,7 @@
 - **Desert Dream**, **Captured Dreams AGA**, **9 Fingers**, **IK+ CD32**, **LoveAGA (`AGS`)** — `rc=0`.
 - **Darkage BookInAir AGA**, **Loonies BendBlitter AGA**, **Mystic LupusAnimus AGA**, **Scoopex Stingray AGA** — `rc=0` (`58–59 °C`).
 
-## Stan `0.0.2-test` (2027-01-01)
+## Stan `0.0.2-alpha` (2027-01-01)
 - **Na konsoli:** `Nah Supersonic` na 68060 startuje (obraz 19–30 klatek/s w starszej wersji; wyjście padem wtedy nie działało, poprawione, czeka na potwierdzenie).
 - **Tylko na PC / symulacji:** nowe filtry, tabelka, pomoc, zapis ustawień.
 - **Niesprawdzone:** nowa karuzela na konsoli, pierwsze uruchomienie na czystym pendrive, skan paczek, FULL z paczki ZIP (brak w niej Amiberry-Lite i bibliotek).

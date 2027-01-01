@@ -1,4 +1,4 @@
-# Wiki — THEA1200 Hybrid OS (`0.0.2-test`)
+# Wiki — THEA1200 Hybrid OS (`0.0.2-alpha`)
 
 Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwracalnego softmodu z USB (`TimeMachine`, zero zapisów na eMMC) na czystej licencji **`MIT`**.
 

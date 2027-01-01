@@ -1,4 +1,4 @@
-# THEA1200 Hybrid OS (0.0.2-test)
+# THEA1200 Hybrid OS (0.0.2-alpha)
 
 **Lekki, odwracalny softmod z USB dla konsoli THEA1200 (`Allwinner H6`, `4× Cortex-A53`, `471 MB RAM`, `Mali-T720`, `Linux 3.10.65`).**
 
