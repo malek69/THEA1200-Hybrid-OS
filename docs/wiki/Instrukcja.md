@@ -1,4 +1,4 @@
-# Instrukcja obsługi (`0.0.2-alpha`)
+# Instrukcja obsługi (`0.0.3-alpha`)
 
 [← Powrót do Home](Home.md)
 
@@ -38,6 +38,9 @@ W `MENU → Panel po prawej` możesz zamienić okładkę na samą tabelkę z dł
 
 ![Menu](img/04-menu.png)
 ![Pomoc](img/07-pomoc.png)
+
+Kolory podpowiedzi są takie jak na padzie: **A** czerwony, **B** niebieski, **X** zielony, **Y** żółty.
+Zapisy gier i pliki `.lha`: [osobna strona](Zapisy-i-LHA.md).
 
 ## 5. Filtry i własne filtry
 `MENU → Filtry`. Każde naciśnięcie `A` na kafelku przełącza: **tylko takie → bez takich → wyłączony**.

@@ -13,12 +13,15 @@
 - Dla jednego tytułu: `MENU → Ustawienia tej gry → Emulator`.
 - 060: ustaw procesor `68060` (tylko HDF) albo miej `cpu_model=68060` w pliku `.cfg` obok obrazu. Przy ustawionym STOCK 060 nie jest dostępne.
 
+## Zapisy
+Zapisy stanu ma tylko STOCK, zob. [Zapisy i LHA](Zapisy-i-LHA.md). Na FULL **HOME** od razu wraca do karuzeli, bez zapisu.
+
 ## Wymagania
 - **Kickstarty** biorą się z konsoli (`/usr/share/amiberry/kickstarts/`), także CD32. W paczce ich nie ma.
 - **060:** na dysku dema muszą być Twoje własne `SetPatch`, `68060.library`, `mmu.library` (MMULib). Szczegóły: [Demka na 68060](060.md).
 
-## Znane ograniczenia (`0.0.2-alpha`)
-- FULL nie ma potwierdzonego działania z WHDLoad. `LastTrainToDanzigAGA` zgłasza błąd ExpMem.
+## Znane ograniczenia (`0.0.3-alpha`)
+- FULL: brak zapisów stanu; nie otwiera `.lha`. `LastTrainToDanzigAGA` zgłasza błąd ExpMem.
 - 060: intro `Nah_Supersonic_AGA` przycina; wersja obrazu bez `_060` w nazwie nie startowała.
 - Obrazy płyt CD32 (`.iso`, `.cue`, `.chd`) nie są jeszcze widoczne w karuzeli.
 

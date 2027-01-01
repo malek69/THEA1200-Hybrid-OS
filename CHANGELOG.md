@@ -2,16 +2,16 @@
 
 Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja: [docs/WIKI.md](docs/WIKI.md).
 
-## 0.0.3-alpha — zapisy gier (2027-01-01)
+## 0.0.3-alpha — zapisy gier i LHA (2027-01-01)
 
-- STOCK: po wyjściu z gry pytanie „Zapisać grę?” (4 sloty na tytuł); przy starcie wybór slotu.
-- FULL: HOME otwiera menu w grze (Zapisz, Wczytaj, Wróć, Wyjdź; 4 sloty), drugie HOME wychodzi do karuzeli, F10 też otwiera menu.
-- Karuzela: przyspieszające przewijanie przy trzymaniu kierunku.
-- 060: brak zapisów stanu.
-- FULL: poprawka wywalania się (kod 1) przy grach z 68040/060 i pamięcią Z3 (`MAP_NORESERVE`).
-- Gry z paczek uruchamiane na 68020 zamiast 68040 z ustawień paczki (demka bez zmian).
-- Gry z paczek uruchamiane przez WHDLoad z paczki Retro Games (19.1) zamiast starego z paczki gry; nowszy można położyć jako `HybridOS/WHDLoad`.
-- Nie sprawdzone jeszcze na konsoli.
+- STOCK: po wyjściu z gry (HOME) pytanie „Zapisać grę?”, 4 sloty na tytuł; przy starcie wybór slotu.
+- Nowa zakładka i filtr **LHA**: gry i dema `.lha`, także z podfolderów `Games/`, `Demos/`, `WHDLoad/`.
+- `.lha` z bazy WHDLoad rusza przez loader konsoli; spoza bazy, z plikiem `.slave` w środku, własnym startem (eksperymentalne).
+- Kolory podpowiedzi jak na padzie: A czerwony, B niebieski, X zielony, Y żółty.
+- Szybkie przewijanie przy trzymaniu kierunku.
+- Gry z paczek: WHDLoad z paczki Retro Games i 68020 zamiast ustawień systemu paczki.
+- FULL: HOME od razu wraca do karuzeli; poprawka wywalania się przy grach z 68040/060.
+- Na konsoli potwierdzone: zapis na STOCK oraz dema `.lha` z bazy WHDLoad.
 
 ## 0.0.2-alpha — karuzela i 060 (2027-01-01)
 

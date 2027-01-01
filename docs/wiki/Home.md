@@ -1,9 +1,10 @@
-# Wiki — THEA1200 Hybrid OS (`0.0.2-alpha`)
+# Wiki — THEA1200 Hybrid OS (`0.0.3-alpha`)
 
 Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwracalnego softmodu z USB (`TimeMachine`, zero zapisów na eMMC) z własnym kodem na licencji **`MIT`**.
 
 ## Spis treści i indeks dokumentacji
 - **[Instrukcja obsługi ze zrzutami](Instrukcja.md)** — instalacja, pierwsze uruchomienie, sterowanie, filtry, ustawienia
+- **[Zapisy gier i pliki LHA](Zapisy-i-LHA.md)**
 - **[Emulatory STOCK, FULL, 060](Emulatory.md)**
 - **[Rozwiązywanie problemów](Rozwiazywanie-problemow.md)**
 - **[Demka na 68060](060.md)** — jak działają, wyjście, wydajność, log

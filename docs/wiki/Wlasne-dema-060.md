@@ -2,7 +2,7 @@
 
 [← Powrót do Home](Home.md)
 
-## Co działa teraz (`0.0.2-alpha`)
+## Co działa teraz (`0.0.3-alpha`)
 Na 060 uruchamia się tylko **obraz dysku `.hdf`**, który sam startuje demo. Pliki `.lha`, `.adf` i WHDLoad na 060 nie pójdą.
 
 ### Zawartość HDF
@@ -32,12 +32,5 @@ twojedemo.exe
 - Nie każde demo na 060 będzie płynne.
 - Wyjście: mały przycisk pada przez 1 s, `L`+`R` przez 2 s albo `F10`.
 
-## Planowane: demo prosto z `.lha`
-> **Tego jeszcze nie ma.** Plan na `0.0.3`.
-
-Cel: ściągasz `.lha`, kopiujesz na pendrive'a i uruchamiasz, bez HDF i bez narzędzi na PC.
-- Raz kopiujesz na pendrive'a `MMULib.lha` (z Aminetu).
-- Każde demo wrzucasz jako `.lha` do `Demos/`.
-- Karuzela rozpakowuje je, dokłada biblioteki 060, tworzy `startup-sequence` i uruchamia.
-
-Do sprawdzenia: czy `SetPatch` da się brać z paczek użytkownika (AGS, AmigaVision). Nie może być częścią wydania.
+## A `.lha`?
+Karuzela otwiera `.lha` tylko na STOCK, czyli najwyżej 68040: [Zapisy i LHA](Zapisy-i-LHA.md). Na 060 potrzebny jest HDF.

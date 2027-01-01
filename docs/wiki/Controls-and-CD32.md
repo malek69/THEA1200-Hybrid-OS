@@ -8,7 +8,7 @@ Obsługuje D-pad, osie analogowe, `HAT`, fallback `SDL_Joystick` oraz płynny `a
 - **Na liście głównej:**
   - `↑` / `↓` — wybór pozycji
   - `←` / `→` — skok o stronę (`±12`)
-  - `L` / `R` — zmiana zakładki (`All | Fav | Games | Demos | Apps | WHD | ADF | HDF`)
+  - `L` / `R` — zmiana zakładki (`All | Fav | Games | Demos | Apps | WHD | LHA | ADF | HDF`)
   - **`A`** — start gry/dema
   - **`Y`** — dodaj/usuń z Ulubionych
   - **`X`** — otwórz okno `SZUKAJ`

@@ -12,6 +12,10 @@
 - **Desert Dream**, **Captured Dreams AGA**, **9 Fingers**, **IK+ CD32**, **LoveAGA (`AGS`)** — `rc=0`.
 - **Darkage BookInAir AGA**, **Loonies BendBlitter AGA**, **Mystic LupusAnimus AGA**, **Scoopex Stingray AGA** — `rc=0` (`58–59 °C`).
 
+## Stan `0.0.3-alpha` (2027-01-01)
+- **Na konsoli:** zapis na STOCK, dema `.lha` z bazy WHDLoad.
+- **Niesprawdzone na konsoli:** własny start `.lha` spoza bazy, FULL bez zapisów, zakładka i filtr LHA.
+
 ## Stan `0.0.2-alpha` (2027-01-01)
 - **Na konsoli:** `Nah Supersonic` na 68060 startuje (obraz 19–30 klatek/s w starszej wersji; wyjście padem wtedy nie działało, poprawione, czeka na potwierdzenie).
 - **Tylko na PC / symulacji:** nowe filtry, tabelka, pomoc, zapis ustawień.

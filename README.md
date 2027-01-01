@@ -27,6 +27,14 @@ Wszystkie instrukcje (układ USB, pierwsze uruchomienie offline, dodawanie włas
 | **Ustawienia proste**<br>![Ustawienia proste](docs/wiki/img/05-ustawienia-proste.png) | **Ustawienia zaawansowane**<br>![Ustawienia zaawansowane](docs/wiki/img/06-ustawienia-zaawansowane.png) |
 | **Pomoc**<br>![Pomoc](docs/wiki/img/07-pomoc.png) | **Pierwsze uruchomienie**<br>![Pierwsze uruchomienie](docs/wiki/img/08-pierwsze-uruchomienie.png) |
 
+## Nowe w 0.0.3: zapisy gier i LHA
+
+| | |
+|---|---|
+| ![Zapisać grę](docs/wiki/img/09-zapisz-gre.png) | ![Zapisane gry](docs/wiki/img/10-zapisane-gry.png) |
+
+Zapisy są na STOCK, 4 sloty na tytuł. Opis: [Zapisy i LHA](docs/wiki/Zapisy-i-LHA.md).
+
 ## Szybki start
 
 1. Pobierz paczkę `THEA1200_Hybrid_OS_0.0.3-alpha.zip` z [Releases](https://github.com/malek69/THEA1200-Hybrid-OS/releases) i rozpakuj ją do katalogu głównego pendrive'a USB z oficjalną paczką [THEA1200 WHDLoad](https://retrogames.biz/support/thea1200/whdload/) (**wymagana**: bez niej konsola nie widzi zawartości pendrive'a).
@@ -47,7 +55,7 @@ Opis i wymagania: [docs/wiki/Emulatory.md](docs/wiki/Emulatory.md). Kłopoty: [R
 ## Najważniejsze cechy
 
 - **Natywna karuzela `32-bit armhf` (`EGL/GLESv2`, `Mali-T720`, `~134 KB`, `MIT`)** — płynna praca, ring-cache `16` okładek w RAM, dekoder PNG/JPG (`stb_image.h`) oraz amigowego IFF/ILBM.
-- **Pełna obsługa pada `THEGamepad`** — zakładki `All | Fav | Games | Demos | Apps | WHD | ADF | HDF`, klawiatura ekranowa `SZUKAJ`, wielokrotne filtry `AND`, mapowanie pada `CD32 → THEGamepad` (`GUIDE = Play`).
+- **Pełna obsługa pada `THEGamepad`** — zakładki `All | Fav | Games | Demos | Apps | WHD | LHA | ADF | HDF`, klawiatura ekranowa `SZUKAJ`, wielokrotne filtry `AND`, mapowanie pada `CD32 → THEGamepad` (`GUIDE = Play`).
 - **Ekstraktor 100% offline na THEA1200** — szybkie indeksowanie `0..Z` (`AGS`, `AMiNIMiga`, `AmigaVision`) i archiwum okładek `covers_ags.tar`.
 - **Bazy danych:** `metadata.db` (`13 254` wpisów: `LaunchBox` + `AGS` + `Demozoo` + `Top200`) oraz `whdload_db.xml` (`11 454` gier) z automatycznym backupem `whdload_db.xml.retro_orig`.
 
