@@ -79,245 +79,20 @@ index 49eb6e3..e367344 100644
  		// Allocation successful -> we can use natmem_offset for entire memory access at fake address
 diff --git a/src/osdep/thea_menu.cpp b/src/osdep/thea_menu.cpp
 new file mode 100644
-index 0000000..2eb6d00
+index 0000000..0aa384b
 --- /dev/null
 +++ b/src/osdep/thea_menu.cpp
-@@ -0,0 +1,246 @@
-+/* THEA1200 Hybrid OS: menu w grze jak w oryginale (przycisk HOME): 4 sloty, Zapisz / Wczytaj / Wyjdz.
-+ * Katalog zapisow gry: zmienna THEA_STATE (ustawia karuzela). GPL-3 jak Amiberry. */
+@@ -0,0 +1,33 @@
++/* THEA1200 Hybrid OS: przycisk HOME w FULL wychodzi od razu do karuzeli.
++ * Zapisy stanu sa tylko na stocku - na konsoli FULL wieszal sie przy zapisie.
++ * THEA_STATE ustawia karuzela i wlacza obsluge HOME. GPL-3 jak Amiberry. */
 +#include <cstdio>
 +#include <cstdlib>
-+#include <cstring>
 +#include <ctime>
-+#include <sys/stat.h>
 +#include "sysdeps.h"
 +#include "options.h"
 +#include "uae.h"
-+#include "savestate.h"
-+#include "sounddep/sound.h"
-+#include "amiberry_gfx.h"
 +#include "thea_menu.h"
-+
-+static const struct { char c; unsigned char col[5]; } FONT[] = {
-+	{'A',{0x7E,0x11,0x11,0x11,0x7E}},{'B',{0x7F,0x49,0x49,0x49,0x36}},{'C',{0x3E,0x41,0x41,0x41,0x22}},
-+	{'D',{0x7F,0x41,0x41,0x22,0x1C}},{'E',{0x7F,0x49,0x49,0x49,0x41}},{'F',{0x7F,0x09,0x09,0x09,0x01}},
-+	{'G',{0x3E,0x41,0x49,0x49,0x7A}},{'H',{0x7F,0x08,0x08,0x08,0x7F}},{'I',{0x00,0x41,0x7F,0x41,0x00}},
-+	{'J',{0x20,0x40,0x41,0x3F,0x01}},{'K',{0x7F,0x08,0x14,0x22,0x41}},{'L',{0x7F,0x40,0x40,0x40,0x40}},
-+	{'M',{0x7F,0x02,0x0C,0x02,0x7F}},{'N',{0x7F,0x04,0x08,0x10,0x7F}},{'O',{0x3E,0x41,0x41,0x41,0x3E}},
-+	{'P',{0x7F,0x09,0x09,0x09,0x06}},{'R',{0x7F,0x09,0x19,0x29,0x46}},{'S',{0x46,0x49,0x49,0x49,0x31}},
-+	{'T',{0x01,0x01,0x7F,0x01,0x01}},{'U',{0x3F,0x40,0x40,0x40,0x3F}},{'W',{0x3F,0x40,0x38,0x40,0x3F}},
-+	{'Y',{0x07,0x08,0x70,0x08,0x07}},{'Z',{0x61,0x51,0x49,0x45,0x43}},
-+	{'0',{0x3E,0x51,0x49,0x45,0x3E}},{'1',{0x00,0x42,0x7F,0x40,0x00}},{'2',{0x42,0x61,0x51,0x49,0x46}},
-+	{'3',{0x21,0x41,0x45,0x4B,0x31}},{'4',{0x18,0x14,0x12,0x7F,0x10}},{'5',{0x27,0x45,0x45,0x45,0x39}},
-+	{'6',{0x3C,0x4A,0x49,0x49,0x30}},{'7',{0x01,0x71,0x09,0x05,0x03}},{'8',{0x36,0x49,0x49,0x49,0x36}},
-+	{'9',{0x06,0x49,0x49,0x29,0x1E}},{':',{0x00,0x36,0x36,0x00,0x00}},{'.',{0x00,0x60,0x60,0x00,0x00}},
-+	{'-',{0x08,0x08,0x08,0x08,0x08}},
-+};
-+
-+static void rect(SDL_Surface* s, int x, int y, int w, int h, Uint32 c)
-+{
-+	SDL_Rect r = { x, y, w, h };
-+	SDL_FillRect(s, &r, c);
-+}
-+
-+static void text(SDL_Surface* s, int x, int y, int k, Uint32 c, const char* t)
-+{
-+	for (; *t; t++, x += 6 * k)
-+		for (const auto& g : FONT)
-+			if (g.c == *t) {
-+				for (int i = 0; i < 5; i++)
-+					for (int j = 0; j < 7; j++)
-+						if (g.col[i] & (1 << j)) rect(s, x + i * k, y + j * k, k, k, c);
-+				break;
-+			}
-+}
-+
-+static void slot_path(char* out, size_t n, int slot, const char* ext)
-+{
-+	snprintf(out, n, "%s/slot%d.%s", getenv("THEA_STATE"), slot + 1, ext);
-+}
-+
-+/* Pendrive konsoli jest montowany z opcja sync: kazdy maly zapis idzie od razu na nosnik.
-+ * Dlatego stan powstaje w /tmp (RAM), a na pendrive trafia duzymi kawalkami. */
-+static bool copy_big(const char* from, const char* to)
-+{
-+	static char buf[1 << 20];
-+	char tmp[720];
-+	snprintf(tmp, sizeof tmp, "%s.new", to);
-+	FILE* a = fopen(from, "rb");
-+	if (!a) return false;
-+	FILE* b = fopen(tmp, "wb");
-+	if (!b) { fclose(a); return false; }
-+	setvbuf(b, nullptr, _IONBF, 0);
-+	size_t n;
-+	bool ok = true;
-+	while (ok && (n = fread(buf, 1, sizeof buf, a)) > 0)
-+		ok = fwrite(buf, 1, n, b) == n;
-+	if (ferror(a)) ok = false;
-+	fclose(a);
-+	if (fclose(b)) ok = false;
-+	if (ok && rename(tmp, to)) ok = false;
-+	if (!ok) remove(tmp);
-+	return ok;
-+}
-+
-+static void draw(int row, int slot, const char* msg)
-+{
-+	const AmigaMonitor* mon = &AMonitors[0];
-+	SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, 640, 480, 32, SDL_PIXELFORMAT_ARGB8888);
-+	if (!s) return;
-+	const Uint32 white = 0xffffffff, grey = 0xff8a8f98, gold = 0xffffc83d, panel = 0xf0141a24, dim = 0x90000000, box = 0xff263041;
-+	rect(s, 0, 0, 640, 480, dim);
-+	rect(s, 70, 60, 500, 360, panel);
-+	text(s, 110, 85, 4, white, "MENU GRY");
-+	for (int i = 0; i < 4; i++) {
-+		char p[700], line[32];
-+		struct stat st{};
-+		slot_path(p, sizeof p, i, "uss");
-+		const bool used = stat(p, &st) == 0;
-+		const int x = 95 + i * 115;
-+		rect(s, x - 4, 141, 108, 68, i == slot ? gold : box);
-+		rect(s, x, 145, 100, 60, box);
-+		snprintf(line, sizeof line, "SLOT %d", i + 1);
-+		text(s, x + 14, 153, 2, i == slot ? gold : white, line);
-+		if (used) {
-+			struct tm tm{};
-+			localtime_r(&st.st_mtime, &tm);
-+			snprintf(line, sizeof line, "%02d.%02d %02d:%02d", tm.tm_mday, tm.tm_mon + 1, tm.tm_hour, tm.tm_min);
-+		} else {
-+			strcpy(line, "PUSTY");
-+		}
-+		text(s, x + (used ? 5 : 35), 182, used ? 1 : 1, used ? white : grey, line);
-+	}
-+	const char* items[] = { "ZAPISZ", "WCZYTAJ", "WROC DO GRY", "WYJDZ Z GRY" };
-+	for (int i = 0; i < 4; i++) {
-+		if (i == row) rect(s, 110, 232 + i * 36, 420, 32, box);
-+		text(s, 130, 238 + i * 36, 3, i == row ? gold : white, items[i]);
-+	}
-+	text(s, 110, 390, 2, msg ? gold : grey, msg ? msg : "A - WYBIERZ   B - WROC   HOME - WYJDZ");
-+	SDL_Texture* t = SDL_CreateTextureFromSurface(mon->amiga_renderer, s);
-+	SDL_FreeSurface(s);
-+	if (!t) return;
-+	SDL_RenderClear(mon->amiga_renderer);
-+	SDL_RenderCopyEx(mon->amiga_renderer, amiga_texture, &crop_rect, &render_quad, 0, nullptr, SDL_FLIP_NONE);
-+	SDL_RenderCopy(mon->amiga_renderer, t, nullptr, nullptr);
-+	SDL_RenderPresent(mon->amiga_renderer);
-+	SDL_DestroyTexture(t);
-+}
-+
-+enum { K_UP = 1, K_DOWN = 2, K_LEFT = 4, K_RIGHT = 8, K_OK = 16, K_BACK = 32, K_MID = 64 };
-+
-+static int keys()
-+{
-+	SDL_PumpEvents();
-+	int k = 0;
-+	for (int i = 0; i < SDL_NumJoysticks(); i++) {
-+		SDL_GameController* c = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-+		if (!c) continue;
-+		auto btn = [c](SDL_GameControllerButton b) { return SDL_GameControllerGetButton(c, b) != 0; };
-+		const int x = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_LEFTX);
-+		const int y = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_LEFTY);
-+		if (y < -16000 || btn(SDL_CONTROLLER_BUTTON_DPAD_UP)) k |= K_UP;
-+		if (y > 16000 || btn(SDL_CONTROLLER_BUTTON_DPAD_DOWN)) k |= K_DOWN;
-+		if (x < -16000 || btn(SDL_CONTROLLER_BUTTON_DPAD_LEFT)) k |= K_LEFT;
-+		if (x > 16000 || btn(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) k |= K_RIGHT;
-+		if (btn(SDL_CONTROLLER_BUTTON_A)) k |= K_OK;
-+		if (btn(SDL_CONTROLLER_BUTTON_B)) k |= K_BACK;
-+		SDL_Joystick* j = SDL_GameControllerGetJoystick(c);
-+		for (int b = 6; b < SDL_JoystickNumButtons(j); b++)
-+			if (SDL_JoystickGetButton(j, b)) k |= K_MID;
-+	}
-+	const Uint8* kb = SDL_GetKeyboardState(nullptr);
-+	if (kb[SDL_SCANCODE_UP]) k |= K_UP;
-+	if (kb[SDL_SCANCODE_DOWN]) k |= K_DOWN;
-+	if (kb[SDL_SCANCODE_LEFT]) k |= K_LEFT;
-+	if (kb[SDL_SCANCODE_RIGHT]) k |= K_RIGHT;
-+	if (kb[SDL_SCANCODE_RETURN]) k |= K_OK;
-+	if (kb[SDL_SCANCODE_ESCAPE]) k |= K_BACK;
-+	return k;
-+}
-+
-+static void wait_release()
-+{
-+	for (int i = 0; i < 300 && keys(); i++) SDL_Delay(10);
-+}
-+
-+bool thea_menu_enabled()
-+{
-+	const char* d = getenv("THEA_STATE");
-+	return d && *d;
-+}
-+
-+void thea_menu()
-+{
-+	static int slot = 0;
-+	int row = 0;
-+	const char* msg = nullptr;
-+	mkdir(getenv("THEA_STATE"), 0755);
-+	pause_sound();
-+	wait_release();
-+	draw(row, slot, msg);
-+	int last = 0;
-+	for (;;) {
-+		SDL_Delay(30);
-+		const int k = keys(), hit = k & ~last;
-+		last = k;
-+		if (!hit) continue;
-+		msg = nullptr;
-+		if (hit & K_MID) { uae_quit(); break; } /* drugie HOME = wyjscie, jak dotad */
-+		if (hit & K_BACK) break;
-+		if (hit & K_UP) row = (row + 3) % 4;
-+		if (hit & K_DOWN) row = (row + 1) % 4;
-+		if (hit & K_LEFT) slot = (slot + 3) % 4;
-+		if (hit & K_RIGHT) slot = (slot + 1) % 4;
-+		if (hit & K_OK) {
-+			char p[700];
-+			struct stat st{};
-+			slot_path(p, sizeof p, slot, "uss");
-+			if (row == 0 && !save_filesys_cando()) {
-+				msg = "DYSK PRACUJE - SPROBUJ ZA CHWILE";
-+			} else if (row == 0) {
-+				draw(row, slot, "ZAPISUJE...");
-+				const char* ram = "/tmp/thea_state.uss";
-+				const Uint32 t0 = SDL_GetTicks();
-+				write_log(_T("THEA: zapis start, dyski=%d\n"), save_filesys_cando());
-+				fflush(nullptr);
-+				savestate_initsave(ram, 1, true, true);
-+				_tcscpy(savestate_fname, ram);
-+				bool ok = save_state(ram, _T("THEA1200")) > 0;
-+				const Uint32 t1 = SDL_GetTicks();
-+				if (ok) ok = copy_big(ram, p);
-+				remove(ram);
-+				sync();
-+				write_log(_T("THEA: zapis %d ms w RAM, %d ms na pendrive, ok=%d\n"), t1 - t0, SDL_GetTicks() - t1, ok);
-+				fflush(nullptr);
-+				msg = ok ? "ZAPISANO" : "BLAD ZAPISU";
-+			} else if (row == 1) {
-+				if (stat(p, &st)) {
-+					msg = "TEN SLOT JEST PUSTY";
-+				} else {
-+					savestate_initsave(p, 1, true, false);
-+					_tcscpy(savestate_fname, p);
-+					savestate_state = STATE_DORESTORE;
-+					break;
-+				}
-+			} else if (row == 2) {
-+				break;
-+			} else {
-+				uae_quit();
-+				break;
-+			}
-+		}
-+		draw(row, slot, msg);
-+	}
-+	wait_release();
-+	/* nacisniecia z menu nie moga trafic potem do emulatora i otworzyc go znowu */
-+	SDL_PumpEvents();
-+	SDL_FlushEvent(SDL_JOYBUTTONDOWN);
-+	SDL_FlushEvent(SDL_CONTROLLERBUTTONDOWN);
-+	SDL_FlushEvent(SDL_KEYDOWN);
-+	resume_sound();
-+}
 +
 +/* Jadro 3.10 konsoli nie ma getrandom: nowe glibc konczy wtedy program w arc4random.
 + * Wlasna definicja w programie przeslania te z libc. */
@@ -328,6 +103,18 @@ index 0000000..2eb6d00
 +	if (!f || fread(&v, sizeof v, 1, f) != 1) v = (uint32_t)time(nullptr);
 +	if (f) fclose(f);
 +	return v;
++}
++
++bool thea_menu_enabled()
++{
++	const char* d = getenv("THEA_STATE");
++	return d && *d;
++}
++
++void thea_menu()
++{
++	write_log(_T("THEA: HOME - wyjscie do karuzeli\n"));
++	uae_quit();
 +}
 diff --git a/src/osdep/thea_menu.h b/src/osdep/thea_menu.h
 new file mode 100644

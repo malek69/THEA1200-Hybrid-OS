@@ -1884,55 +1884,97 @@ static int lha_find_slave(const char *path, char *dir, size_t dcap, char *name, 
     return found;
 }
 
-/* Luzne .lha: to samo przygotowanie, ktore przed --autoload robi oryginalna karuzela */
-static int prepare_lha(const char *lha, const char *out_cfg) {
-    char src[600], dst[600], whdboot[600];
+/* Czy WHDBooter zna ten plik (whdload_db.xml)? */
+static int lha_in_db(const char *stem) {
+    char p[600], key[400];
+    snprintf(p, sizeof p, "%s/THEA1200/whdboot/game-data/whdload_db.xml", g_usb);
+    char *x = read_file_alloc(p, 32 << 20, NULL);
+    if (!x) return 0;
+    snprintf(key, sizeof key, "filename=\"%s\"", stem);
+    int found = strcasestr(x, key) != NULL;
+    free(x);
+    return found;
+}
+
+/* Luzne .lha. Z bazy: --autoload, jak w oryginalnej karuzeli (zwraca 2).
+ * Spoza bazy WHDBooter konczy w DOS, wiec startujemy jak gry z paczek: wlasny dysk startowy,
+ * archiwum zamontowane jako DH1:, polecenia C: z boot-data.zip (zwraca 1). */
+static int prepare_lha(const Item *it, const char *out_cfg) {
+    char src[700], dst[700], whdboot[600], saves[600], boot[600], cmd[1800];
     snprintf(whdboot, sizeof whdboot, "%s/THEA1200/whdboot", g_usb);
     snprintf(src, sizeof src, "%s/boot-data.zip", whdboot);
     if (access(src, R_OK)) { show_toast(".lha wymaga THEA1200 WHDLoad na USB"); return 0; }
+    snprintf(saves, sizeof saves, "%s/HybridOS/saves", g_usb);
+    mkdir(saves, 0755);
+    snprintf(saves, sizeof saves, "%s/HybridOS/saves/whdload", g_usb);
+    mkdir(saves, 0755);
+    snprintf(dst, sizeof dst, "%s/Savegames", saves);
+    mkdir(dst, 0755);
+
+    char sdir[256] = "", sname[256] = "";
+    int own = !lha_in_db(it->name) && lha_find_slave(it->path, sdir, sizeof sdir, sname, sizeof sname);
+    /* WHDLoad: wlasny z HybridOS/ (np. nowszy), inaczej z paczki Retro Games */
+    char whd[700];
+    snprintf(whd, sizeof whd, "%s/HybridOS/WHDLoad", g_usb);
+    if (access(whd, R_OK)) snprintf(whd, sizeof whd, "%s/WHDLoad", whdboot);
+    log_msg("whdload: %s", whd);
+
+    if (own) {
+        log_msg("lha: wlasny start, slave %s/%s", sdir, sname);
+        snprintf(boot, sizeof boot, "%s/lhaboot", g_here);
+        snprintf(cmd, sizeof cmd,
+            "rm -rf '%s'; mkdir -p '%s/S' '%s/C' '%s/Devs/Kickstarts'; cp -f '%s/THEA1200/Kickstarts/'* '%s/Devs/Kickstarts/'",
+            boot, boot, boot, boot, g_usb, boot);
+        (void)system(cmd);
+        snprintf(dst, sizeof dst, "%s/C/WHDLoad", boot);
+        if (!copy_state(whd, dst)) { show_toast("Brak WHDLoad"); return 0; }
+        snprintf(dst, sizeof dst, "%s/S/Startup-Sequence", boot);
+        FILE *q = fopen(dst, "w");
+        if (!q) return 0;
+        fprintf(q,
+            "FailAt 21\n"
+            "DH3:C/Assign C: DH3:C\n"
+            "C:Assign ENV: RAM:\n"
+            "C:Assign T: RAM:\n"
+            "C:Assign LIBS: DH3:Libs\n"
+            "CD \"DH1:%s\"\n"
+            "SYS:C/WHDLoad \"%s\" PRELOAD SAVEPATH=DH2:Savegames/\n",
+            sdir, sname);
+        fclose(q);
+        /* link o stalej nazwie: przecinek w nazwie pliku psulby wpis filesystem2 */
+        char lnk[600];
+        snprintf(lnk, sizeof lnk, "%s/game.lha", g_here);
+        unlink(lnk);
+        if (symlink(it->path, lnk)) return 0;
+        char kick[700] = "/usr/share/amiberry/kickstarts/kick40068.A1200";
+        if (access(kick, R_OK)) snprintf(kick, sizeof kick, "%s/THEA1200/Kickstarts/kick40068.A1200", g_usb);
+        int is060 = it->name && strcasestr(it->name, "060") != NULL;
+        FILE *f = fopen(out_cfg, "w");
+        if (!f) return 0;
+        fprintf(f,
+            "kickstart_rom_file=%s\nchipset=aga\nchipmem_size=4\nfastmem_size=8\nz3mem_size=64\nz3mem_start=0x40000000\n"
+            "cpu_model=%s\ncpu_speed=max\ncachesize=0\n"
+            "gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n"
+            "filesystem2=rw,DH0:HBOOT:%s,10\n"
+            "filesystem2=ro,DH1:Games:%s,0\n"
+            "filesystem2=rw,DH2:Saves:%s,-1\n"
+            "filesystem2=ro,DH3:Sys:%s/boot-data.zip,-2\n",
+            kick, is060 ? "68040" : "68020", boot, lnk, saves, whdboot);
+        fclose(f);
+        return 1;
+    }
+
+    /* --autoload: to samo przygotowanie, ktore robi przed nim oryginalna karuzela */
     (void)system("rm -rf /tmp/amiberry/c /tmp/amiberry/devs /tmp/amiberry/s; "
                  "mkdir -p /tmp/amiberry/c /tmp/amiberry/devs/Kickstarts /tmp/amiberry/devs/Keymaps");
-    /* WHDLoad: wlasny z HybridOS/ (np. nowszy), inaczej z paczki Retro Games */
-    snprintf(src, sizeof src, "%s/HybridOS/WHDLoad", g_usb);
-    if (access(src, R_OK)) snprintf(src, sizeof src, "%s/WHDLoad", whdboot);
-    copy_state(src, "/tmp/amiberry/c/WHDLoad");
-    log_msg("whdload: %s", src);
+    copy_state(whd, "/tmp/amiberry/c/WHDLoad");
     snprintf(src, sizeof src, "%s/AmiQuit", whdboot);
     copy_state(src, "/tmp/amiberry/c/AmiQuit");
-    char cmd[1600];
     snprintf(cmd, sizeof cmd,
         "cp -f '%s/THEA1200/Kickstarts/'* /tmp/amiberry/devs/Kickstarts/; "
         "cp -rf '%s/keymaps/'* /tmp/amiberry/devs/Keymaps/", g_usb, whdboot);
     (void)system(cmd);
-    /* zapisy z samej gry (WHDLoad) musza przetrwac wylaczenie konsoli */
-    snprintf(dst, sizeof dst, "%s/HybridOS/saves", g_usb);
-    mkdir(dst, 0755);
-    snprintf(dst, sizeof dst, "%s/HybridOS/saves/whdload", g_usb);
-    mkdir(dst, 0755);
-    setenv("WHDBOOT_SAVE_DATA", dst, 1);
-    snprintf(src, sizeof src, "%s/Savegames", dst);
-    mkdir(src, 0755);
-    /* Gier spoza bazy WHDBooter nie uruchamia (konczy w DOS) - wtedy startuje ten skrypt.
-       Dla gier z bazy WHDBooter nadpisuje go wlasnym. */
-    char sdir[256], sname[256];
-    if (lha_find_slave(lha, sdir, sizeof sdir, sname, sizeof sname)) {
-        mkdir("/tmp/amiberry/s", 0755);
-        FILE *q = fopen("/tmp/amiberry/s/startup-sequence", "w");
-        if (q) {
-            fprintf(q,
-                "FailAt 21\n"
-                "DH3:C/Assign C: DH3:C ADD\n"
-                "C:Assign ENV: RAM:\n"
-                "C:Assign T: RAM:\n"
-                "C:Assign LIBS: DH3:Libs ADD\n"
-                "C:Assign DEVS: DH3:Devs ADD\n"
-                "CD \"DH1:%s\"\n"
-                "DH0:C/WHDLoad \"%s\" PRELOAD SAVEPATH=DH2:Savegames/\n",
-                sdir, sname);
-            fclose(q);
-        }
-        log_msg("lha: slave %s/%s", sdir, sname);
-    } else log_msg("lha: brak .slave w %s", lha);
+    setenv("WHDBOOT_SAVE_DATA", saves, 1); /* zapisy z gry musza przetrwac wylaczenie */
     snprintf(dst, sizeof dst, "%s/THEA1200", g_usb);
     setenv("SDCARD", dst, 1);
     setenv("EXTERNAL_FILES_DIR", "/usr/share/amiberry", 1);
@@ -1940,7 +1982,7 @@ static int prepare_lha(const char *lha, const char *out_cfg) {
     if (!f) return 0;
     fputs("gfx_linemode=none\namiberry.gfx_auto_crop=true\namiberry.joyport_allow_quit=true\n", f);
     fclose(f);
-    return 1;
+    return 2;
 }
 
 static void launch_item(const Item *it) {
@@ -1950,6 +1992,7 @@ static void launch_item(const Item *it) {
     mkdir(g_here, 0755);
 
     const char *model = (it->type == T_ADF && (!it->arch || strcasecmp(it->arch, "A1200"))) ? "A500R130" : "A1200R310";
+    int lha_mode = 0;
     if (it->type == T_HDF) {
         size_t plen = strlen(it->path);
         char side[512];
@@ -2017,7 +2060,8 @@ static void launch_item(const Item *it) {
     } else if (it->slave) {
         if (!prepare_pack_slave(it, cfg)) return;
     } else if (it->type == T_WHD) {
-        if (!prepare_lha(it->path, cfg)) return;
+        lha_mode = prepare_lha(it, cfg);
+        if (!lha_mode) return;
     } else {
         return;
     }
@@ -2082,10 +2126,6 @@ static void launch_item(const Item *it) {
     /* wznowienie od slotu; zapisy FULL nie pasuja do innych emulatorow */
     int resume = g_resume_slot; g_resume_slot = 0;
     char sdir[600]; state_dir(it, sdir, sizeof sdir);
-    if (resume && use_full) {
-        FILE *f = fopen(cfg, "a");
-        if (f) { fprintf(f, "\nstatefile=%s/slot%d.uss\n", sdir, resume); fclose(f); }
-    }
     if (use_full) {
         char up[600]; snprintf(up, sizeof up, "%s/HybridOS/saves", g_usb);
         mkdir(up, 0755); mkdir(sdir, 0755);
@@ -2116,7 +2156,7 @@ static void launch_item(const Item *it) {
         NULL, /* miejsce na -restore */
         NULL
     };
-    if (is_lha) { /* WHDBooter sam dobiera maszyne z bazy, wiec bez --model */
+    if (lha_mode == 2) { /* WHDBooter sam dobiera maszyne z bazy, wiec bez --model */
         for (int n = 0; arg_stock[n]; n++)
             if (!strcmp(arg_stock[n], "--model")) { arg_stock[n] = "--autoload"; arg_stock[n + 1] = it->path; break; }
     }
@@ -2193,7 +2233,7 @@ static void launch_item(const Item *it) {
         if (use_full) {
             setenv("HOME", "/tmp", 1);
             setenv("XDG_CONFIG_HOME", "/tmp", 1);
-            setenv("THEA_STATE", sdir, 1); /* wlacza menu HOME */
+            setenv("THEA_STATE", sdir, 1); /* wlacza wyjscie przyciskiem HOME */
         }
         if (use_full && !access(full_lib_run, R_OK)) {
             const char *old_ld = getenv("LD_LIBRARY_PATH");
@@ -3025,7 +3065,7 @@ static void start_item(const Item *it) {
     g_slot_item = it; g_slot_at = 0; g_resume_slot = 0;
     g_slot_full = item_wants_full(it);
     int slots[SLOT_N + 1];
-    if (slot_rows(slots) > 1) g_page = PAGE_SLOTS;
+    if (!g_slot_full && slot_rows(slots) > 1) g_page = PAGE_SLOTS;
     else launch_item(it);
 }
 
@@ -3142,7 +3182,7 @@ static void draw_help_overlay(void) {
     }
     static const char *const notes[] = {
         "",
-        "HOME w grze: stock wychodzi i pyta o zapis; FULL: HOME, HOME = wyjscie.",
+        "HOME w grze: stock wychodzi i pyta o zapis; FULL: wychodzi od razu, bez zapisu.",
         "Pendrive musi miec paczke THEA1200 WHDLoad od Retro Games.",
         "Gra nie dziala? W jej ustawieniach zmien profil lub emulator." };
     for (int i = 1; i < 4; i++) draw_text(x + 48, y + 452 + i * 28, notes[i], 2, COL_MUTED, 860);
