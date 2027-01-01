@@ -92,7 +92,8 @@ uname -a
 C=/sys/devices/system/cpu/cpu0/cpufreq
 echo "[cpu] dostepne: $(cat $C/scaling_available_frequencies 2>/dev/null) rdzenie: $(cat /sys/devices/system/cpu/online 2>/dev/null)"
 OLDF=$(cat $C/scaling_max_freq 2>/dev/null)
-case "$VN" in *turbo*) echo 1800000 > $C/scaling_max_freq 2>/dev/null ;; esac # wariant testu
+# 060 zawsze z turbo 1800 MHz (straznik ponizej pilnuje 80 C); plik 060/turbo.off wylacza
+[ -f "$U/060/turbo.off" ] || echo 1800000 > $C/scaling_max_freq 2>/dev/null
 MAXF=$(cat $C/scaling_max_freq 2>/dev/null)
 ( while :; do
     # straznik temperatury: od 80 C bez turbo, od 74 C w dol turbo wraca
