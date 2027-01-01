@@ -7,6 +7,7 @@ Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwrac
 - **[Emulatory STOCK, FULL, 060](Emulatory.md)**
 - **[Rozwiązywanie problemów](Rozwiazywanie-problemow.md)**
 - **[Demka na 68060](060.md)** — jak działają, wyjście, wydajność, log
+- **[Własne dema na 060](Wlasne-dema-060.md)** — jak przygotować HDF; planowane uruchamianie `.lha`
 - [Audyt przed 0.0.2](audyty/AUDYT_0.0.2.md) • [Audyt wcześniejszy](audyty/AUDYT.md)
 - [Wirtualna THEA1200](../../virtual/README.md) • [Zrzuty pamięci konsoli](../../virtual/DUMPS.md)
 - [Architektura systemu i startu](Architecture.md) — `TimeMachine`, `malifb` / `EGL+GLESv2`, ekstraktor offline AmigaDOS, priorytety konfiguracji
