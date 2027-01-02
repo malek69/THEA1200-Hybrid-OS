@@ -19,6 +19,6 @@ Skopiuj do `Games/`, `Demos/` albo `WHDLoad/` (mogą być w podfolderze), potem 
 |---|---|
 | tytuł z bazy WHDLoad | rusza tak jak w menu konsoli |
 | folder z `.slave`, spoza bazy | własny start (eksperymentalny) |
-| sam `.exe`, bez `.slave` | nie ruszy |
+| sam `.exe`, bez `.slave` | uruchamia się na **`060`** (`run060.sh`, wymaga plików w `HybridOS/060/`) |
 
-`.lha` działa tylko na STOCK (najwyżej 68040). Dema na 68060 przygotuj jako HDF: [Własne dema na 060](Wlasne-dema-060.md).
+`.lha` ze `.slave` działa na `STOCK` (najwyżej 68040). `.lha` z samym `.exe` idzie na `060` — szczegóły: [Własne dema na 060](Wlasne-dema-060.md).

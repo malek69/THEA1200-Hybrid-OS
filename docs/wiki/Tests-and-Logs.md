@@ -12,27 +12,15 @@
 - **Desert Dream**, **Captured Dreams AGA**, **9 Fingers**, **IK+ CD32**, **LoveAGA (`AGS`)** — `rc=0`.
 - **Darkage BookInAir AGA**, **Loonies BendBlitter AGA**, **Mystic LupusAnimus AGA**, **Scoopex Stingray AGA** — `rc=0` (`58–59 °C`).
 
-## Stan `0.0.3-alpha` (2027-01-01)
-- **Na konsoli:** zapis na STOCK, dema `.lha` z bazy WHDLoad.
-- **Niesprawdzone na konsoli:** własny start `.lha` spoza bazy, FULL bez zapisów, zakładka i filtr LHA.
-
-## Stan `0.0.2-alpha` (2027-01-01)
-- **Na konsoli:** `Nah Supersonic` na 68060 startuje (obraz 19–30 klatek/s w starszej wersji; wyjście padem wtedy nie działało, poprawione, czeka na potwierdzenie).
-- **Tylko na PC / symulacji:** nowe filtry, tabelka, pomoc, zapis ustawień.
-- **Niesprawdzone:** nowa karuzela na konsoli, pierwsze uruchomienie na czystym pendrive, skan paczek, FULL z paczki ZIP (brak w niej Amiberry-Lite i bibliotek).
-- Log 060: `HybridOS/amiberry060.log`.
-
-## Znane ograniczenia / do potwierdzenia (`v0.0.2`)
-- **Commit `2182e38` (czeka na wgranie na `HYBRIDOS64`):** `cpu_model=68040 + JIT` zamiast `68060`, `kick40068.A1200` dla `AmigaVision`, `sound_max_buff=16384`.
-- **`Nah_Supersonic_AGA`**, **`TBL_Starstruck_AGA`**, **`TBL_Rift_AGA`** — wymagają usunięcia `cpu_model=68060` i zmiany `z3mem_size=64` → `32` w `Demos/*.cfg` oraz ponownego testu.
-- **`LastTrainToDanzigAGA`** — startuje (`rc=0`), zgłasza brak `expmem`.
-- **`BansheeAGA`** — test po odblokowaniu przycisku `guide` (wyjście z emulatora).
-- **`Fav`** — po zmianie na `source<TAB>name` w `favourites.txt` sprawdzenie braku duplikatów.
-- **Wygląd UI:** pigułki pod górną belką, nowe okna `FILTRY`, `MENU`, `WELCOME` oraz `SZUKAJ` (usuwanie pojedynczych chipów padem + `B = Gotowe`).
-
-## Diagnostyka i logi na USB
-- **`HybridOS/hybridos_boot.log`** — start systemu, rozpakowanie `.gz`, podmiana `whdload_db.xml`.
-- **`HybridOS/carousel_stdout.log`** — `EGL/GLESv2`, pad, liczba okładek/metadanych, **`launch: ... | model= | cfg=`**, **`amiberry rc=`**, temperatura `TURBO 1800 MHz`.
-- **`HybridOS/game_last.cfg`** — dokładna kopia ostatnio wygenerowanego `game.cfg`.
-- **`HybridOS/amiberry_last.log`** — `stdout`/`stderr` ostatniego uruchomienia `amiberry`.
-- **`HybridOS/packs_detected.txt`** — raport ostatniego skanu USB.
+## Stan na 2027-01-02 (`main`)
+- **`FULL` (`Amiberry-Lite`, 32-bit `armhf`, `JIT direct` + łata `beamcon`):**
+  - `Nah_Supersonic_AGA_040` (`68040+FPU`, `JIT=16384`, `Z3=64 MB`, `1800 MHz`): **`49.3–49.6 kl/s`** przez `201 s` (`rc=0`, `ALSA underrun` ×5 vs ×17 na `indirect`).
+  - `Aura3D_Battle_AGA_THEA1200` (`68040+FPU`, `JIT=16384`, `Z3=32 MB`, `1800 MHz`, `62 °C`): **`49.3 kl/s`** przez `45 s` (`NTSC mode dblscan`: `0`, `rc=0`).
+  - `AstralFrontier_Solaris_AGA_PL` (`BEAMCON0=1B88`): po łacie `amiberry-lite-thea1200-beamcon.patch` `NTSC mode dblscan` spadł z **`4722` → `2`** (`ALSA underrun`: `40 → 2`, `rc=0`).
+- **`060` (`run060.sh`, eksperymentalny):**
+  - `nah-supersonic-compo.lha` (`231 s`, chłodna konsola `54–75 °C`, 0 throttlingu): **`45.2 kl/s` śr.** (`27–50`, `rc=0`).
+  - `TBL_Rift_AGA.hdf`: **`44.2 kl/s` śr.** (`34–50`, `61–81 °C`, `rc=0`).
+  - `TBL_Starstruck_AGA.hdf`: `48–49 kl/s` w 1. minucie, potem `27–32 kl/s` (`71–83 °C`, `rc=0`).
+  - Benchmark i szczegóły: [Wydajność i zalecenia](Wydajnosc-i-zalecenia.md).
+- **`STOCK`:** w `qemu-arm` (`6661035`) i karuzeli (`562cd59`, `932e6c6`, `e20c975`) potwierdzono brak `cycle_exact` i limit `Zorro III ≤ 32 MB`.
+- **Logi na USB:** `HybridOS/amiberry_full.log` (`FULL`), `HybridOS/060/log_<nazwa>.log` (`060`), `HybridOS/carousel_stdout.log`, `HybridOS/game_last.cfg`, `HybridOS/hybridos_boot.log`, `HybridOS/packs_detected.txt`.
