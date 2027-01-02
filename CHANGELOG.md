@@ -2,7 +2,7 @@
 
 Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja: [docs/WIKI.md](docs/WIKI.md).
 
-## Po 0.0.3-alpha (niewydane)
+## 0.0.4-alpha — JIT direct, naprawa BEAMCON0 i 060/STOCK (2027-01-02)
 
 - **FULL (`Amiberry-Lite`, 32-bit `armhf`):**
   - Włączony **JIT `direct` (`canbang`)** (`amiberry-lite-thea1200-jit.patch`, wyłącznik `HybridOS/full_indirect.on`) — w teście syntetycznym `qemu-arm` 151 → 79 (`1/50 s`); na konsoli w `Nah_Supersonic_AGA_040` stałe `49.3–49.6 kl/s` i ponad 3× mniej underrunów ALSA (`5` vs `17` na `indirect`). Log `THEA: JIT direct ON/OFF` wypisywany także na `stderr`.

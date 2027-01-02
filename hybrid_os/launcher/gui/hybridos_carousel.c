@@ -46,7 +46,7 @@
 
 #define SCR_W       1280
 #define SCR_H       720
-#define HYB_VERSION "0.0.3-alpha"
+#define HYB_VERSION "0.0.4-alpha"
 #define MAX_ITEMS   32768
 #define MAX_FILTERS 8
 #define MAX_META    32768
