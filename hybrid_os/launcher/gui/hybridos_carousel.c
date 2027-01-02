@@ -1648,6 +1648,28 @@ static int prepare_pack_slave(const Item *it, char *out_cfg) {
     return 1;
 }
 
+/* STOCK (sprawdzone w emulatorze): nie ma rdzenia cycle-exact, wiec takie linie wywalaja emulator;
+   Zorro III dziala tylko przy adresowaniu 32-bit, a od 64 MB konczy sie bledem - limit 32 MB.
+   want_z3: uzytkownik sam wybral Zorro III w edytorze. */
+static void stock_fix(const char *cfg, int want_z3) {
+    char *txt = read_file_alloc(cfg, 256 << 10, NULL);
+    FILE *f = txt ? fopen(cfg, "w") : NULL;
+    if (!f) { free(txt); return; }
+    int cpu = 68020, z3 = 0;
+    for (char *ln = strtok(txt, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
+        if (!strncmp(ln, "cycle_exact=true", 16) || !strncmp(ln, "cpu_cycle_exact=true", 20)) continue;
+        if (!strncmp(ln, "cpu_model=", 10)) cpu = atoi(ln + 10);
+        else if (!strncmp(ln, "z3mem_size=", 11)) z3 = atoi(ln + 11);
+        fprintf(f, "%s\n", ln);
+    }
+    if (want_z3 && z3 > 0 && cpu >= 68020) {
+        fputs("cpu_24bit_addressing=false\n", f);
+        if (z3 > 32) fputs("z3mem_size=32\n", f);
+    }
+    fclose(f);
+    free(txt);
+}
+
 /* ---------- Uruchamianie Amiberry ---------- */
 /* Amiberry/WinUAE: kazda linia cpu_model= zeruje FPU, wiec na koncu configu przywracamy je. */
 static void keep_fpu(const char *cfg) {
@@ -2273,6 +2295,8 @@ static void launch_item(const Item *it) {
         const char *m = model;
         if (has_ucfg) apply_user_cfg_to_file(it, &ucfg, user060, &m, 0);
     }
+
+    if (!use_full && !use_060) stock_fix(cfg, has_ucfg && (ucfg.z3 >= 2 || ucfg.mem_preset >= 4));
 
     /* Zapisz kopie game.cfg do diagnostyki na USB */
     {
