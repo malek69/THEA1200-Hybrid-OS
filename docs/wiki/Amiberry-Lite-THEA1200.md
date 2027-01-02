@@ -87,3 +87,30 @@ Systemowe ROM-y na `THEA1200` używają **kropki `.`**, a nie podkreślenia `_`:
 - **CPU / Chipset:** `-C <cpu>`, `-v <0..4>` (`0=OCS`, `1=ECS Agnus`, `2=ECS Denise`, `3=Full ECS`, `4=AGA`), `-w <0|-1>` (`0=Cycle Exact`, `-1=Max`), `-n` (Immediate Blits), `-i` (Illegal Memory).
 - **Start / Config:** `-G` (bez GUI), `-s <opcja>=<wartość>`, `-o <amiberry cnf>=<wartość>`, `-f <plik>`, `--config <plik>`, `--config-overlay <plik>`, `--model <model>`, `-r <kick.rom>`, `-K <ext.rom>`, `-W DEVNAME:hardfile`, `--autoload <plik>`, `--cdimage <plik>`, `--statefile <plik>`, `-ssoe`.
 - **Dźwięk / Obraz / Input:** `-S <sound>`, `-O <gfx>`, `-H <color>`, `-R <fps>`, `-J <xy>`, `-I <lang>`.
+
+## Ustawienia STOCK sprawdzone w emulatorze (2027-01-02)
+
+Stockowa binarka z dumpa konsoli, uruchomiona w qemu-arm z atrapą grafiki, start z katalogu testowego.
+„Działa” znaczy: emulator wystartował i AmigaDOS wykonał skrypt (dla pamięci i CPU także log to potwierdza).
+Nie sprawdza to obrazu, dźwięku, pada ani szybkości, a zachowanie na konsoli może się różnić.
+
+| Ustawienie | Wynik w emu |
+|---|---|
+| CPU 68000, 68020, 68030, 68040 | działa |
+| CPU 68010 (z kickstartem A1200) | nie startuje (kod 23) |
+| CPU 68060 | emulator rusza, system nie dochodzi do skryptu (na konsoli wcześniej kod 1) |
+| JIT (cachesize + force_jit) na 68020/68040 | działa; cachesize=8192 log pokazuje jako 16384 |
+| `cycle_exact=true`, `cpu_cycle_exact=true` | **wywala** (brak rdzenia CPU cycle-exact: „no CPU emulation cores available”) |
+| `cpu_memory_cycle_exact`, `blitter_cycle_exact`, `cpu_compatible` | start działa |
+| Chip 1 / 2 / 4 / 8 MB | działa (8 MB: na konsoli wcześniej kod 1, emu tego nie odtwarza) |
+| Fast 8 MB | działa |
+| Zorro III 16 / 32 MB (`cpu_24bit_addressing=false`) | działa |
+| Zorro III 64 / 256 MB (`cpu_24bit_addressing=false`) | w emu Segmentation Fault; na konsoli niesprawdzone |
+| `z3mem_size` bez `cpu_24bit_addressing=false` (68020) | po cichu ignorowane, zostaje tylko Fast |
+| RTG 8 MB (`gfxcard_size=8`) | pamięć się mapuje; obraz RTG niesprawdzony |
+| Chipset ECS, AGA; model CD32 | działa |
+| Model A4000 (z kickstartem A1200) | działa w emu (68030, JIT, 8 MB Z3); bez pliku A4000 na konsoli wcześniej kod 1 |
+| joyport cd32joy / mouse, `bsdsocket_emu` | start działa, samo działanie niesprawdzone |
+
+Uwaga: nieznane opcje (i np. `cpu_model=68999`) są przyjmowane bez błędu, więc brak komunikatu nie znaczy, że opcja działa.
+

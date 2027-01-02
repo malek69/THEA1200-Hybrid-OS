@@ -74,3 +74,8 @@ Temperatura do 83°C w ciepłych warunkach. Utrzymanie temperatury poniżej `80 
 ### Co ogranicza
 - Procesor 68060 z chipsetem to jeden wątek i zajmuje prawie cały rdzeń. Grafika AGA i dźwięk mają osobne wątki, ale wolne rdzenie nie przyspieszą samego 68060.
 - Pomiar w qemu: JIT tłumaczy prawie wszystko (poza nim ok. 10–20 rozkazów na klatkę), bufor nie jest w kółko czyszczony. Wyjątek w późnym fragmencie: `MOVE CCR` (szacunkowo kilka procent).
+
+## Nah Supersonic: STOCK lepszy niż 060
+
+Według testu na konsoli (2027-01-02) Supersonic na STOCK chodzi prawie w pełnym fps. Dla tego dema zalecany jest STOCK.
+
