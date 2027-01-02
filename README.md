@@ -9,30 +9,6 @@ Sprzętowa karuzela `EGL/GLESv2` (`Mali-T720`), 3 emulatory (`STOCK`, `FULL`, `0
 
 ---
 
-## Najważniejsze wyniki z prawdziwego `THEA1200` (`2027-01-02`)
-
-| Test | Tryb | Wynik |
-|---|---|---|
-| **`Nah_Supersonic_AGA_040`** | `FULL` (`68040+FPU`, `JIT direct`, `Z3=64 MB`, `1800 MHz`) | **`49.3–49.6 kl/s`** (`201 s`), **>3× mniej** underrunów ALSA (`5` vs `17`) |
-| **`Aura3D_Battle_AGA`** | `FULL` (`68040+FPU`, `JIT direct`, `Z3=32 MB`, `1800 MHz`) | **`49.3 kl/s`** (`45 s`), `NTSC mode dblscan`: **`0`**, `rc=0` |
-| **`AstralFrontier_Solaris_AGA_PL`** | `FULL` (`BEAMCON0=1B88`, po łacie `beamcon`) | `NTSC mode dblscan`: **`4722 → 2`**, `ALSA underrun`: **`40 → 2`**, `rc=0` |
-| **`TBL_Starstruck_AGA`** | `STOCK` (karuzela z limitem `Z3 ≤ 32 MB`) | **`3× rc=0`** (`60 °C`), zero segfaultu |
-| **`nah-supersonic-compo.lha`** | `060` (chłodna konsola `54–75 °C`, `1800 MHz`) | **`45.2 kl/s` śr.** (`27–50`), `0` throttlingu (`+39%` vs ciepła) |
-
-Pełne tabele i benchmarki: **[Emulatory i wydajność](docs/wiki/Emulatory-i-wydajnosc.md)** • **[THEA1200 — dane techniczne, testy i wytyczne](docs/wiki/THEA1200-dane-techniczne.md)**
-
----
-
-## Emulatory
-
-| Emulator | Co to jest | Kiedy używać | Zapisy stanu |
-|---|---|---|---|
-| **STOCK** | fabryczny `Amiberry-Lite` konsoli | domyślnie (`WHDLoad`, `A500`/`A1200`, `CD32`, `.lha` ze `.slave`) | **TAK** (4 sloty) |
-| **FULL** | `Amiberry-Lite 5.9.7` (`32-bit armhf`, `JIT direct` + `beamcon`) | ciężkie dema `68020`/`68040`, `Z3 64 MB`, silnik bare-metal | nie |
-| **060** | `64-bit Amiberry 8` (`run060.sh`, eksperymentalny) | dema `MC68060` (`.hdf` i `.lha` z samym `.exe`) | nie |
-
----
-
 ## Zrzuty z konsoli
 
 | **Lista i opis gry**<br>![Lista i opis gry](docs/wiki/img/01-lista.png) | **Filtr 060**<br>![Filtr 060](docs/wiki/img/02-filtr-060.png) |
@@ -52,6 +28,30 @@ Pełne tabele i benchmarki: **[Emulatory i wydajność](docs/wiki/Emulatory-i-wy
 4. Do `060` wrzuć jednorazowo własne `SetPatch`, `68060.library` i `mmu.library` do `HybridOS/060/`.
 
 Szczegółowy przewodnik: **[JAK_URUCHOMIC.md](JAK_URUCHOMIC.md)** • **[Instrukcja obsługi](docs/wiki/Instrukcja.md)**
+
+---
+
+## Emulatory
+
+| Emulator | Co to jest | Kiedy używać | Zapisy stanu |
+|---|---|---|---|
+| **STOCK** | fabryczny `Amiberry-Lite` konsoli | domyślnie (`WHDLoad`, `A500`/`A1200`, `CD32`, `.lha` ze `.slave`) | **TAK** (4 sloty) |
+| **FULL** | `Amiberry-Lite 5.9.7` (`32-bit armhf`, `JIT direct` + `beamcon`) | ciężkie dema `68020`/`68040`, `Z3 64 MB`, silnik bare-metal | nie |
+| **060** | `64-bit Amiberry 8` (`run060.sh`, eksperymentalny) | dema `MC68060` (`.hdf` i `.lha` z samym `.exe`) | nie |
+
+---
+
+## Najważniejsze wyniki z prawdziwego `THEA1200` (`2027-01-02`)
+
+| Test | Tryb | Wynik |
+|---|---|---|
+| **`Nah_Supersonic_AGA_040`** | `FULL` (`68040+FPU`, `JIT direct`, `Z3=64 MB`, `1800 MHz`) | **`49.3–49.6 kl/s`** (`201 s`), **>3× mniej** underrunów ALSA (`5` vs `17`) |
+| **`Aura3D_Battle_AGA`** | `FULL` (`68040+FPU`, `JIT direct`, `Z3=32 MB`, `1800 MHz`) | **`49.3 kl/s`** (`45 s`), `NTSC mode dblscan`: **`0`**, `rc=0` |
+| **`AstralFrontier_Solaris_AGA_PL`** | `FULL` (`BEAMCON0=1B88`, po łacie `beamcon`) | `NTSC mode dblscan`: **`4722 → 2`**, `ALSA underrun`: **`40 → 2`**, `rc=0` |
+| **`TBL_Starstruck_AGA`** | `STOCK` (karuzela z limitem `Z3 ≤ 32 MB`) | **`3× rc=0`** (`60 °C`), zero segfaultu |
+| **`nah-supersonic-compo.lha`** | `060` (chłodna konsola `54–75 °C`, `1800 MHz`) | **`45.2 kl/s` śr.** (`27–50`), `0` throttlingu (`+39%` vs ciepła) |
+
+Pełne tabele i benchmarki: **[Emulatory i wydajność](docs/wiki/Emulatory-i-wydajnosc.md)** • **[THEA1200 — dane techniczne, testy i wytyczne](docs/wiki/THEA1200-dane-techniczne.md)**
 
 ---
 
