@@ -1,6 +1,6 @@
 --- a/src/osdep/amiberry_mem.cpp
 +++ b/src/osdep/amiberry_mem.cpp
-@@ -76,6 +76,16 @@
+@@ -76,6 +76,17 @@
  #endif
  }
  
@@ -11,13 +11,14 @@
 +#ifdef CPU_arm
 +	canbang = access("/tmp/mnt/usb0/HybridOS/full_indirect.on", F_OK) != 0;
 +	write_log("THEA: JIT direct %s\n", canbang ? "ON" : "OFF");
++	fprintf(stderr, "THEA: JIT direct %s\n", canbang ? "ON" : "OFF");
 +#endif
 +}
 +
  void alloc_AmigaMem(void)
  {
  	free_AmigaMem();
-@@ -120,6 +130,7 @@
+@@ -120,6 +131,7 @@
  		);
  #endif
  		set_expamem_z3_hack_mode(Z3MAPPING_REAL);
@@ -25,7 +26,7 @@
  		return;
  	}
  
-@@ -138,6 +149,7 @@
+@@ -138,6 +150,7 @@
  			regs.natmem_offset, ADDITIONAL_MEMSIZE / (1024 * 1024), additional_mem, additional_mem + ADDITIONAL_MEMSIZE + BARRIER);
  #endif
  		set_expamem_z3_hack_mode(Z3MAPPING_UAE);
