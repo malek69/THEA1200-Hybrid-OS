@@ -59,6 +59,26 @@ if [ -f "$P" ] && [ "$(wc -c < "$P")" -le 67108864 ] && cp "$P" "$D/demo.hdf"; t
     HDF=${HDF%%"$P"*}$D/demo.hdf${HDF#*"$P"}
     echo "[ram] $P wczytane do RAM"
 fi
+# HDF z samym demem (bez 68060.library), np. TBL: dysk startowy z SetPatch i bibliotekami z 060/,
+# a startup-sequence z obrazu wykonuje sie po nich (Execute z boot-data.zip paczki WHDLoad)
+P=${HDF#*:}; P=${P%%,*}
+Z="$U/../THEA1200/whdboot/boot-data.zip"
+case "$HDF" in hardfile2=*)
+    if [ -r "$P" ] && [ "$(wc -c < "$P")" -le 67108864 ] && [ -r "$Z" ] && [ -r "$U/060/SetPatch" ] && [ -r "$U/060/68060.library" ] && [ -r "$U/060/mmu.library" ] &&
+       [ "$(head -c 4 "$P")" != RDSK ] && ! grep -qi '68060\.library' "$P"; then
+        B="$D/boot"; rm -rf "$B"; mkdir -p "$B/C" "$B/Libs" "$B/S"
+        cp "$U/060/SetPatch" "$B/C/"; cp "$U/060/68060.library" "$U/060/mmu.library" "$B/Libs/"
+        # polecenia i biblioteki z obrazu dema dalej widoczne (Assign ADD)
+        { printf 'FailAt 21\nC:SetPatch QUIET\n'
+          for a in C Libs S Devs; do printf 'IF EXISTS DH1:%s\n DH2:C/Assign %s: DH1:%s ADD\nEndIF\n' $a $a $a; done
+          printf 'CD DH1:\nDH2:C/Execute DH1:S/Startup-Sequence\n'; } > "$B/S/Startup-Sequence"
+        HDF="filesystem2=rw,DH0:HBOOT:$B,10
+$(echo "$HDF" | sed 's/,DH0:/,DH1:/')
+filesystem2=ro,DH2:Sys:$Z,-2"
+        echo "[060] obraz bez bibliotek 060 - dokladam SetPatch i 68060.library"
+    fi ;;
+esac
+
 cat > "$D/060.uae" <<CFG
 kickstart_rom_file=$K/kick40068.A1200
 chipset=aga
