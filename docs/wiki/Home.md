@@ -8,6 +8,7 @@ Kompletna, uporządkowana dokumentacja projektu **THEA1200 Hybrid OS** — lekki
 3. **[THEA1200 — dane techniczne, testy i wytyczne](THEA1200-dane-techniczne.md)** — sprzęt, `Amiberry-Lite`, pełna tabela testów (`STOCK`/`FULL`/`060`) oraz aktualne wytyczne
 4. **[Architektura i techniczne](Techniczne.md)** — `TimeMachine`, bootstrap i pułapki, struktura repo/USB, moduły i opcjonalny Linux `aarch64`
 5. **[Rozwiązywanie problemów](Rozwiazywanie-problemow.md)** — szybka tabela problem → rozwiązanie i logi diagnostyczne
+6. **[Kronika projektu](Kronika.md)** — decyzje architektoniczne (ADR), przełomy, pułapki i kierunek rozwoju
 
 ## Szybkie linki
 - [README](../../README.md) • [Changelog](../../CHANGELOG.md) • [Jak uruchomić](../../JAK_URUCHOMIC.md) • [Licencje](../../THIRD_PARTY_NOTICES.md) • [Wydania (Releases)](https://github.com/malek69/THEA1200-Hybrid-OS/releases)

@@ -63,6 +63,7 @@ Pełne tabele i benchmarki: **[Emulatory i wydajność](docs/wiki/Emulatory-i-wy
 - **[THEA1200 — dane techniczne, testy i wytyczne](docs/wiki/THEA1200-dane-techniczne.md)** — sprzęt, `Amiberry-Lite`, pełna tabela testów i wytyczne
 - **[Architektura i techniczne](docs/wiki/Techniczne.md)** — `TimeMachine`, pułapki, struktura repo/USB, build i Linux `aarch64`
 - **[Rozwiązywanie problemów](docs/wiki/Rozwiazywanie-problemow.md)** — tabela błędów i logi diagnostyczne
+- **[Kronika projektu](docs/wiki/Kronika.md)** — decyzje architektoniczne (ADR), przełomy, pułapki i co dalej
 - **[Wirtualna THEA1200 (`qemu-arm`)](virtual/README.md)** • **[Changelog](CHANGELOG.md)**
 
 ---
