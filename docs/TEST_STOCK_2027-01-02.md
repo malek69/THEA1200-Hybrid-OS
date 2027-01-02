@@ -17,3 +17,7 @@ Naprawione w `hybridos_carousel.c`: gdy `stock_chosen` (recznie wybrany STOCK dl
 
 ## Potwierdzone na konsoli (2027-01-02)
 - `TBL_Starstruck_AGA` na STOCK (karuzela z limitem 32 MB, `e20c975`): `game_last.cfg` ma `z3mem_size=32`, `cpu_model=68040`, `cpu_24bit_addressing=false`; **3× czyste `rc=0`** (`7 s`, `7 s`, `9 s`, `60 °C`), zero segfaultu.
+- `tbl-darkside.lha` na STOCK (`exe darkside.exe`): **`rc=0`** (`73 s`, `60 °C`).
+- `CNCD_Killer.lha` na STOCK (`exe Killer.exe`): `Killer.exe` to 44-bajtowy skrypt AmigaDOS (`C:SetPatch QUIET / Assign Killer: "" / MAIN.BIN`). Dodano `DH2:Sys:boot-data.zip` (`5d4d3ff`) oraz pełną ścieżkę `"DH1:<exe>"` (`54b7c76`) — czeka na retest.
+- `ScoopexCyberia.lha` na STOCK (`exe Cyberia.exe`): `rc=1` po `34–35 s` (do sprawdzenia na `FULL`/`060`).
+- `tbl-glow.lha`: usunięte z `Demos/test_lha/` (zawierało tylko `.E01`/`.E03`/`.README`, bez `.exe`/`.slave`).

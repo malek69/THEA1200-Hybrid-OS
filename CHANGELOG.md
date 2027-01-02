@@ -11,7 +11,8 @@ Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja:
   - Karuzela nie wysyła `cycle_exact` (brak rdzenia w binarce konsoli) i ogranicza `Zorro III` do `32 MB` ze wszystkich źródeł (`562cd59`, `932e6c6`, `e20c975`).
 - **Karuzela:**
   - Automatyczne odświeżanie `/tmp/hyb_amiberry_full` po zmianie binarki na USB (stempel `st_size + st_mtime` w `/tmp/hyb_amiberry_full.ver`).
-  - Poprawka tablicy `chips[]` (`{0,1,2,4,8,16}` — `8 MB Chip RAM` na `FULL` ustawia realne `chipmem_size=16`).
+  - Poprawka tablicy `chips[]` (`{0,1,2,4,8,16}` — `8 MB Chip RAM` na `FULL` ustawia realne `chipmem_size=16`) oraz etykiet `2M Chip` dla presetów pamięci `4` i `5` w `ED_MEMS`.
+  - Dla `.lha` z samym `.exe` ręczny wybór **`STOCK`** w edytorze jest teraz respektowany (`68040` + domyślnie `2M Chip / 8M Fast / 32M Z3`), a `prepare_lha060()` montuje `DH2:Sys:boot-data.zip` (`C:Execute`, `Assign C:/Libs: ADD`, `T: RAM:`) i wywołuje `"DH1:<exe>"`.
 - **060 (eksperymentalne):**
   - Dema `.lha` z samym `.exe` (bez `.slave`) oraz `.hdf` bez bibliotek 060 (np. TBL) startują z `SetPatch`, `68060.library`, `mmu.library` z `HybridOS/060/`, przypisaniem `T:`, `HBUnprot` i `128 MB Zorro III`.
   - Domyślne turbo `1800 MHz` ze strażnikiem temperatury (`80 °C` / `74 °C`, wyłącznik `060/turbo.off`) oraz osobne logi `HybridOS/060/log_<nazwa>.log`.

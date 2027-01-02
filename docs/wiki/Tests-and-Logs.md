@@ -22,5 +22,5 @@
   - `TBL_Rift_AGA.hdf`: **`44.2 kl/s` śr.** (`34–50`, `61–81 °C`, `rc=0`).
   - `TBL_Starstruck_AGA.hdf`: `48–49 kl/s` w 1. minucie, potem `27–32 kl/s` (`71–83 °C`, `rc=0`).
   - Benchmark i szczegóły: [Wydajność i zalecenia](Wydajnosc-i-zalecenia.md).
-- **`STOCK`:** w `qemu-arm` (`6661035`) i karuzeli (`562cd59`, `932e6c6`, `e20c975`) potwierdzono brak `cycle_exact` i limit `Zorro III ≤ 32 MB`.
+- **`STOCK`:** w `qemu-arm` (`6661035`, raport [TEST_STOCK_2027-01-02.md](../TEST_STOCK_2027-01-02.md)) i karuzeli (`562cd59`, `932e6c6`, `e20c975`, `d5b7be9`, `8854729`, `5d4d3ff`, `54b7c76`) potwierdzono brak `cycle_exact`, limit `Zorro III ≤ 32 MB` (`TBL_Starstruck_AGA` `3× rc=0` na konsoli) oraz `tbl-darkside.lha` (`rc=0`, `73 s`).
 - **Logi na USB:** `HybridOS/amiberry_full.log` (`FULL`), `HybridOS/060/log_<nazwa>.log` (`060`), `HybridOS/carousel_stdout.log`, `HybridOS/game_last.cfg`, `HybridOS/hybridos_boot.log`, `HybridOS/packs_detected.txt`.
