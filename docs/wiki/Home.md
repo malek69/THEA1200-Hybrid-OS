@@ -11,7 +11,6 @@ Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwrac
 - **[Demka na 68060](060.md)** — jak działają, wyjście, wydajność, log
 - **[Własne dema na 060](Wlasne-dema-060.md)** — jak uruchamiać `.hdf` i `.lha` z samym `.exe`
 - **[Raport z testów `STOCK` (`2027-01-02`)](../TEST_STOCK_2027-01-02.md)** • **[Wydanie `0.0.4-alpha`](../RELEASE-0.0.4-alpha.md)**
-- [Audyt przed 0.0.2](audyty/AUDYT_0.0.2.md) • [Audyt wcześniejszy](audyty/AUDYT.md)
 - [Wirtualna THEA1200](../../virtual/README.md) • [Zrzuty pamięci konsoli](../../virtual/DUMPS.md)
 - [Architektura systemu i startu](Architecture.md) — `TimeMachine`, `malifb` / `EGL+GLESv2`, ekstraktor offline AmigaDOS, priorytety konfiguracji
 - [Bootstrap i pułapki starego systemu](Bootstrap-and-Pitfalls.md) — łańcuch startu, `Linux 3.10.65`, `glibc`, `malifb`, `AmigaDOS`, `Amiberry-Lite`

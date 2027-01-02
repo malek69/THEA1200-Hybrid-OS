@@ -1,6 +1,6 @@
 # Changelog — THEA1200 Hybrid OS
 
-Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja: [docs/WIKI.md](docs/WIKI.md).
+Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja: [docs/wiki/Home.md](docs/wiki/Home.md).
 
 ## 0.0.4-alpha — JIT direct, naprawa BEAMCON0 i 060/STOCK (2027-01-02)
 

@@ -45,7 +45,7 @@ USB:/
 ```text
 THEA1200-Hybrid-OS/
 ├── docs/wiki/                      ← pełna, modułowa dokumentacja (jedyne źródło prawdy)
-├── docs/WIKI.md                    ← przekierowanie do docs/wiki/Home.md
+├── docs/wiki/                      ← dokumentacja projektu (indeks: Home.md)
 ├── README.md                       ← krótka wizytówka projektu i szybki start
 ├── JAK_URUCHOMIC.md                ← skrót 3 kroków (przekierowanie do wiki)
 ├── CHANGELOG.md                    ← historia zmian (0.0.1 i Unreleased / 0.0.2)
