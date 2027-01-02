@@ -297,7 +297,7 @@ static void apply_user_cfg_to_file(const Item *it, const GameCfg *uc, const char
     if (uc->jit == 1) fprintf(uf, "cachesize=0\namiberry.force_jit=false\n");
     else if (uc->jit == 2) fprintf(uf, "cachesize=8192\namiberry.force_jit=true\n");
     else if (uc->jit == 3) fprintf(uf, "cachesize=16384\namiberry.force_jit=true\n");
-    int chips[] = {0, 1, 2, 4, 8, 8};
+    int chips[] = {0, 1, 2, 4, 8, 16};
     if (uc->chip >= 1 && uc->chip <= 5) { int cv = chips[uc->chip]; if (!use_full && cv > 4) cv = 4; fprintf(uf, "chipmem_size=%d\n", cv); }
     int fasts[] = {0, 0, 2, 4, 8};
     if (uc->fast >= 1 && uc->fast <= 4) fprintf(uf, "fastmem_size=%d\n", fasts[uc->fast]);
