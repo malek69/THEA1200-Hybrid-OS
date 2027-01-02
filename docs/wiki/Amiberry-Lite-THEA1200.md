@@ -53,7 +53,7 @@ Systemowe ROM-y na `THEA1200` używają **kropki `.`**, a nie podkreślenia `_`:
 ## Co **NIE** działa na `Redquark Amiberry-Lite` (sprawdzone `rc=1`)
 - **`--model A4000`** w `argv[]` → zawsze **`amiberry rc=1`**. Używaj wyłącznie **`--model A1200R310`**.
 - **`cpu_model=68060`** → **`rc=1`** (potwierdzone na `TBL_Starstruck_AGA`). Najwyższy działający profil to **`cpu_model=68040` + `JIT`**.
-- **`cpu_24bit_addressing=false`** → **`rc=1`** dla każdej gry i dema w `--config-overlay`.
+- **`cpu_24bit_addressing=false`** → wcześniej dawało `rc=1` w części konfiguracji; po testach z `2027-01-02` (`qemu-arm` i `TBL_Starstruck_AGA` na konsoli `3× rc=0`) jest **wymagane pod `Zorro III` na `68020+`** (bez niego `z3mem_size` jest po cichu ignorowane).
 - **`chipmem_size=16`** (`8 MB` Chip) → **`rc=1`**. Poprawny standard AGA to **`chipmem_size=4`** (`2 MB`, krok = `512 KB`).
 - **`joyport1_amiberry_custom_none_guide=Joy2 CD32 Play`** → blokuje wyjście z emulatora przyciskiem `guide` (`BansheeAGA`).
 
@@ -63,9 +63,9 @@ Systemowe ROM-y na `THEA1200` używają **kropki `.`**, a nie podkreślenia `_`:
 3. **Praktyczny wniosek dla `THEA1200 Hybrid OS`:**
    - **Najwyższy realnie działający profil** to **`--model A1200R310` + `cpu_model=68040` + `cpu_speed=max` + `cachesize=16384` + `amiberry.force_jit=true` + `z3mem_size=32`**.
    - Automatyczne mapowanie dem z tagiem `060` w nazwie / `slave` (m.in. `13` pozycji w `AmigaVision.idx` oraz `Breathless AGA060`) zostało celowo ustawione na **`cpu_model=68040 + JIT`** zamiast `68060`.
-   - Dema ściśle wymagające prawdziwego `MC68060 66 MHz` lub dużej pamięci `expmem` powyżej limitu tego `Amiberry-Lite` (np. `Nah_Supersonic_AGA` z Xenium 2026) są poza możliwościami wbudowanego profilu `Redquark Amiberry-Lite` bez zewnętrznego emulatora.
+   - Dema ściśle wymagające prawdziwego `MC68060` (np. `TBL Starstruck`, `TBL Rift`, `Nah Supersonic` `.lha`) można uruchamiać eksperymentalnie przez osobny emulator **`060`** ([Demka na 68060](060.md)). Wariant `Nah_Supersonic_AGA_040` świetnie działa też na `FULL` (`68040 + JIT direct`, `49.3–49.6 kl/s`).
 
-## Odkrycia z `RetroIsTheNewBlack/thea1200` (`v3.5`, do przetestowania na `HYBRIDOS64`)
+## Odkrycia z `RetroIsTheNewBlack/thea1200` (`v3.5`)
 Źródło: [github.com/RetroIsTheNewBlack/thea1200](https://github.com/RetroIsTheNewBlack/thea1200) (`thea1200_config_tool.html` + `RTGPatch`).
 
 - **Wymagane pod `z3mem_size > 0` (`expmem`):** `z3mem_start=0x40000000`
