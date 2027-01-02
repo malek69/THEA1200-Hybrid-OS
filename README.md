@@ -4,7 +4,7 @@
 
 > **100% bezpiecznie (`TimeMachine`):** zero zapisów na eMMC konsoli. Po wyjęciu pendrive'a THEA1200 wraca do stanu fabrycznego.
 > **Kod projektu na licencji `MIT`.** Dołączone w paczce emulatory FULL i 060 są na `GPL-3.0`. Bez ROM-ów i paczek gier.
-> **Wersja alfa:** karuzela działa na konsoli, 060 jest eksperymentalne (zalecane chłodzenie), [wyniki testów](docs/wiki/Wydajnosc-i-zalecenia.md).
+> **Wersja alfa:** karuzela działa na konsoli, 060 jest eksperymentalne (zalecane chłodzenie), [wyniki testów](docs/wiki/Emulatory-i-wydajnosc.md).
 
 ## Aktualizacja z wcześniejszej wersji
 
@@ -33,7 +33,7 @@ Wszystkie instrukcje (układ USB, pierwsze uruchomienie offline, dodawanie włas
 |---|---|
 | ![Zapisać grę](docs/wiki/img/09-zapisz-gre.png) | ![Zapisane gry](docs/wiki/img/10-zapisane-gry.png) |
 
-Zapisy są na STOCK, 4 sloty na tytuł. Opis: [Zapisy i LHA](docs/wiki/Zapisy-i-LHA.md).
+Zapisy są na STOCK, 4 sloty na tytuł. Opis: [Instrukcja obsługi](docs/wiki/Instrukcja.md).
 
 ## Szybki start
 
@@ -50,7 +50,7 @@ Zapisy są na STOCK, 4 sloty na tytuł. Opis: [Zapisy i LHA](docs/wiki/Zapisy-i-
 | **FULL** | Amiberry-Lite z paczki, gdy coś nie działa na STOCK |
 | **060** | Amiberry 8 z paczki, dema na 68060 (HDF) |
 
-Opis i wymagania: [docs/wiki/Emulatory.md](docs/wiki/Emulatory.md). Kłopoty: [Rozwiązywanie problemów](docs/wiki/Rozwiazywanie-problemow.md).
+Opis i wymagania: [Emulatory i wydajność](docs/wiki/Emulatory-i-wydajnosc.md). Kłopoty: [Rozwiązywanie problemów](docs/wiki/Rozwiazywanie-problemow.md).
 
 ## Najważniejsze cechy
 

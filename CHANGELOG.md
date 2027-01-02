@@ -17,7 +17,7 @@ Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja:
   - Dema `.lha` z samym `.exe` (bez `.slave`) oraz `.hdf` bez bibliotek 060 (np. TBL) startują z `SetPatch`, `68060.library`, `mmu.library` z `HybridOS/060/`, przypisaniem `T:`, `HBUnprot` i `128 MB Zorro III`.
   - Domyślne turbo `1800 MHz` ze strażnikiem temperatury (`80 °C` / `74 °C`, wyłącznik `060/turbo.off`) oraz osobne logi `HybridOS/060/log_<nazwa>.log`.
   - Na chłodnej konsoli (`54–75 °C`, 0 throttlingu) `nah-supersonic-compo.lha` wyciąga średnio `45.2 kl/s` (`27–50`).
-- **Dokumentacja:** nowa strona [Wydajność i zalecenia](docs/wiki/Wydajnosc-i-zalecenia.md) oraz aktualizacja `060.md`, `Wlasne-dema-060.md`, `Zapisy-i-LHA.md`, `Tests-and-Logs.md`.
+- **Dokumentacja:** konsolidacja wiki do 5 czystych modułów w [docs/wiki/](docs/wiki/Home.md) (`Home`, `Instrukcja`, `Emulatory-i-wydajnosc`, `THEA1200-dane-techniczne`, `Techniczne`, `Rozwiazywanie-problemow`).
 
 ## 0.0.3-alpha — zapisy gier i LHA (2027-01-01)
 

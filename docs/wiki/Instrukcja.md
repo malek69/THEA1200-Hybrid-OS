@@ -1,6 +1,6 @@
 # Instrukcja obsługi (`0.0.4-alpha`)
 
-[← Powrót do Home](Home.md)
+[← Powrót do Home](Home.md) • [Emulatory i wydajność →](Emulatory-i-wydajnosc.md)
 
 ## 1. Czego potrzebujesz
 1. Pendrive **exFAT** albo **FAT32 z tablicą MBR**.
@@ -66,3 +66,27 @@ Zapisy gier i pliki `.lha`: [osobna strona](Zapisy-i-LHA.md).
 
 ## 8. Na PC (podgląd interfejsu)
 `sh tools/karuzela_pc.sh /sciezka/do/pendrive` otwiera karuzelę w oknie. Gry się nie uruchamiają. Ulubione, filtry i ustawienia zapisują się na wskazanym pendrivie.
+
+
+---
+
+## Zapisy gier (tylko `STOCK`)
+1. W grze naciśnij **HOME**. Karuzela pyta „Zapisać grę?”.
+2. Wybierz slot (**4 na tytuł**) i naciśnij `A` (`B` wraca bez zapisu).
+3. Przy kolejnym uruchomieniu wybierz slot albo „Graj od początku”.
+
+![Zapisać grę](img/09-zapisz-gre.png)
+![Zapisane gry](img/10-zapisane-gry.png)
+
+Zapisy leżą w `HybridOS/saves/` na pendrivie. `FULL` i `060` nie mają zapisów stanu.
+
+## Pliki `.lha`
+Wrzuć `.lha` do `Games/`, `Demos/` albo `WHDLoad/` (mogą być w podfolderach) → `MENU → Odśwież USB` → zakładka **LHA**.
+- Z bazy `WHDLoad` → start przez loader konsoli (`STOCK --autoload`).
+- Folder ze `.slave` spoza bazy → własny start (`STOCK`, eksperymentalny).
+- Sam `.exe` (bez `.slave`) → automatycznie **`060`** (wymaga plików w `HybridOS/060/`), albo ręcznie **`STOCK`** (`68040` + domyślnie `2M/8M/32M`).
+
+## Własne gry, okładki i `.cfg`
+- `.hdf` / `.adf` / `.lha` wrzucaj do `Games/` lub `Demos/`.
+- Okładka: ten sam stem nazwy (`.png` / `.jpg` / `.iff`) w `HybridOS/covers/` lub `Covers/`.
+- Własny plik `.cfg` obok obrazu `.hdf` jest automatycznie łączony z geometrią (`RDSK` vs `DOS\1`). Nie wpisuj `cpu_model=68060` dla `STOCK`.
