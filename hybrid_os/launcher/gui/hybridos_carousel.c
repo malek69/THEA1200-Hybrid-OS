@@ -2161,7 +2161,8 @@ static void launch_item(const Item *it) {
     if (has_ucfg && ucfg.emu_ver == 1) want_full = 0;
     else if (has_ucfg && ucfg.emu_ver == 2) want_full = 1;
     int want_turbo = has_ucfg && ucfg.oc_mode == 2; /* 1800 MHz tylko na zyczenie */
-    if (lha_mode == 3) has_ucfg = 0; /* demo 060 z .lha: staly, sprawdzony zestaw ustawien */
+    int stock_chosen = has_ucfg && uorig == 2 && ucfg.emu_ver == 1;
+    if (lha_mode == 3 && !stock_chosen) has_ucfg = 0; /* demo 060 z .lha: staly zestaw, chyba ze wybrano STOCK */
     int use_full = want_full && !is_lha && !access(full_emu, R_OK);
     /* Domyslne formatu nie moga odebrac 060 demu, ktore ma je we wlasnym .cfg */
     if (has_ucfg && uorig == 1 && item_runs_060(it, &ucfg, 0)) { ucfg.cpu = 0; ucfg.profile = 0; }
@@ -2171,7 +2172,6 @@ static void launch_item(const Item *it) {
     snprintf(have060[0], sizeof have060[0], "%s/HybridOS/run060.sh", g_usb);
     snprintf(have060[1], sizeof have060[1], "%s/HybridOS/thea_amiberry8_a53.sqxz", g_usb);
     int can060 = !access(have060[0], R_OK) && !access(have060[1], R_OK);
-    int stock_chosen = has_ucfg && uorig == 2 && ucfg.emu_ver == 1;
     if (((it->type != T_HDF && lha_mode != 3) || !can060 || stock_chosen) && cfg_wants_060(cfg)) {
         FILE *f = fopen(cfg, "a");
         if (f) { fprintf(f, "\ncpu_model=68040\n"); fclose(f); }
