@@ -4,8 +4,19 @@ Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja:
 
 ## Po 0.0.3-alpha (niewydane)
 
-- FULL: JIT sięga do pamięci bezpośrednio (w teście syntetycznym w qemu ok. 1,9x szybciej; na konsoli do sprawdzenia).
-- 060: dema TBL (`.hdf` bez bibliotek) startują; oznaczone jako eksperymentalne.
+- **FULL (`Amiberry-Lite`, 32-bit `armhf`):**
+  - Włączony **JIT `direct` (`canbang`)** (`amiberry-lite-thea1200-jit.patch`, wyłącznik `HybridOS/full_indirect.on`) — w teście syntetycznym `qemu-arm` 151 → 79 (`1/50 s`); na konsoli w `Nah_Supersonic_AGA_040` stałe `49.3–49.6 kl/s` i ponad 3× mniej underrunów ALSA (`5` vs `17` na `indirect`). Log `THEA: JIT direct ON/OFF` wypisywany także na `stderr`.
+  - **Naprawiona pętla `varsync_changed` dla `BEAMCON0=1B88`** (`amiberry-lite-thea1200-beamcon.patch`) — w `AstralFrontier_Solaris_AGA_PL` liczba `NTSC mode dblscan` spadła z `4722` do `2` (`ALSA underrun` `40 → 2`), a `Aura3D_Battle_AGA_THEA1200` trzyma stałe `49.3 kl/s` (`NTSC mode dblscan`: `0`).
+- **STOCK:**
+  - Karuzela nie wysyła `cycle_exact` (brak rdzenia w binarce konsoli) i ogranicza `Zorro III` do `32 MB` ze wszystkich źródeł (`562cd59`, `932e6c6`, `e20c975`).
+- **Karuzela:**
+  - Automatyczne odświeżanie `/tmp/hyb_amiberry_full` po zmianie binarki na USB (stempel `st_size + st_mtime` w `/tmp/hyb_amiberry_full.ver`).
+  - Poprawka tablicy `chips[]` (`{0,1,2,4,8,16}` — `8 MB Chip RAM` na `FULL` ustawia realne `chipmem_size=16`).
+- **060 (eksperymentalne):**
+  - Dema `.lha` z samym `.exe` (bez `.slave`) oraz `.hdf` bez bibliotek 060 (np. TBL) startują z `SetPatch`, `68060.library`, `mmu.library` z `HybridOS/060/`, przypisaniem `T:`, `HBUnprot` i `128 MB Zorro III`.
+  - Domyślne turbo `1800 MHz` ze strażnikiem temperatury (`80 °C` / `74 °C`, wyłącznik `060/turbo.off`) oraz osobne logi `HybridOS/060/log_<nazwa>.log`.
+  - Na chłodnej konsoli (`54–75 °C`, 0 throttlingu) `nah-supersonic-compo.lha` wyciąga średnio `45.2 kl/s` (`27–50`).
+- **Dokumentacja:** nowa strona [Wydajność i zalecenia](docs/wiki/Wydajnosc-i-zalecenia.md) oraz aktualizacja `060.md`, `Wlasne-dema-060.md`, `Zapisy-i-LHA.md`, `Tests-and-Logs.md`.
 
 ## 0.0.3-alpha — zapisy gier i LHA (2027-01-01)
 
