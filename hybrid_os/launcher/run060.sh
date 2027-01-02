@@ -69,8 +69,10 @@ case "$HDF" in hardfile2=*)
         B="$D/boot"; rm -rf "$B"; mkdir -p "$B/C" "$B/Libs" "$B/S" "$B/T"
         cp "$U/060/SetPatch" "$B/C/"; cp "$U/060/68060.library" "$U/060/mmu.library" "$B/Libs/"
         # polecenia i biblioteki z obrazu dema dalej widoczne (Assign ADD)
+        # HBUnprot (zrodlo: hbunprot.s): pliki z obrazu dostaja z powrotem prawo odczytu
+        printf '\000\000\003\363\000\000\000\000\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\054\000\000\003\351\000\000\000\054\110\347\077\076\054\170\000\004\103\372\000\222\160\044\116\256\375\330\112\200\147\000\000\176\054\100\101\372\000\214\042\010\164\376\116\256\377\254\056\000\147\000\000\140\162\002\164\000\116\256\377\034\046\100\112\200\147\000\000\112\050\116\042\007\116\256\377\202\054\000\042\007\044\013\116\256\377\232\112\200\147\000\000\044\042\007\044\013\116\256\377\224\112\200\147\000\000\026\101\353\000\010\042\010\164\360\304\253\000\164\116\256\377\106\140\000\377\340\042\006\116\256\377\202\162\002\044\013\116\256\377\026\042\007\116\256\377\246\042\116\054\170\000\004\116\256\376\142\114\337\174\374\160\000\116\165\144\157\163\056\154\151\142\162\141\162\171\000\104\110\061\072\000\000\000\000\000\000\003\362' > "$B/C/HBUnprot"
         # Execute potrzebuje T: na pliki tymczasowe
-        { printf 'FailAt 21\nC:SetPatch QUIET\nDH2:C/Assign T: DH0:T\n'
+        { printf 'FailAt 21\nC:SetPatch QUIET\nC:HBUnprot\nDH2:C/Assign T: DH0:T\n'
           for a in C Libs S Devs; do printf 'IF EXISTS DH1:%s\n DH2:C/Assign %s: DH1:%s ADD\nEndIF\n' $a $a $a; done
           printf 'CD DH1:\nDH2:C/Execute DH1:S/Startup-Sequence\n'; } > "$B/S/Startup-Sequence"
         HDF="filesystem2=rw,DH0:HBOOT:$B,10
