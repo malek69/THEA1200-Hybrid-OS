@@ -1,0 +1,18 @@
+--- a/src/custom.cpp
++++ b/src/custom.cpp
+@@ -4781,6 +4781,7 @@
+ 	if (!checkvposw) {
+ 		vpos_count = 0;
+ 	}
++	varsync_changed = false;
+ 
+ 	vpos_count_diff = vpos_count;
+ 
+@@ -4901,7 +4902,6 @@
+ 		if (doublescan && htotal >= 140 && (bplcon0 & 0x0040))
+ 			doublescan = 0;
+ 		programmedmode = true;
+-		varsync_changed = true;
+ 		vpos_count = maxvpos_nom;
+ 		vpos_count_diff = maxvpos_nom;
+ 		hzc = 1;
