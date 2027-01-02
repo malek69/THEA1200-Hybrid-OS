@@ -66,6 +66,11 @@ static const char *fix_cfg(GameCfg *c, int keep) {
         if (c->profile == 6) c->profile = 0;
         why = "68060 wylaczone (emulator STOCK)";
     }
+    if (c->emu_ver == 1 && (c->z3 > 3 || c->mem_preset == 5)) { /* STOCK: Zorro III do 32 MB */
+        if (c->z3 > 3) c->z3 = 3;
+        if (c->mem_preset == 5) c->mem_preset = 4;
+        why = "Zorro III = 32 MB (limit STOCK)";
+    }
     int p000 = (c->profile == 1 || c->profile == 2);
     if (p000 && c->cpu >= 2) {
         if (keep == 8) { c->profile = 0; p000 = 0; why = "Profil -> AUTO (wybrano mocniejszy CPU)"; }
@@ -117,6 +122,9 @@ static int ed_ok(const GameCfg *c, int row, const Item *it) {
     if (row == 4 && c->emu_ver == 1 && (c->cpu == 5 || c->profile == 6)) return 0;
     if (row == 4 && c->emu_ver == 2) return have_full();
     if (row == 11 && c->chip == 5) return !stock;
+    int stock_ram = stock && c->cpu != 5 && c->profile != 6; /* 060 ma wlasny emulator */
+    if (row == 13 && c->z3 > 3) return !stock_ram;
+    if (row == 2 && c->mem_preset == 5) return !stock_ram;
     if (row == 15 && c->geom) return hdf;
     return 1;
 }
