@@ -4,7 +4,7 @@
 
 > **100% bezpiecznie (`TimeMachine`):** zero zapisów na eMMC konsoli. Po wyjęciu pendrive'a THEA1200 wraca do stanu fabrycznego.
 > **Kod projektu na licencji `MIT`.** Dołączone w paczce emulatory FULL i 060 są na `GPL-3.0`. Bez ROM-ów i paczek gier.
-> **Wersja alfa:** karuzela działa na konsoli, FULL i 060 są eksperymentalne.
+> **Wersja alfa:** karuzela działa na konsoli, 060 jest eksperymentalne (zalecane chłodzenie), [wyniki testów](docs/wiki/Wydajnosc-i-zalecenia.md).
 
 ## Aktualizacja z wcześniejszej wersji
 

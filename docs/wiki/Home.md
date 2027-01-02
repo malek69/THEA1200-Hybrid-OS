@@ -6,6 +6,7 @@ Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwrac
 - **[Instrukcja obsługi ze zrzutami](Instrukcja.md)** — instalacja, pierwsze uruchomienie, sterowanie, filtry, ustawienia
 - **[Zapisy gier i pliki LHA](Zapisy-i-LHA.md)**
 - **[Emulatory STOCK, FULL, 060](Emulatory.md)**
+- **[Wydajność, wyniki testów i zalecenia](Wydajnosc-i-zalecenia.md)**
 - **[Rozwiązywanie problemów](Rozwiazywanie-problemow.md)**
 - **[Demka na 68060](060.md)** — jak działają, wyjście, wydajność, log
 - **[Własne dema na 060](Wlasne-dema-060.md)** — jak przygotować HDF; planowane uruchamianie `.lha`

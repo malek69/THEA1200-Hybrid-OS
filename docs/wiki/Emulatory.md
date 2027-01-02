@@ -5,13 +5,15 @@
 | Emulator | Co to jest | Skąd | Kiedy wybrać |
 |---|---|---|---|
 | **STOCK** | Amiberry wbudowany w konsolę | konsola | domyślnie, do wszystkiego |
-| **FULL** | Amiberry-Lite 5.9.7 (32-bit, Mali) | paczka ZIP | gdy tytuł nie działa na STOCK (eksperymentalny) |
+| **FULL** | Amiberry-Lite 5.9.7 (32-bit, Mali) | paczka ZIP | tytuły na 68020/68040, które nie działają lub zwalniają na STOCK |
 | **060** | Amiberry 8 (64-bit, JIT) | paczka ZIP | dema na 68060 z obrazu HDF (eksperymentalny) |
 
 ## Jak wybrać
 - Dla wszystkiego: `MENU → Emulator` przełącza STOCK / FULL.
 - Dla jednego tytułu: `MENU → Ustawienia tej gry → Emulator`.
 - 060: ustaw procesor `68060` (tylko HDF) albo miej `cpu_model=68060` w pliku `.cfg` obok obrazu. Przy ustawionym STOCK 060 nie jest dostępne.
+
+Wyniki testów i zalecenia (chłodzenie): [Wydajność i zalecenia](Wydajnosc-i-zalecenia.md).
 
 ## Zapisy
 Zapisy stanu ma tylko STOCK, zob. [Zapisy i LHA](Zapisy-i-LHA.md). Na FULL **HOME** od razu wraca do karuzeli, bez zapisu.

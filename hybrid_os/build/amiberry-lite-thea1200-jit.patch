@@ -1,0 +1,35 @@
+--- a/src/osdep/amiberry_mem.cpp
++++ b/src/osdep/amiberry_mem.cpp
+@@ -76,6 +76,16 @@
+ #endif
+ }
+ 
++/* THEA1200: cala pamiec Amigi lezy pod natmem_offset + adres, wiec JIT moze siegac do niej wprost
++   (canbang nigdzie indziej nie jest wlaczane). Plik full_indirect.on przywraca stare zachowanie. */
++static void thea_jit_direct(void)
++{
++#ifdef CPU_arm
++	canbang = access("/tmp/mnt/usb0/HybridOS/full_indirect.on", F_OK) != 0;
++	write_log("THEA: JIT direct %s\n", canbang ? "ON" : "OFF");
++#endif
++}
++
+ void alloc_AmigaMem(void)
+ {
+ 	free_AmigaMem();
+@@ -120,6 +130,7 @@
+ 		);
+ #endif
+ 		set_expamem_z3_hack_mode(Z3MAPPING_REAL);
++		thea_jit_direct();
+ 		return;
+ 	}
+ 
+@@ -138,6 +149,7 @@
+ 			regs.natmem_offset, ADDITIONAL_MEMSIZE / (1024 * 1024), additional_mem, additional_mem + ADDITIONAL_MEMSIZE + BARRIER);
+ #endif
+ 		set_expamem_z3_hack_mode(Z3MAPPING_UAE);
++		thea_jit_direct();
+ 		return;
+ 	}
+ #ifdef AMIBERRY

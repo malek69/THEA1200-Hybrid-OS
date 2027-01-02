@@ -2,6 +2,11 @@
 
 Wszystkie istotne zmiany w projekcie (najnowsze na górze). Pełna dokumentacja: [docs/WIKI.md](docs/WIKI.md).
 
+## Po 0.0.3-alpha (niewydane)
+
+- FULL: JIT sięga do pamięci bezpośrednio (w teście syntetycznym w qemu ok. 1,9x szybciej; na konsoli do sprawdzenia).
+- 060: dema TBL (`.hdf` bez bibliotek) startują; oznaczone jako eksperymentalne.
+
 ## 0.0.3-alpha — zapisy gier i LHA (2027-01-01)
 
 - STOCK: po wyjściu z gry (HOME) pytanie „Zapisać grę?”, 4 sloty na tytuł; przy starcie wybór slotu.
