@@ -2174,7 +2174,12 @@ static void launch_item(const Item *it) {
     int can060 = !access(have060[0], R_OK) && !access(have060[1], R_OK);
     if (((it->type != T_HDF && lha_mode != 3) || !can060 || stock_chosen) && cfg_wants_060(cfg)) {
         FILE *f = fopen(cfg, "a");
-        if (f) { fprintf(f, "\ncpu_model=68040\n"); fclose(f); }
+        if (f) {
+            if (lha_mode == 3 && stock_chosen && !ucfg.mem_preset && !ucfg.fast && !ucfg.z3)
+                fprintf(f, "\nchipmem_size=4\nfastmem_size=8\nz3mem_size=32\ncpu_24bit_addressing=false\n");
+            fprintf(f, "\ncpu_model=68040\n");
+            fclose(f);
+        }
         log_msg("060: %s - uruchamiam na 68040 (nie HDF albo brak plikow 060)", it->name);
         no060 = stock_chosen ? 0 : it->type != T_HDF ? 1 : 2;
     }
