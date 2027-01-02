@@ -40,7 +40,7 @@ W `MENU → Panel po prawej` możesz zamienić okładkę na samą tabelkę z dł
 ![Pomoc](img/07-pomoc.png)
 
 Kolory podpowiedzi są takie jak na padzie: **A** czerwony, **B** niebieski, **X** zielony, **Y** żółty.
-Zapisy gier i pliki `.lha`: [osobna strona](Zapisy-i-LHA.md).
+Zapisy gier i pliki `.lha`: opisane poniżej w tym dokumencie.
 
 ## 5. Filtry i własne filtry
 `MENU → Filtry`. Każde naciśnięcie `A` na kafelku przełącza: **tylko takie → bez takich → wyłączony**.
@@ -62,7 +62,7 @@ Zapisy gier i pliki `.lha`: [osobna strona](Zapisy-i-LHA.md).
 ![Zaawansowane](img/06-ustawienia-zaawansowane.png)
 
 ## 7. Emulatory
-**STOCK** (konsola), **FULL** i **060** (oba w paczce ZIP, eksperymentalne). Opis: [Emulatory](Emulatory.md).
+**STOCK** (konsola), **FULL** i **060** (oba w paczce ZIP, eksperymentalne). Opis: [Emulatory i wydajność](Emulatory-i-wydajnosc.md).
 
 ## 8. Na PC (podgląd interfejsu)
 `sh tools/karuzela_pc.sh /sciezka/do/pendrive` otwiera karuzelę w oknie. Gry się nie uruchamiają. Ulubione, filtry i ustawienia zapisują się na wskazanym pendrivie.
