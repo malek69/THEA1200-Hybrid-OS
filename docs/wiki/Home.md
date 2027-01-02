@@ -1,4 +1,4 @@
-# Wiki — THEA1200 Hybrid OS (`0.0.3-alpha`)
+# Wiki — THEA1200 Hybrid OS (`0.0.4-alpha`)
 
 Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwracalnego softmodu z USB (`TimeMachine`, zero zapisów na eMMC) z własnym kodem na licencji **`MIT`**.
 
@@ -9,7 +9,8 @@ Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwrac
 - **[Wydajność, wyniki testów i zalecenia](Wydajnosc-i-zalecenia.md)**
 - **[Rozwiązywanie problemów](Rozwiazywanie-problemow.md)**
 - **[Demka na 68060](060.md)** — jak działają, wyjście, wydajność, log
-- **[Własne dema na 060](Wlasne-dema-060.md)** — jak przygotować HDF; planowane uruchamianie `.lha`
+- **[Własne dema na 060](Wlasne-dema-060.md)** — jak uruchamiać `.hdf` i `.lha` z samym `.exe`
+- **[Raport z testów `STOCK` (`2027-01-02`)](../TEST_STOCK_2027-01-02.md)** • **[Wydanie `0.0.4-alpha`](../RELEASE-0.0.4-alpha.md)**
 - [Audyt przed 0.0.2](audyty/AUDYT_0.0.2.md) • [Audyt wcześniejszy](audyty/AUDYT.md)
 - [Wirtualna THEA1200](../../virtual/README.md) • [Zrzuty pamięci konsoli](../../virtual/DUMPS.md)
 - [Architektura systemu i startu](Architecture.md) — `TimeMachine`, `malifb` / `EGL+GLESv2`, ekstraktor offline AmigaDOS, priorytety konfiguracji
@@ -20,7 +21,7 @@ Kompletna dokumentacja projektu **THEA1200 Hybrid OS** — lekkiego, 100% odwrac
 - [Sterowanie, wyszukiwarka i pad `CD32`](Controls-and-CD32.md) — `THEGamepad`, klawiatura ekranowa `SZUKAJ`, filtry `AND`, tabela `CD32 → THEGamepad`, skróty
 - [Własne gry, okładki, `.cfg` i opisy](Custom-Games-and-Covers.md) — jak dodawać własną kolekcję i budować `metadata.db`
 - [Opcjonalny 64-bitowy Linux (`aarch64`)](Optional-Linux-aarch64.md) — wszystkie moduły `.sqxz` (`desktop`, `dev`, `media`, `amiberry8`)
-- [Testy na żywym `THEA1200`, logi i Roadmap](Tests-and-Logs.md) — co działa, co czeka na test pod `0.0.2`, diagnostyka
+- [Testy na żywym `THEA1200`, logi i Roadmap](Tests-and-Logs.md) — aktualne wyniki `FULL`, `060`, `STOCK` i diagnostyka
 
 ## Szybkie linki do repozytorium
 - [README projektu](../../README.md) | [Changelog](../../CHANGELOG.md) | [Licencje](../../THIRD_PARTY_NOTICES.md) | [LICENSE](../../LICENSE)
