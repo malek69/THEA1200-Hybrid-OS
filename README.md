@@ -1,4 +1,4 @@
-# THEA1200 Hybrid OS (0.0.3-alpha)
+# THEA1200 Hybrid OS (0.0.4-alpha)
 
 **Lekki, odwracalny softmod z USB dla konsoli THEA1200 (`Allwinner H6`, `4× Cortex-A53`, `471 MB RAM`, `Mali-T720`, `Linux 3.10.65`).**
 
@@ -37,7 +37,7 @@ Zapisy są na STOCK, 4 sloty na tytuł. Opis: [Zapisy i LHA](docs/wiki/Zapisy-i-
 
 ## Szybki start
 
-1. Pobierz paczkę `THEA1200_Hybrid_OS_0.0.3-alpha.zip` z [Releases](https://github.com/malek69/THEA1200-Hybrid-OS/releases) i rozpakuj ją do katalogu głównego pendrive'a USB z oficjalną paczką [THEA1200 WHDLoad](https://retrogames.biz/support/thea1200/whdload/) (**wymagana**: bez niej konsola nie widzi zawartości pendrive'a).
+1. Pobierz paczkę `THEA1200_Hybrid_OS_0.0.4-alpha.zip` z [Releases](https://github.com/malek69/THEA1200-Hybrid-OS/releases) i rozpakuj ją do katalogu głównego pendrive'a USB z oficjalną paczką [THEA1200 WHDLoad](https://retrogames.biz/support/thea1200/whdload/) (**wymagana**: bez niej konsola nie widzi zawartości pendrive'a).
 2. Opcjonalnie wrzuć swoje paczki (`AGS` / `MegaAGS`, `AMiNIMiga`, `AmigaVision`) oraz luźne gry/dema do `Games/`, `Demos/`, `ADF/`, `WHDLoad/`.
 3. Uruchom `AutoStart_HybridOS.adf` z poziomu `Media Access` na THEA1200 i przejdź przez kreator pierwszego uruchomienia (100% offline).
 

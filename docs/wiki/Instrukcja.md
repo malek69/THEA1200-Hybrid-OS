@@ -1,4 +1,4 @@
-# Instrukcja obsługi (`0.0.3-alpha`)
+# Instrukcja obsługi (`0.0.4-alpha`)
 
 [← Powrót do Home](Home.md)
 

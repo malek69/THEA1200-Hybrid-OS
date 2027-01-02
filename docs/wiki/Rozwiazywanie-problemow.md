@@ -14,4 +14,4 @@
 | `.lha` wychodzi do DOS | W archiwum musi być `.slave` albo tytuł musi być w bazie WHDLoad: [Zapisy i LHA](Zapisy-i-LHA.md). |
 | Chcę wrócić do stanu fabrycznego | Wyjmij pendrive. |
 
-Logi leżą w katalogu `HybridOS/` na pendrivie: `carousel_stdout.log`, `linux_diag.log`, `amiberry_full.log`, `amiberry060.log`.
+Logi leżą w katalogu `HybridOS/` na pendrivie: `carousel_stdout.log`, `linux_diag.log`, `amiberry_full.log`, `060/log_<nazwa>.log`.

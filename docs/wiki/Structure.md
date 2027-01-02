@@ -8,7 +8,7 @@
 USB:/
 ├── AutoStart_HybridOS.adf          ← start z Media Access
 ├── AutoStart_HybridOS.cfg
-├── HybridOS/                       ← rozpakowane z THEA1200_Hybrid_OS_0.0.2-alpha.zip (~3 MB)
+├── HybridOS/                       ← rozpakowane z THEA1200_Hybrid_OS_0.0.4-alpha.zip
 │   ├── boot/ (run.sh, start.sh, busybox)
 │   ├── run060.sh, lib_aarch64/      ← demka na 68060
 │   ├── lib_armhf/                   ← biblioteki emulatora FULL
@@ -51,7 +51,7 @@ THEA1200-Hybrid-OS/
 ├── CHANGELOG.md                    ← historia zmian (0.0.1 i Unreleased / 0.0.2)
 ├── THIRD_PARTY_NOTICES.md          ← audyt licencji (100% MIT)
 ├── LICENSE                         ← licencja MIT
-├── VERSION                         ← numer wersji (0.0.2-alpha)
+├── VERSION                         ← numer wersji (0.0.4-alpha)
 │
 ├── hybrid_os/
 │   ├── launcher/                   ← karuzela, skrypty bootujące i starter m68k
