@@ -2192,17 +2192,37 @@ static void launch_item(const Item *it) {
             fclose(f);
         }
     }
-    if (use_full && access(full_run, X_OK)) {
-        long flen = 0;
-        char *fbuf = read_file_alloc(full_emu, 16 << 20, &flen);
-        if (fbuf && flen > 0) {
-            FILE *ff = fopen(full_run, "wb");
-            if (ff) {
-                fwrite(fbuf, 1, flen, ff);
-                fclose(ff);
-                chmod(full_run, 0755);
+    if (use_full) {
+        struct stat st_src;
+        int need_cp = access(full_run, X_OK) != 0;
+        char stamp_cur[128] = "", stamp_old[128] = "";
+        const char *ver_path = "/tmp/hyb_amiberry_full.ver";
+        if (stat(full_emu, &st_src) == 0) {
+            snprintf(stamp_cur, sizeof stamp_cur, "%lld %lld\n", (long long)st_src.st_size, (long long)st_src.st_mtime);
+            FILE *vf = fopen(ver_path, "r");
+            if (vf) {
+                if (!fgets(stamp_old, sizeof stamp_old, vf)) stamp_old[0] = 0;
+                fclose(vf);
             }
-            free(fbuf);
+            if (strcmp(stamp_cur, stamp_old) != 0) need_cp = 1;
+        }
+        if (need_cp) {
+            long flen = 0;
+            char *fbuf = read_file_alloc(full_emu, 16 << 20, &flen);
+            if (fbuf && flen > 0) {
+                FILE *ff = fopen(full_run, "wb");
+                if (ff) {
+                    fwrite(fbuf, 1, flen, ff);
+                    fclose(ff);
+                    chmod(full_run, 0755);
+                    if (stamp_cur[0]) {
+                        FILE *vf = fopen(ver_path, "w");
+                        if (vf) { fputs(stamp_cur, vf); fclose(vf); }
+                    }
+                    log_msg("FULL: skopiowano %s -> %s (%ld B)", full_emu, full_run, flen);
+                }
+                free(fbuf);
+            }
         }
         if (access(full_run, X_OK)) use_full = 0;
     }
