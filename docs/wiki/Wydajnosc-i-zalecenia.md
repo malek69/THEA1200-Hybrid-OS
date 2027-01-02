@@ -39,7 +39,8 @@ To test syntetyczny, mocno obciążający pamięć. W grach i demach zysk będzi
 - **`AstralFrontier_Solaris_AGA_PL` (`FULL`, `68040 + FPU`, `JIT=16384`, `Z3=32 MB`, `1800 MHz`, `55–56 °C`):**
   - `direct` (`46 s`): `hybvideo 20.6/20.4/20.4 kl/s`, `NTSC mode dblscan` ×869, `ALSA underrun` ×15.
   - `indirect` (`42 s`): `hybvideo 20.5/20.5/20.4 kl/s`, `NTSC mode dblscan` ×808, `ALSA underrun` ×11.
-  - **Wniosek (znany problem `FULL`):** silnik bare-metal użytkownika (`Solaris` i `Aura3D_Battle_AGA`) świadomie ustawia `BEAMCON0=1B88` (`VTOTAL=01F9`, `HTOTAL=0079`, `57.548 Hz`, `824x483`). `Amiberry-Lite` (`FULL`) zwraca `IDX=-1 (<?>)` i co ~30–50 ms od nowa przelicza `SNDRATE` + `NTSC mode dblscan` + `RTGFREQ`, przez co obraz na ekranie wygląda jak `2–4 FPS` niezależnie od `JIT direct/indirect`.
+  - **Przyczyna (naprawiona w `amiberry-lite-thea1200-beamcon.patch`):** silnik bare-metal użytkownika (`Solaris` i `Aura3D_Battle_AGA`) świadomie ustawia `BEAMCON0=1B88` (`VTOTAL=01F9`, `HTOTAL=0079`, `57.548 Hz`, `824x483`). `Amiberry-Lite` (`FULL`) w `init_hz()` ustawiał `varsync_changed = true` dla `beamcon0 & 0x80` i nigdy tej flagi nie zerował, przez co co klatkę robił pełny `init_hz_normal()` / `reset_drawing()` (`2–4 FPS` na ekranie).
+  - **Po naprawie (potwierdzone na konsoli):** `NTSC mode dblscan` **4722 → 2** razy, `SNDRATE` **4724 → 4**, `RTGFREQ` **4723 → 3**, `ALSA underrun` **40 → 2**, płynne wyjście `HOME` (`rc=0`).
 
 *(Uwaga diagnostyczna: linii `THEA: JIT direct ON/OFF` nie widać w `amiberry_full.log`, bo `alloc_AmigaMem()` woła `write_log` przed `INFO: config reset`, ale `strings` potwierdza obecność łaty w binarce.)*
 

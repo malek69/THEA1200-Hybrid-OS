@@ -16,3 +16,30 @@
  		vpos_count = maxvpos_nom;
  		vpos_count_diff = maxvpos_nom;
  		hzc = 1;
+@@ -10084,17 +10084,17 @@
+ #endif
+ 
+ 	case 0x1DC: BEAMCON0(value); break;
+-	case 0x1C0: if (htotal != value) { htotal = value & (MAXHPOS_ROWS - 1); varsync(); } break;
+-	case 0x1C2: if (hsstop != value) { hsstop = value & (MAXHPOS_ROWS - 1); varsync(); } break;
+-	case 0x1C4: if (hbstrt != value) { hbstrt = value & (MAXHPOS_ROWS - 1); varsync(); } break;
+-	case 0x1C6:	if (hbstop != value) { hbstop = value & (MAXHPOS_ROWS - 1); varsync();} break;
+-	case 0x1C8: if (vtotal != value) { vtotal = value & (MAXVPOS_LINES_ECS - 1); varsync(); } break;
+-	case 0x1CA: if (vsstop != value) { vsstop = value & (MAXVPOS_LINES_ECS - 1); varsync(); } break;
++	case 0x1C0: { uae_u16 nv = value & (MAXHPOS_ROWS - 1); if (htotal != nv) { htotal = nv; varsync(); } break; }
++	case 0x1C2: { uae_u16 nv = value & (MAXHPOS_ROWS - 1); if (hsstop != nv) { hsstop = nv; varsync(); } break; }
++	case 0x1C4: { uae_u16 nv = value & (MAXHPOS_ROWS - 1); if (hbstrt != nv) { hbstrt = nv; varsync(); } break; }
++	case 0x1C6: { uae_u16 nv = value & (MAXHPOS_ROWS - 1); if (hbstop != nv) { hbstop = nv; varsync(); } break; }
++	case 0x1C8: { uae_u16 nv = value & (MAXVPOS_LINES_ECS - 1); if (vtotal != nv) { vtotal = nv; varsync(); } break; }
++	case 0x1CA: { uae_u16 nv = value & (MAXVPOS_LINES_ECS - 1); if (vsstop != nv) { vsstop = nv; varsync(); } break; }
+ 	case 0x1CC: if (vbstrt < value || vbstrt > (value & (MAXVPOS_LINES_ECS - 1)) + 1) { vbstrt = value & (MAXVPOS_LINES_ECS - 1); varsync(); } break;
+ 	case 0x1CE: if (vbstop < value || vbstop > (value & (MAXVPOS_LINES_ECS - 1)) + 1) { vbstop = value & (MAXVPOS_LINES_ECS - 1); varsync(); } break;
+-	case 0x1DE: if (hsstrt != value) { hsstrt = value & (MAXHPOS_ROWS - 1); varsync(); } break;
+-	case 0x1E0: if (vsstrt != value) { vsstrt = value & (MAXVPOS_LINES_ECS - 1); varsync(); } break;
+-	case 0x1E2: if (hcenter != value) { hcenter = value & (MAXHPOS_ROWS - 1); varsync(); } break;
++	case 0x1DE: { uae_u16 nv = value & (MAXHPOS_ROWS - 1); if (hsstrt != nv) { hsstrt = nv; varsync(); } break; }
++	case 0x1E0: { uae_u16 nv = value & (MAXVPOS_LINES_ECS - 1); if (vsstrt != nv) { vsstrt = nv; varsync(); } break; }
++	case 0x1E2: { uae_u16 nv = value & (MAXHPOS_ROWS - 1); if (hcenter != nv) { hcenter = nv; varsync(); } break; }
+ 	case 0x1D8: hhpos = value & (MAXHPOS_ROWS - 1); hhpos_hpos = current_hpos();  break;
+ 
+ #ifdef AGA
