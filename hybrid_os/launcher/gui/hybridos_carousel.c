@@ -1970,7 +1970,7 @@ static int prepare_lha060(const Item *it, const char *exe, const char *out_cfg) 
     if (!q) return 0;
     fprintf(q, "FailAt 21\nC:SetPatch QUIET\n");
     if (has_z) fprintf(q, "DH2:C/Assign C: DH2:C ADD\nDH2:C/Assign Libs: DH2:Libs ADD\nDH2:C/Assign T: RAM:\n");
-    fprintf(q, "CD \"DH1:%s\"\n\"%s\"\n", dir, base);
+    fprintf(q, "CD \"DH1:%s\"\n\"DH1:%s\"\n", dir, exe);
     fclose(q);
     snprintf(a, sizeof a, "%s/game.lha", g_here);
     unlink(a);
