@@ -1662,10 +1662,8 @@ static void stock_fix(const char *cfg, int want_z3) {
         else if (!strncmp(ln, "z3mem_size=", 11)) z3 = atoi(ln + 11);
         fprintf(f, "%s\n", ln);
     }
-    if (want_z3 && z3 > 0 && cpu >= 68020) {
-        fputs("cpu_24bit_addressing=false\n", f);
-        if (z3 > 32) fputs("z3mem_size=32\n", f);
-    }
+    if (want_z3 && z3 > 0 && cpu >= 68020) fputs("cpu_24bit_addressing=false\n", f);
+    if (z3 > 32) fputs("z3mem_size=32\n", f); /* kazde zrodlo: baza, paczka, .cfg przy grze, edytor */
     fclose(f);
     free(txt);
 }

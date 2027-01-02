@@ -114,6 +114,6 @@ Nie sprawdza to obrazu, dźwięku, pada ani szybkości, a zachowanie na konsoli 
 
 Uwaga: nieznane opcje (i np. `cpu_model=68999`) są przyjmowane bez błędu, więc brak komunikatu nie znaczy, że opcja działa.
 
-Karuzela przed startem STOCK usuwa `cycle_exact=true` i `cpu_cycle_exact=true`, a gdy w edytorze wybrano Zorro III (CPU 68020+),
-dodaje `cpu_24bit_addressing=false` i ogranicza rozmiar do 32 MB.
-
+Karuzela przed startem STOCK usuwa `cycle_exact=true` i `cpu_cycle_exact=true` oraz obcina Zorro III do 32 MB
+(ustawienia z bazy, paczek, plików `.cfg` przy grach i edytora; same pliki zostają bez zmian).
+Gdy w edytorze wybrano Zorro III (CPU 68020+), dodaje też `cpu_24bit_addressing=false`.
