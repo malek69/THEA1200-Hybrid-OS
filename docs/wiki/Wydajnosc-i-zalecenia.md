@@ -44,7 +44,7 @@ To test syntetyczny, mocno obciążający pamięć. W grach i demach zysk będzi
 - **`Aura3D_Battle_AGA_THEA1200` (`FULL`, `68040 + FPU`, `JIT=16384`, `Z3=32 MB`, `1800 MHz`, `62 °C`, `45 s`):**
   - `hybvideo`: **`49.3 / 49.3 / 49.3 kl/s`** (stałe pełne `PAL 50 Hz`), `NTSC mode dblscan`: **`0`**, `SNDRATE`: **`2`**, `RTGFREQ`: **`1`**, `ALSA underrun`: **`5`**, czyste wyjście `HOME` (`rc=0`).
 
-*(Uwaga diagnostyczna: linii `THEA: JIT direct ON/OFF` nie widać w `amiberry_full.log`, bo `alloc_AmigaMem()` woła `write_log` przed `INFO: config reset`, ale `strings` potwierdza obecność łaty w binarce.)*
+*(Od `0.0.4-alpha` linia `THEA: JIT direct ON/OFF` wypisywana jest także na `stderr` i pojawia się na samym początku `HybridOS/amiberry_full.log` — potwierdzone na konsoli.)*
 
 Wyłączenie (powrót do starego zachowania): utwórz pusty plik `HybridOS/full_indirect.on`.
 
