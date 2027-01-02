@@ -1962,10 +1962,15 @@ static int prepare_lha060(const Item *it, const char *exe, const char *out_cfg) 
     char *sl = strrchr(dir, '/');
     const char *base = exe;
     if (sl) { *sl = 0; base = exe + (sl - dir) + 1; } else dir[0] = 0;
+    char zpath[600];
+    snprintf(zpath, sizeof zpath, "%s/THEA1200/whdboot/boot-data.zip", g_usb);
+    int has_z = !access(zpath, R_OK);
     snprintf(b, sizeof b, "%s/S/Startup-Sequence", boot);
     FILE *q = fopen(b, "w");
     if (!q) return 0;
-    fprintf(q, "FailAt 21\nC:SetPatch QUIET\nCD \"DH1:%s\"\n\"%s\"\n", dir, base);
+    fprintf(q, "FailAt 21\nC:SetPatch QUIET\n");
+    if (has_z) fprintf(q, "DH2:C/Assign C: DH2:C ADD\nDH2:C/Assign Libs: DH2:Libs ADD\nDH2:C/Assign T: RAM:\n");
+    fprintf(q, "CD \"DH1:%s\"\n\"%s\"\n", dir, base);
     fclose(q);
     snprintf(a, sizeof a, "%s/game.lha", g_here);
     unlink(a);
@@ -1973,6 +1978,7 @@ static int prepare_lha060(const Item *it, const char *exe, const char *out_cfg) 
     FILE *f = fopen(out_cfg, "w");
     if (!f) return 0;
     fprintf(f, "cpu_model=68060\nfilesystem2=rw,DH0:HBOOT:%s,10\nfilesystem2=ro,DH1:Demo:%s,0\n", boot, a);
+    if (has_z) fprintf(f, "filesystem2=ro,DH2:Sys:%s,-2\n", zpath);
     fclose(f);
     log_msg("lha: 060, exe %s", exe);
     return 3;
